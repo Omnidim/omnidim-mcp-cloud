@@ -1148,11 +1148,20 @@ _TOOLS_JSON = r"""[
                             "type": "boolean",
                             "description": "Reduce background noise on the inbound audio stream before transcription."
                         },
+                        "noise_reduction_mode": {
+                            "type": "string",
+                            "enum": [
+                                "standard",
+                                "advanced"
+                            ],
+                            "description": "How noise reduction works when it is on. `standard` removes background noise and keeps every voice on the call. `advanced` also removes other voices to focus on one primary speaker, which helps in noisy places but can cut out some words. New agents start on `standard`.",
+                            "example": "advanced"
+                        },
                         "interruption_min_words": {
                             "type": "integer",
                             "minimum": 1,
-                            "description": "Minimum number of words the caller must say before their speech is treated as an interruption.",
-                            "example": 2
+                            "description": "Minimum number of words the caller must say before their speech is treated as an interruption. New agents start at 3.",
+                            "example": 3
                         },
                         "max_call_duration_in_sec": {
                             "type": "integer",
@@ -1234,8 +1243,8 @@ _TOOLS_JSON = r"""[
                         "speech_speed": {
                             "type": "number",
                             "minimum": 0.5,
-                            "maximum": 2,
-                            "default": 1,
+                            "maximum": 2.0,
+                            "default": 1.0,
                             "description": "Playback speed multiplier for the agent's voice. 1.0 is normal speed."
                         }
                     }
@@ -1298,7 +1307,7 @@ _TOOLS_JSON = r"""[
                                     },
                                     "backup_numbers": {
                                         "type": "array",
-                                        "description": "Fallback numbers tried if the primary is unreachable.",
+                                        "description": "Backup numbers for when the primary does not answer.\nWhether they are tried depends on the carrier: some\nnumbers bought through OmniDimension in India take one\ntransfer number only, so only `number` is dialed. Check\n`transfer.dialed` on the call log to see what was dialed.\n",
                                         "items": {
                                             "type": "string"
                                         }
@@ -1587,7 +1596,7 @@ _TOOLS_JSON = r"""[
                         },
                         "health_threshold": {
                             "type": "number",
-                            "default": 30,
+                            "default": 30.0,
                             "description": "Health score below which a number is rotated away from.\nUsed by `cpr_threshold` and `both`.\n"
                         },
                         "fallback": {
@@ -3058,7 +3067,7 @@ _TOOLS_JSON = r"""[
     },
     {
         "name": "getCallEvents",
-        "description": "Get call events. What happened on one call, step by step: what the caller and the agent\nsaid, how long the agent took to reply, the tools it ran, transfers,\nvoicemail, language switches, interruptions, errors, and how the call\nended.\n\nUse it to find out why a call went the way it did: why it hung up, why\na transfer failed, or where the agent was slow.\n\nCalls older than 30 days have no timeline. For those,\n`timeline_available` is `false` and `turns` holds the transcript only.",
+        "description": "Get call events. What happened on one call, step by step: what the caller and the agent\nsaid, how long the agent took to reply, the tools it ran, transfers,\nvoicemail, language switches, interruptions, errors, and how the call\nended.\n\nUse it to find out why a call went the way it did: why it hung up, why\na transfer failed, or where the agent was slow.\n\nFor a transfer, read `transfer`: `dialed` is the numbers the carrier\nwas given, `status` says whether anyone answered (`answered`,\n`not_answered`, `caller_hung_up`, `not_started`, `unknown`), and\n`fail_reason` is the carrier's reason. `end_reason: transferred` only\nmeans the call was handed off, not that it was answered.\n\nCalls older than 30 days have no timeline. For those,\n`timeline_available` is `false` and `turns` holds the transcript only.",
         "input_schema": {
             "type": "object",
             "properties": {
@@ -3088,7 +3097,7 @@ _TOOLS_JSON = r"""[
     },
     {
         "name": "getCallLog",
-        "description": "Get call log. Detailed information about a specific call (duration, status, transcript, sentiment, extracted variables, and `post_call_override`: the post-call actions it was dialed with, which replace the agent's own for that call).",
+        "description": "Get call log. Detailed information about a specific call (duration, status, transcript, sentiment, extracted variables, and `post_call_override`: the post-call actions it was dialed with, which replace the agent's own for that call). For a transferred call, read `transfer` to see which numbers were dialed and whether anyone answered (`transfer.status`).",
         "input_schema": {
             "type": "object",
             "properties": {
@@ -5972,11 +5981,20 @@ _TOOLS_JSON = r"""[
                             "type": "boolean",
                             "description": "Reduce background noise on the inbound audio stream before transcription."
                         },
+                        "noise_reduction_mode": {
+                            "type": "string",
+                            "enum": [
+                                "standard",
+                                "advanced"
+                            ],
+                            "description": "How noise reduction works when it is on. `standard` removes background noise and keeps every voice on the call. `advanced` also removes other voices to focus on one primary speaker, which helps in noisy places but can cut out some words. New agents start on `standard`.",
+                            "example": "advanced"
+                        },
                         "interruption_min_words": {
                             "type": "integer",
                             "minimum": 1,
-                            "description": "Minimum number of words the caller must say before their speech is treated as an interruption.",
-                            "example": 2
+                            "description": "Minimum number of words the caller must say before their speech is treated as an interruption. New agents start at 3.",
+                            "example": 3
                         },
                         "max_call_duration_in_sec": {
                             "type": "integer",
@@ -6058,8 +6076,8 @@ _TOOLS_JSON = r"""[
                         "speech_speed": {
                             "type": "number",
                             "minimum": 0.5,
-                            "maximum": 2,
-                            "default": 1,
+                            "maximum": 2.0,
+                            "default": 1.0,
                             "description": "Playback speed multiplier for the agent's voice. 1.0 is normal speed."
                         }
                     }
@@ -6122,7 +6140,7 @@ _TOOLS_JSON = r"""[
                                     },
                                     "backup_numbers": {
                                         "type": "array",
-                                        "description": "Fallback numbers tried if the primary is unreachable.",
+                                        "description": "Backup numbers for when the primary does not answer.\nWhether they are tried depends on the carrier: some\nnumbers bought through OmniDimension in India take one\ntransfer number only, so only `number` is dialed. Check\n`transfer.dialed` on the call log to see what was dialed.\n",
                                         "items": {
                                             "type": "string"
                                         }
