@@ -4454,26 +4454,39 @@ _TOOLS_JSON = r"""[
     },
     {
         "name": "listVoices",
-        "description": "List voices. List the voices your organization can use, with filters and pagination.\n\nUse `provider=featured` for OmniDimension voices in the order the dashboard\nshows them.\n\nEach voice keeps its own `service`: save it as the agent's voice provider. A\nprovider your organization cannot use returns a 400. Cartesia and ElevenLabs\nsupport filtering by name, language, accent and gender. Other providers\nsupport pagination only.",
+        "description": "List voices. List the voices your organization can use, with filters and pagination.\n\nUse `provider=featured` for OmniDimension voices in the order the dashboard\nshows them.\n\nOmit `provider` to search every voice your organization can use. To see\nwhich providers your organization has enabled, call `listProviders` with `type` `tts`.\n\nEach voice keeps its own `service`: save it as the agent's voice provider. An\nunknown provider, or one your organization cannot use, returns a 400 whose\nmessage lists the providers you can use. Cartesia supports filtering by name,\nlanguage, accent and gender. Other providers support pagination only.",
         "input_schema": {
             "type": "object",
             "properties": {
                 "provider": {
                     "type": "string",
+                    "enum": [
+                        "featured",
+                        "cartesia",
+                        "deepgram",
+                        "google",
+                        "rime",
+                        "playht",
+                        "hume",
+                        "inworld",
+                        "sarvam",
+                        "smallest",
+                        "vartaloop"
+                    ],
                     "example": "featured",
-                    "description": "Provider to list voices from. Omit to list every voice your organization can use.\n`featured` lists OmniDimension voices. A provider your organization cannot use\nreturns a 400.\n"
+                    "description": "Provider to list voices from. Omit to list every voice your organization can use.\n`featured` lists OmniDimension voices. A provider your organization cannot use\nreturns a 400; `listTTSProviders` shows the enabled ones.\n"
                 },
                 "search": {
                     "type": "string",
-                    "description": "Substring match against voice name or description. Cartesia and ElevenLabs."
+                    "description": "Substring match against voice name or description. Cartesia only."
                 },
                 "language": {
                     "type": "string",
-                    "description": "ISO language code (e.g. `en`, `hi`, `es`). Cartesia and ElevenLabs."
+                    "description": "ISO language code (e.g. `en`, `hi`, `es`). Cartesia only."
                 },
                 "accent": {
                     "type": "string",
-                    "description": "Accent label (e.g. `american`, `british`). Cartesia and ElevenLabs."
+                    "description": "Accent label (e.g. `american`, `british`). Cartesia only."
                 },
                 "gender": {
                     "type": "string",
@@ -4481,7 +4494,7 @@ _TOOLS_JSON = r"""[
                         "male",
                         "female"
                     ],
-                    "description": "Filter voices by gender. Cartesia and ElevenLabs."
+                    "description": "Filter voices by gender. Cartesia only."
                 },
                 "page": {
                     "type": "integer",
