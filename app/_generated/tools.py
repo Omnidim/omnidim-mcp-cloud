@@ -171,7 +171,7 @@ _TOOLS_JSON = r"""[
     },
     {
         "name": "addBulkCallNumber",
-        "description": "Add number to rotation pool. Add one of your numbers to the campaign's rotation pool.\n\nIt works while the campaign runs, so use it to bring in a fresh number when\nhealthy ones run low.\n\nThe number must be yours and not already in the pool. A number with no agent\ngets this campaign's agent attached. A number attached to a **different**\nagent is refused.",
+        "description": "Add number to rotation pool. Add one of your numbers to the campaign's rotation pool.\n\nIt works while the campaign runs, so use it to bring in a fresh number when\nhealthy ones run low.\n\nThe number must be yours and not already in the pool. A number with no agent\nat all gets this campaign's agent attached as its inbound agent. A number\nwhose outbound agent (or, without one, inbound agent) is a **different**\nagent is refused.",
         "input_schema": {
             "type": "object",
             "properties": {
@@ -1307,7 +1307,7 @@ _TOOLS_JSON = r"""[
                                     },
                                     "backup_numbers": {
                                         "type": "array",
-                                        "description": "Fallback numbers tried if the primary is unreachable.",
+                                        "description": "Backup numbers for when the primary does not answer.\nWhether they are tried depends on the carrier: some\nnumbers bought through OmniDimension in India take one\ntransfer number only, so only `number` is dialed. Check\n`transfer.dialed` on the call log to see what was dialed.\n",
                                         "items": {
                                             "type": "string"
                                         }
@@ -1503,7 +1503,7 @@ _TOOLS_JSON = r"""[
                 },
                 "bot_id": {
                     "type": "integer",
-                    "description": "Agent to run the campaign. Defaults to the agent attached\nto `phone_number_id`; required when the number has none.\n"
+                    "description": "Agent to run the campaign. Defaults to the number's outbound\nagent, else its inbound agent; required when the number has\nneither. When the number has an agent, `bot_id` must match\nthat same agent.\n"
                 },
                 "save_as_draft": {
                     "type": "boolean",
@@ -3067,7 +3067,7 @@ _TOOLS_JSON = r"""[
     },
     {
         "name": "getCallEvents",
-        "description": "Get call events. What happened on one call, step by step: what the caller and the agent\nsaid, how long the agent took to reply, the tools it ran, transfers,\nvoicemail, language switches, interruptions, errors, and how the call\nended.\n\nUse it to find out why a call went the way it did: why it hung up, why\na transfer failed, or where the agent was slow.\n\nCalls older than 30 days have no timeline. For those,\n`timeline_available` is `false` and `turns` holds the transcript only.",
+        "description": "Get call events. What happened on one call, step by step: what the caller and the agent\nsaid, how long the agent took to reply, the tools it ran, transfers,\nvoicemail, language switches, interruptions, errors, and how the call\nended.\n\nUse it to find out why a call went the way it did: why it hung up, why\na transfer failed, or where the agent was slow.\n\nFor a transfer, read `transfer`: `dialed` is the numbers the carrier\nwas given, `status` says whether anyone answered (`answered`,\n`not_answered`, `caller_hung_up`, `not_started`, `unknown`), and\n`fail_reason` is the carrier's reason. `end_reason: transferred` only\nmeans the call was handed off, not that it was answered.\n\nCalls older than 30 days have no timeline. For those,\n`timeline_available` is `false` and `turns` holds the transcript only.",
         "input_schema": {
             "type": "object",
             "properties": {
@@ -3097,7 +3097,7 @@ _TOOLS_JSON = r"""[
     },
     {
         "name": "getCallLog",
-        "description": "Get call log. Detailed information about a specific call (duration, status, transcript, sentiment, extracted variables, and `post_call_override`: the post-call actions it was dialed with, which replace the agent's own for that call).",
+        "description": "Get call log. Detailed information about a specific call (duration, status, transcript, sentiment, extracted variables, and `post_call_override`: the post-call actions it was dialed with, which replace the agent's own for that call). For a transferred call, read `transfer` to see which numbers were dialed and whether anyone answered (`transfer.status`).",
         "input_schema": {
             "type": "object",
             "properties": {
@@ -5068,7 +5068,7 @@ _TOOLS_JSON = r"""[
     },
     {
         "name": "phoneNumberAgentActions",
-        "description": "Attach a phone number to an agent, or detach it from its agent.\n\nSet `action` to pick what to do.\n\n`attach`: Attach phone number to agent. Attach a phone number to an existing agent.\n\nWithout `user_id`, use any number and agent your key can manage. With\n`user_id`, both must belong to that client.\n\n`detach`: Detach phone number. Detach a phone number from its agent.\n\nWithout `user_id`, use any number your key can manage. With `user_id`, the\nnumber must belong to that client.",
+        "description": "Attach a phone number to an agent, or detach it from its agent.\n\nSet `action` to pick what to do.\n\n`attach`: Attach phone number to agent. Attach a phone number to an existing agent.\n\nA number can have two agents. The inbound agent answers calls to the\nnumber, and SMS and WhatsApp replies use it too. The outbound agent runs\nthe number's bulk calls. Leave the outbound agent unset and bulk calls use\nthe inbound agent. Pick which one to set with `direction`; without it, the\ncall sets the inbound agent.\n\nWithout `user_id`, use any number and agent your key can manage. With\n`user_id`, both must belong to that client.\n\n`detach`: Detach phone number. Detach a phone number from its agents: both the inbound and the outbound\nagent are removed.\n\nWithout `user_id`, use any number your key can manage. With `user_id`, the\nnumber must belong to that client.",
         "input_schema": {
             "type": "object",
             "properties": {
@@ -5089,6 +5089,16 @@ _TOOLS_JSON = r"""[
                     "type": "integer",
                     "description": "Only for `attach`. ID of the agent to attach the phone number to.",
                     "example": 158910
+                },
+                "direction": {
+                    "type": "string",
+                    "enum": [
+                        "inbound",
+                        "outbound"
+                    ],
+                    "default": "inbound",
+                    "description": "Only for `attach`. Which agent to set. `inbound` answers calls to the number.\n`outbound` runs the number's bulk calls, and a bulk call\ncreated on this number without a `bot_id` uses it.",
+                    "example": "outbound"
                 }
             },
             "required": [
@@ -5114,7 +5124,8 @@ _TOOLS_JSON = r"""[
                 "header_params": [],
                 "inputs": [
                     "phone_number_id",
-                    "agent_id"
+                    "agent_id",
+                    "direction"
                 ],
                 "required": [
                     "agent_id",
@@ -6140,7 +6151,7 @@ _TOOLS_JSON = r"""[
                                     },
                                     "backup_numbers": {
                                         "type": "array",
-                                        "description": "Fallback numbers tried if the primary is unreachable.",
+                                        "description": "Backup numbers for when the primary does not answer.\nWhether they are tried depends on the carrier: some\nnumbers bought through OmniDimension in India take one\ntransfer number only, so only `number` is dialed. Check\n`transfer.dialed` on the call log to see what was dialed.\n",
                                         "items": {
                                             "type": "string"
                                         }
