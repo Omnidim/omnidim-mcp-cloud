@@ -15,7 +15,6 @@ class RequestIdMiddleware(BaseHTTPMiddleware):
         request: Request,
         call_next: Callable[[Request], Awaitable[Response]],
     ) -> Response:
-        # The server span exists only when tracing is on and the path is traced.
         request_id = (
             current_trace_id() or request.headers.get("x-request-id") or uuid4().hex
         )

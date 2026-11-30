@@ -1,11 +1,18 @@
-from typing import Annotated, Literal
+from enum import StrEnum
+from typing import Annotated, Final, Literal
 from urllib.parse import urlparse
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 GrantType = Literal["authorization_code", "refresh_token"]
 ResponseType = Literal["code"]
-TokenAuthMethod = Literal["none", "client_secret_basic", "client_secret_post"]
+BEARER: Final = "Bearer"
+
+
+class AuthMethod(StrEnum):
+    BASIC = "client_secret_basic"
+    POST = "client_secret_post"
+    NONE = "none"
 
 
 def _is_allowed_redirect(uri: str) -> bool:
@@ -30,7 +37,7 @@ class ClientRegistrationRequest(BaseModel):
     client_name: str | None = None
     grant_types: list[GrantType] = ["authorization_code", "refresh_token"]
     response_types: Annotated[list[ResponseType], Field(min_length=1)] = ["code"]
-    token_endpoint_auth_method: TokenAuthMethod = "none"
+    token_endpoint_auth_method: AuthMethod = AuthMethod.NONE
     scope: str | None = None
     software_id: str | None = None
     software_version: str | None = None
@@ -47,10 +54,6 @@ class ClientRegistrationRequest(BaseModel):
     @field_validator("software_statement")
     @classmethod
     def _reject_software_statement(cls, value: str | None) -> str | None:
-        # Per RFC 7591 §3.1.1 we MUST validate the JWT signature against a
-        # trusted issuer before accepting. Until trusted-issuer config exists
-        # we reject the field outright rather than silently persisting an
-        # unverified blob.
         if value is not None:
             raise ValueError("software_statement is not currently accepted by this server")
         return value
@@ -89,7 +92,6 @@ class IssueTokenRequest(BaseModel):
     odoo_user_id: int = Field(gt=0)
     odoo_api_key_id: int = Field(gt=0)
     odoo_api_key_value: str = Field(min_length=1)
-    # Checked in issue_operator_token so an unknown value is a 400, not a 422.
     scope: str = "omnidim:all"
 
 
@@ -97,7 +99,7 @@ class IssueTokenResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     access_token: str
-    token_type: Literal["Bearer"] = "Bearer"
+    token_type: Literal["Bearer"] = BEARER
     expires_in: int
     scope: str
     grant_id: str

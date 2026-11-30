@@ -30,7 +30,7 @@ jobs:
         id: token
         uses: actions/create-github-app-token@v3
         with:
-          app-id: "4881703"
+          app-id: ${{ vars.SPEC_BOT_APP_ID }}
           private-key: ${{ secrets.SPEC_BOT_PRIVATE_KEY }}
 
       - name: Open a PR if the playbooks changed

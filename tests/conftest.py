@@ -1,6 +1,6 @@
 import json
 import os
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator, Callable, Iterator
 
 import httpx
 import pytest
@@ -14,11 +14,10 @@ os.environ.setdefault("DASHBOARD_BASE_URL", "http://localhost:3000")
 os.environ.setdefault("ODOO_INTERNAL_BASE_URL", "http://localhost:8069")
 os.environ.setdefault("ODOO_INTERNAL_SHARED_SECRET", "test-shared-secret")
 os.environ.setdefault("TOKEN_SIGNING_KEY", "test-signing-key-padded-to-32-bytes!!")
-# Pinned so a local .env pointing tool calls at a local Odoo does not leak into tests.
 os.environ.setdefault("BACKEND_BASE_URL", "https://omnidim.io/api/v1")
 
 from app.main import create_app
-from app.services import upstream_keys
+from app.services import dispatcher, upstream_keys
 
 
 @pytest.fixture
@@ -37,7 +36,8 @@ async def client(app: FastAPI) -> AsyncIterator[AsyncClient]:
 
 @pytest.fixture
 def session_factory(app: FastAPI) -> async_sessionmaker[AsyncSession]:
-    return app.state.session_factory  # type: ignore[no-any-return]
+    factory: async_sessionmaker[AsyncSession] = app.state.session_factory
+    return factory
 
 
 @pytest.fixture
@@ -52,3 +52,20 @@ def revoked_key_ids() -> Iterator[list[int]]:
     upstream_keys.set_client_factory(lambda: httpx.AsyncClient(transport=transport))
     yield ids
     upstream_keys.reset_client_factory()
+
+
+@pytest.fixture
+def mock_backend() -> Callable[[Callable[[httpx.Request], httpx.Response]], list[httpx.Request]]:
+    captured: list[httpx.Request] = []
+
+    def setup(handler: Callable[[httpx.Request], httpx.Response]) -> list[httpx.Request]:
+        def wrapped(req: httpx.Request) -> httpx.Response:
+            captured.append(req)
+            return handler(req)
+
+        transport = httpx.MockTransport(wrapped)
+        dispatcher.set_client_factory(lambda: httpx.AsyncClient(transport=transport))
+        return captured
+
+    yield setup
+    dispatcher.reset_client_factory()

@@ -23,6 +23,8 @@ async def test_authorization_server_metadata_shape(client: AsyncClient) -> None:
         assert field in body, f"missing {field}"
 
     assert body["code_challenge_methods_supported"] == ["S256"]
+    auth_methods = body["token_endpoint_auth_methods_supported"]
+    assert auth_methods == ["client_secret_basic", "client_secret_post", "none"]
     assert body["authorization_response_iss_parameter_supported"] is True
     assert res.headers.get("cache-control") == "public, max-age=3600"
 
@@ -52,7 +54,6 @@ def test_issuer_drops_trailing_slash() -> None:
 
 
 def test_issuer_rejects_query_and_fragment() -> None:
-    # RFC 8414 section 2: the issuer has no query or fragment component.
     import pytest
     from pydantic import ValidationError
 
@@ -61,7 +62,6 @@ def test_issuer_rejects_query_and_fragment() -> None:
     for bad in ("https://mcp.example.com/?a=1", "https://mcp.example.com/#x"):
         with pytest.raises(ValidationError):
             Settings(public_base_url=bad)
-
 
 
 async def test_server_card_lists_the_live_tools_without_auth(client: AsyncClient) -> None:
@@ -78,6 +78,5 @@ async def test_server_card_lists_the_live_tools_without_auth(client: AsyncClient
     assert card["version"] == __version__
     assert card["name"] == "io.github.Omnidim/omnidim-mcp-server"
     assert card["remotes"][0]["url"].endswith("/mcp")
-    # A catalogue for discovery, not a second tools/list: no input schemas.
     assert all(set(t) <= {"name", "title", "description", "annotations"} for t in card["tools"])
     assert all(t["title"] for t in card["tools"])

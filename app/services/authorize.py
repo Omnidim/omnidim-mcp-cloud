@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import hashlib
 import secrets
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -12,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import AuthorizationRequest, OAuthClient
 from app.scopes import DEFAULT_SCOPE, parse_scope, unknown_scopes
+from app.security import hash_secret
 
 log = structlog.get_logger()
 
@@ -43,10 +43,6 @@ class AuthorizeParams:
 class IssuedRequest:
     request_id: str
     consent_url: str
-
-
-def _hash(value: str) -> str:
-    return hashlib.sha256(value.encode("utf-8")).hexdigest()
 
 
 def _generate_request_id() -> str:
@@ -105,7 +101,7 @@ async def begin_authorization(
     request_id = _generate_request_id()
     now = datetime.now(UTC)
     row = AuthorizationRequest(
-        request_id_hash=_hash(request_id),
+        request_id_hash=hash_secret(request_id),
         client_id=client.client_id,
         redirect_uri=params.redirect_uri,
         scope=" ".join(requested_scopes),

@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from fastapi.responses import PlainTextResponse
 
 from app.config import Settings, get_settings
+from app.schemas.oauth import AuthMethod
 from app.scopes import SUPPORTED_SCOPES
 
 router = APIRouter(tags=["discovery"])
@@ -19,7 +20,7 @@ async def authorization_server_metadata(
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> dict[str, object]:
     base = settings.issuer
-    auth_methods = ["client_secret_basic", "client_secret_post", "none"]
+    auth_methods = [method.value for method in AuthMethod]
     for k, v in _CACHE_HEADERS.items():
         response.headers[k] = v
     return {
@@ -74,7 +75,6 @@ async def server_card(
     response: Response,
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> dict[str, object]:
-    # Built from the live tool list, so it can't drift like a hand-written copy.
     from app import __version__
     from app.routes.mcp import INSTRUCTIONS, PROTOCOL_VERSION, _tools_for_listing
 

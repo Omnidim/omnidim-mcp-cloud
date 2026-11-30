@@ -1,5 +1,3 @@
-"""A dispatched tool call sends the MCP request's id to Odoo, so one id links both logs."""
-
 from __future__ import annotations
 
 import httpx

@@ -68,7 +68,6 @@ _READ_ONLY_TOOLS = frozenset(
 )
 
 
-# Tools only an operator (OmniOP) session may see or call; see internal-openapi.yaml.
 _OPERATOR_ONLY_TOOLS = frozenset(t["name"] for t in TOOLS if t.get("operator_only"))
 
 
@@ -133,8 +132,6 @@ async def _serve(
         async with factory() as session:
             token: ResolvedToken = await resolve_bearer(session, authorization)
     except BearerError as exc:
-        # A first request without a token is the normal start of sign-in; the reason tells
-        # that apart from expired or revoked tokens.
         log.info("mcp_auth_failed", reason=exc.description)
         return _bearer_challenge(exc)
 
@@ -146,8 +143,6 @@ async def _serve(
 async def _log_error(
     request: Request, response: Response, token: ResolvedToken, *, read_only: bool
 ) -> None:
-    """One mcp_error line for every JSON-RPC error we send back, so failures that happen
-    before a tool runs (bad arguments, unknown tool or method) show on the MCP board."""
     if not response.body:
         return
     payload = json.loads(bytes(response.body))
@@ -164,7 +159,6 @@ async def _log_error(
     params: dict[str, Any] = raw_params if isinstance(raw_params, dict) else {}
     log.warning(
         "mcp_error",
-        # Both come from the caller: cap them like the message.
         method=str(method)[:100] if method is not None else None,
         tool=str(params.get("name"))[:100] if method == "tools/call" else None,
         code=error.get("code"),
@@ -272,7 +266,6 @@ async def _call(
         return {}
 
     operator = _is_operator(token)
-    # An omnidim:read token sees and runs read-only tools only, as on /mcp/readonly.
     scope_read_only = not can_write(token.scope)
 
     if method == "tools/list":
@@ -401,7 +394,7 @@ async def _answer_modern(
 async def _answer(request: Request, token: ResolvedToken, *, read_only: bool) -> Response:
     try:
         body = await request.json()
-    except Exception:
+    except ValueError:
         return JSONResponse(
             status_code=400,
             content=_error(None, -32700, "parse error"),

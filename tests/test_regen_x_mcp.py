@@ -1,10 +1,3 @@
-"""Regen builds tools from each operation's x-mcp block in the spec.
-
-The block is the one source for a tool's title, its confirm hints, whether it is
-hidden, and which inputs it never takes. An operation without one fails the regen,
-so a new endpoint cannot reach agents before someone decides how it should.
-"""
-
 from __future__ import annotations
 
 import importlib.util
@@ -194,7 +187,6 @@ def test_a_briefed_schema_becomes_one_free_form_line() -> None:
         "additionalProperties": True,
         "description": _BRIEF,
     }
-    # The field's own words come first; the brief adds the full-shape line.
     assert props["per_call"]["type"] == "object"
     assert props["per_call"]["description"] == f"For this call only.\n{_BRIEF}"
     assert props["name"] == {"type": "string"}
@@ -216,5 +208,4 @@ def test_a_union_parameter_gets_its_members_types() -> None:
     props = _by_name(_spec_with(op=op))["op"]["input_schema"]["properties"]
     assert props["langs"]["type"] == ["array", "string"]
     assert props["langs"]["oneOf"] == langs["oneOf"]
-    # An empty union stays untyped, so test_directory_rules flags it instead of a guess.
     assert "type" not in props["odd"]

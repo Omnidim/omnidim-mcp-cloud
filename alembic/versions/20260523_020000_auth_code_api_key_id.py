@@ -1,10 +1,3 @@
-"""auth code carries odoo_api_key_id
-
-Revision ID: 0003_auth_code_api_key_id
-Revises: 0002_authorization_request
-Create Date: 2026-05-23
-
-"""
 from collections.abc import Sequence
 
 import sqlalchemy as sa
@@ -18,10 +11,6 @@ depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
-    # Existing rows can't be filled in retroactively; the column is nullable
-    # only for the migration window and then set NOT NULL once the new
-    # /internal/issue-code path is the only writer. The table is small and
-    # short-lived (auth codes expire in minutes), so this is safe.
     op.add_column(
         "oauth_authorization_code",
         sa.Column("odoo_api_key_id", sa.Integer(), nullable=True),

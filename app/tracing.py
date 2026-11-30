@@ -1,9 +1,3 @@
-"""OpenTelemetry traces, on only when OTEL_EXPORTER_OTLP_ENDPOINT is set.
-
-The request id is the trace id: the server span adopts the caller's traceparent, else a
-32-hex X-Request-ID, else mints its own id. RequestIdMiddleware then reads it back.
-"""
-
 import os
 import re
 from collections.abc import Sequence
@@ -19,10 +13,10 @@ from opentelemetry.propagate import set_global_textmap
 from opentelemetry.propagators.composite import CompositePropagator
 from opentelemetry.propagators.textmap import (
     CarrierT,
-    DefaultGetter,
     Getter,
     Setter,
     TextMapPropagator,
+    default_getter,
     default_setter,
 )
 from opentelemetry.sdk.resources import Resource
@@ -38,13 +32,11 @@ _TRACE_ID = re.compile(r"[0-9a-f]{32}")
 
 
 class _RequestIdPropagator(TextMapPropagator):
-    """Use a bare 32-hex X-Request-ID as the trace id when no traceparent came in."""
-
     def extract(
         self,
         carrier: CarrierT,
         context: Context | None = None,
-        getter: Getter[CarrierT] = DefaultGetter(),  # type: ignore[assignment]  # noqa: B008
+        getter: Getter[CarrierT] = default_getter,
     ) -> Context:
         context = context if context is not None else Context()
         if trace.get_current_span(context).get_span_context().is_valid:
@@ -85,7 +77,6 @@ _DROP_PREFIXES = (
 
 
 def _scrub(span: ReadableSpan) -> ReadableSpan:
-    """Keep method, route template and status. Drop paths, queries, bodies, headers, events."""
     attrs = {}
     for key, value in (span.attributes or {}).items():
         if key in _DROP_KEYS or key.startswith(_DROP_PREFIXES):
@@ -96,7 +87,6 @@ def _scrub(span: ReadableSpan) -> ReadableSpan:
                 f":{parts.port}" if parts.port else ""
             )
         attrs[key] = value
-    # The class name comes from the exception event, which is dropped with the message.
     exc_type = next((e.attributes.get("exception.type") for e in span.events if e.attributes), None)
     status = Status(span.status.status_code, str(exc_type) if exc_type else None)
     clean = ReadableSpan(
@@ -135,7 +125,6 @@ def tracing_endpoint() -> str:
 
 
 def setup_tracing(app: FastAPI, exporter: SpanExporter | None = None) -> TracerProvider:
-    """Instrument the app and httpx. Export never blocks a request: bounded queue, 2 s timeout."""
     provider = TracerProvider(resource=Resource.create({"service.name": SERVICE_NAME}))
     provider.add_span_processor(
         BatchSpanProcessor(

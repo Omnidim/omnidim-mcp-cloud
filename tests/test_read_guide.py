@@ -5,12 +5,11 @@ from httpx import AsyncClient
 
 from app.procedures import GUIDE_NAMES, build_prompt, guide_text, read_resource
 from app.routes.mcp import INSTRUCTIONS
-
-from .test_mcp_transport import _mint_access_token
+from tests.oauth_flow import mint_access_token
 
 
 async def _rpc(client: AsyncClient, method: str, params: Any = None, path: str = "/mcp") -> Any:
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
     res = await client.post(
         path,
         headers={"Authorization": f"Bearer {token}"},

@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import hashlib
 import secrets
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -13,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import AuthorizationCode, AuthorizationRequest
 from app.scopes import parse_scope, unknown_scopes
-from app.security import encrypt_secret
+from app.security import encrypt_secret, hash_secret
 
 log = structlog.get_logger()
 
@@ -34,10 +33,6 @@ class IssuedCode:
     redirect_to: str
 
 
-def _hash(value: str) -> str:
-    return hashlib.sha256(value.encode("utf-8")).hexdigest()
-
-
 def _generate_code() -> str:
     return secrets.token_urlsafe(32)
 
@@ -45,7 +40,6 @@ def _generate_code() -> str:
 def authorization_response_url(
     redirect_uri: str, params: dict[str, str], *, state: str | None, issuer: str
 ) -> str:
-    """Every redirect back to a client goes through here, so each one carries iss (RFC 9207)."""
     params = dict(params)
     if state is not None:
         params["state"] = state
@@ -57,11 +51,10 @@ def authorization_response_url(
 async def _pending_request(
     session: AsyncSession, request_id: str, now: datetime
 ) -> AuthorizationRequest:
-    # Row lock: approve and deny on one request must not both pass the consumed check.
     req: AuthorizationRequest | None = (
         await session.execute(
             select(AuthorizationRequest)
-            .where(AuthorizationRequest.request_id_hash == _hash(request_id))
+            .where(AuthorizationRequest.request_id_hash == hash_secret(request_id))
             .with_for_update()
         )
     ).scalar_one_or_none()
@@ -76,7 +69,6 @@ async def _pending_request(
 
 
 async def deny_request(session: AsyncSession, *, issuer: str, request_id: str) -> str:
-    """Consume the request so a denied consent page cannot be approved later."""
     req = await _pending_request(session, request_id, datetime.now(UTC))
     req.consumed_at = datetime.now(UTC)
     log.info("authorization_request_denied", client_id=req.client_id)
@@ -116,12 +108,12 @@ async def issue_code(
     code = _generate_code()
     encrypted_api_key = encrypt_secret(odoo_api_key_value) if odoo_api_key_value else None
     auth_code = AuthorizationCode(
-        code_hash=_hash(code),
+        code_hash=hash_secret(code),
         client_id=req.client_id,
         odoo_user_id=odoo_user_id,
         odoo_api_key_id=odoo_api_key_id,
         odoo_api_key_value=encrypted_api_key,
-        browser_id_hash=_hash(browser_id) if browser_id else None,
+        browser_id_hash=hash_secret(browser_id) if browser_id else None,
         redirect_uri=req.redirect_uri,
         scope=" ".join(approved),
         code_challenge=req.code_challenge,

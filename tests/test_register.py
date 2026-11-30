@@ -5,7 +5,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.models import OAuthClient
-from app.services.clients import hash_secret
+from app.schemas.oauth import AuthMethod
+from app.security import hash_secret
 
 
 def _minimal_public_body(**overrides: object) -> dict[str, object]:
@@ -22,7 +23,7 @@ async def test_register_public_client_minimal(client: AsyncClient) -> None:
     assert body["client_id"]
     assert len(body["client_id"]) >= 32
     assert body["redirect_uris"] == ["https://example.com/cb"]
-    assert body["token_endpoint_auth_method"] == "none"
+    assert body["token_endpoint_auth_method"] == AuthMethod.NONE
     assert body["grant_types"] == ["authorization_code", "refresh_token"]
     assert body["response_types"] == ["code"]
     assert "client_secret" not in body
@@ -33,11 +34,11 @@ async def test_register_public_client_minimal(client: AsyncClient) -> None:
 async def test_register_confidential_client_returns_secret_once(client: AsyncClient) -> None:
     res = await client.post(
         "/register",
-        json=_minimal_public_body(token_endpoint_auth_method="client_secret_basic"),
+        json=_minimal_public_body(token_endpoint_auth_method=AuthMethod.BASIC),
     )
     assert res.status_code == 201
     body = res.json()
-    assert body["token_endpoint_auth_method"] == "client_secret_basic"
+    assert body["token_endpoint_auth_method"] == AuthMethod.BASIC
     assert isinstance(body["client_secret"], str)
     assert len(body["client_secret"]) >= 32
     assert body["client_secret_expires_at"] == 0
@@ -48,7 +49,7 @@ async def test_register_persists_only_hashed_secret(
 ) -> None:
     res = await client.post(
         "/register",
-        json=_minimal_public_body(token_endpoint_auth_method="client_secret_post"),
+        json=_minimal_public_body(token_endpoint_auth_method=AuthMethod.POST),
     )
     body = res.json()
     plaintext = body["client_secret"]
@@ -60,7 +61,7 @@ async def test_register_persists_only_hashed_secret(
     assert rec.client_secret_hash is not None
     assert rec.client_secret_hash != plaintext
     assert rec.client_secret_hash == hash_secret(plaintext)
-    assert len(rec.client_secret_hash) == 64  # SHA-256 hex
+    assert len(rec.client_secret_hash) == 64
 
 
 async def test_register_rejects_missing_redirect_uris(client: AsyncClient) -> None:
@@ -114,7 +115,7 @@ async def test_register_rejects_inconsistent_grant_and_response_types(client: As
             grant_types=["authorization_code"], response_types=["code"]
         ),
     )
-    assert res.status_code == 201  # consistent — sanity check
+    assert res.status_code == 201
 
     res = await client.post(
         "/register",

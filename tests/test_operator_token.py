@@ -1,4 +1,3 @@
-"""POST /internal/issue-token: Odoo mints an access token for an operator session."""
 import json
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
@@ -15,14 +14,14 @@ from app.config import get_settings
 from app.models import AccessToken, OAuthClient, RefreshToken
 from app.procedures import EXTRA_TOOLS
 from app.services import dispatcher, upstream_keys
-from tests.test_mcp_transport import _mint_access_token
+from tests.oauth_flow import mint_access_token
 
 ALL_TOOLS = {t["name"] for t in (*TOOLS, *EXTRA_TOOLS)}
 OPERATOR_ONLY = {t["name"] for t in TOOLS if t.get("operator_only")}
 
 SECRET = {"X-Internal-Secret": "test-shared-secret"}
 API_KEY_ID = 777
-BODY = {"odoo_user_id": 2943, "odoo_api_key_id": API_KEY_ID, "odoo_api_key_value": "k-plain"}
+BODY = {"odoo_user_id": 4101, "odoo_api_key_id": API_KEY_ID, "odoo_api_key_value": "k-plain"}
 
 
 @pytest.fixture
@@ -82,8 +81,10 @@ async def test_issued_token_shape_and_ttl(
     client: AsyncClient, session_factory: async_sessionmaker[AsyncSession]
 ) -> None:
     data = await _issue(client)
-    assert data["token_type"] == "Bearer"  # noqa: S105
-    assert data["scope"] == "omnidim:all"
+    assert {k: data[k] for k in ("token_type", "scope")} == {
+        "token_type": "Bearer",
+        "scope": "omnidim:all",
+    }
     assert data["expires_in"] == get_settings().access_token_ttl_seconds
     assert isinstance(data["grant_id"], str)
     assert "refresh_token" not in data
@@ -102,7 +103,7 @@ async def test_issued_token_shape_and_ttl(
             )
         ).scalar_one()
     assert row.client_id == get_settings().operator_client_id
-    assert row.odoo_user_id == 2943
+    assert row.odoo_user_id == 4101
     assert row.odoo_api_key_id == API_KEY_ID
     assert row.odoo_api_key_value not in (None, "k-plain")
     assert row.token_hash != data["access_token"]
@@ -191,7 +192,6 @@ async def test_operator_client_rejected_at_token_endpoint(
     assert res.json()["detail"]["error"] == "invalid_client"
 
 
-
 @pytest.fixture
 def tool_upstream() -> Iterator[list[httpx.Request]]:
     captured: list[httpx.Request] = []
@@ -234,7 +234,6 @@ READ_TOOLS = {t["name"] for t in (*TOOLS, *EXTRA_TOOLS) if t["annotations"].get(
 def test_read_only_marking() -> None:
     assert "dispatchCall" not in READ_TOOLS
     assert {"listAgents", "getCallLog", "getCallEvents", "readGuide"} <= READ_TOOLS
-    # A merged tool (one per several operations) is read-only only when every action is a GET.
     def methods(t: dict[str, Any]) -> set[str]:
         return {a["method"] for a in t["actions"].values()} if "actions" in t else {t["method"]}
 
@@ -323,7 +322,6 @@ SUPPORT_TOOLS = {
 def test_support_tools_exist_with_read_only_flags() -> None:
     by_name = {t["name"]: t for t in TOOLS}
     assert {n: by_name[n]["annotations"]["readOnlyHint"] for n in SUPPORT_TOOLS} == SUPPORT_TOOLS
-    # The reads are public now (omnidim-docs #263); only the writes stay operator-only.
     assert {n for n, read in SUPPORT_TOOLS.items() if not read} == OPERATOR_ONLY
     assert by_name["getCallEvents"]["path_params"] == ["call_log_id"]
     assert "user_id" not in by_name["getCallEvents"]["input_schema"]["properties"]
@@ -354,7 +352,7 @@ async def test_read_token_gets_call_events_but_cannot_create_case(
 
 
 async def test_oauth_client_never_sees_operator_tools(client: AsyncClient) -> None:
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
     for path in ("/mcp", "/mcp/readonly"):
         res = await client.post(
             path,
@@ -369,7 +367,7 @@ async def test_oauth_client_never_sees_operator_tools(client: AsyncClient) -> No
 async def test_oauth_client_cannot_call_operator_tools(
     client: AsyncClient, tool_upstream: list[httpx.Request], name: str
 ) -> None:
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
     res = await _call(client, token, name)
     assert res.json()["error"]["message"] == f"unknown tool: {name}"
     assert tool_upstream == []

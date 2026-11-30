@@ -44,25 +44,19 @@ class TelemetryEvent(BaseModel):
     node_version: str | None = Field(default=None, max_length=32)
     os_platform: str | None = Field(default=None, max_length=16)
     os_arch: str | None = Field(default=None, max_length=16)
-    # session_end / session_crash
     duration_s: int | None = Field(default=None, ge=0, le=60 * 60 * 24 * 30)
     tools_called: list[ToolUseEntry] | None = None
     tool_errors_total: int | None = Field(default=None, ge=0, le=10_000_000)
-    # session_crash
     phase: str | None = Field(default=None, max_length=16)
-    # setup funnel + crash failure category (sanitized, never a raw message)
     outcome: str | None = Field(default=None, max_length=32)
     client: str | None = Field(default=None, max_length=32)
     error_code: str | None = Field(default=None, max_length=48)
     error_class: str | None = Field(default=None, max_length=48)
-    # Wide enough for Windows process exit codes (uint32, e.g. NTSTATUS).
     exit_code: int | None = Field(default=None, ge=-2_147_483_648, le=4_294_967_295)
-    # setup_finished
     clients_installed: int | None = Field(default=None, ge=0, le=64)
     clients_failed: int | None = Field(default=None, ge=0, le=64)
 
 
-# Optional fields are logged only when present so each event line stays lean.
 _OPTIONAL_SCALARS = (
     "node_version",
     "os_platform",

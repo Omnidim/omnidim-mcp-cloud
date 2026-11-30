@@ -1,17 +1,10 @@
-import base64
 import hashlib
-import secrets
 
 from httpx import AsyncClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-
-def _make_pkce() -> tuple[str, str]:
-    verifier = secrets.token_urlsafe(64)[:96]
-    digest = hashlib.sha256(verifier.encode("ascii")).digest()
-    challenge = base64.urlsafe_b64encode(digest).rstrip(b"=").decode("ascii")
-    return verifier, challenge
+from tests.oauth_flow import pkce
 
 
 async def _register(
@@ -48,7 +41,7 @@ async def _approve(client: AsyncClient, request_id: str) -> str:
         headers={"X-Internal-Secret": "test-shared-secret"},
         json={
             "request_id": request_id,
-            "odoo_user_id": 2943,
+            "odoo_user_id": 4101,
             "odoo_api_key_id": 1,
             "odoo_api_key_value": "fake-upstream-key",
             "approved_scope": "omnidim:all",
@@ -60,7 +53,7 @@ async def _approve(client: AsyncClient, request_id: str) -> str:
 
 async def test_full_authorization_code_flow(client: AsyncClient) -> None:
     client_id = await _register(client)
-    verifier, challenge = _make_pkce()
+    verifier, challenge = pkce()
     request_id = await _authorize(client, client_id, challenge)
     code = await _approve(client, request_id)
 
@@ -76,16 +69,15 @@ async def test_full_authorization_code_flow(client: AsyncClient) -> None:
     )
     assert res.status_code == 200
     tokens = res.json()
-    assert tokens["token_type"] == "Bearer"  # noqa: S105
-    assert tokens["expires_in"] == 3600
-    assert tokens["scope"] == "omnidim:all"
+    shape = {k: tokens[k] for k in ("token_type", "expires_in", "scope")}
+    assert shape == {"token_type": "Bearer", "expires_in": 3600, "scope": "omnidim:all"}
     assert len(tokens["access_token"]) >= 40
     assert len(tokens["refresh_token"]) >= 40
 
 
 async def test_pkce_verifier_mismatch_rejected(client: AsyncClient) -> None:
     client_id = await _register(client)
-    _, challenge = _make_pkce()
+    _, challenge = pkce()
     request_id = await _authorize(client, client_id, challenge)
     code = await _approve(client, request_id)
 
@@ -105,7 +97,7 @@ async def test_pkce_verifier_mismatch_rejected(client: AsyncClient) -> None:
 
 async def test_code_is_single_use(client: AsyncClient) -> None:
     client_id = await _register(client)
-    verifier, challenge = _make_pkce()
+    verifier, challenge = pkce()
     request_id = await _authorize(client, client_id, challenge)
     code = await _approve(client, request_id)
 
@@ -124,7 +116,7 @@ async def test_code_is_single_use(client: AsyncClient) -> None:
 
 async def test_issue_code_rejects_unknown_scope(client: AsyncClient) -> None:
     client_id = await _register(client)
-    _, challenge = _make_pkce()
+    _, challenge = pkce()
     request_id = await _authorize(client, client_id, challenge)
 
     res = await client.post(
@@ -143,7 +135,7 @@ async def test_issue_code_rejects_unknown_scope(client: AsyncClient) -> None:
 
 async def test_refresh_token_rotates_pair(client: AsyncClient) -> None:
     client_id = await _register(client)
-    verifier, challenge = _make_pkce()
+    verifier, challenge = pkce()
     request_id = await _authorize(client, client_id, challenge)
     code = await _approve(client, request_id)
 
@@ -176,7 +168,7 @@ async def test_refresh_token_rotates_pair(client: AsyncClient) -> None:
 
 async def test_refresh_token_replay_revokes_grant(client: AsyncClient) -> None:
     client_id = await _register(client)
-    verifier, challenge = _make_pkce()
+    verifier, challenge = pkce()
     request_id = await _authorize(client, client_id, challenge)
     code = await _approve(client, request_id)
 
@@ -192,7 +184,6 @@ async def test_refresh_token_replay_revokes_grant(client: AsyncClient) -> None:
     )
     original_refresh = res.json()["refresh_token"]
 
-    # First refresh: succeeds.
     await client.post(
         "/token",
         data={
@@ -201,7 +192,6 @@ async def test_refresh_token_replay_revokes_grant(client: AsyncClient) -> None:
             "refresh_token": original_refresh,
         },
     )
-    # Replay: same refresh token a second time → rejected + family revoked.
     replay = await client.post(
         "/token",
         data={
@@ -216,7 +206,7 @@ async def test_refresh_token_replay_revokes_grant(client: AsyncClient) -> None:
 
 async def test_revoke_invalidates_access_token(client: AsyncClient) -> None:
     client_id = await _register(client)
-    verifier, challenge = _make_pkce()
+    verifier, challenge = pkce()
     request_id = await _authorize(client, client_id, challenge)
     code = await _approve(client, request_id)
 
@@ -238,7 +228,6 @@ async def test_revoke_invalidates_access_token(client: AsyncClient) -> None:
     )
     assert rev.status_code == 200
 
-    # /mcp with the revoked token must now reject.
     mcp_res = await client.post(
         "/mcp",
         headers={"Authorization": f"Bearer {access}"},
@@ -253,13 +242,12 @@ async def test_revoke_unknown_token_still_200(client: AsyncClient) -> None:
         "/revoke",
         data={"client_id": client_id, "token": "not-a-real-token"},
     )
-    # RFC 7009 §2.2: never leak whether the token existed.
     assert res.status_code == 200
 
 
 async def test_issue_code_consumes_request_once(client: AsyncClient) -> None:
     client_id = await _register(client)
-    _, challenge = _make_pkce()
+    _, challenge = pkce()
     request_id = await _authorize(client, client_id, challenge)
 
     payload = {
@@ -276,19 +264,18 @@ async def test_issue_code_consumes_request_once(client: AsyncClient) -> None:
 
 
 async def test_issue_code_redirect_carries_issuer(client: AsyncClient) -> None:
-    # RFC 9207: strict clients (e.g. Codex) reject the callback without a matching iss.
     from urllib.parse import parse_qs, urlparse
 
     issuer = (await client.get("/.well-known/oauth-authorization-server")).json()["issuer"]
     client_id = await _register(client)
-    _, challenge = _make_pkce()
+    _, challenge = pkce()
     request_id = await _authorize(client, client_id, challenge)
     res = await client.post(
         "/internal/issue-code",
         headers={"X-Internal-Secret": "test-shared-secret"},
         json={
             "request_id": request_id,
-            "odoo_user_id": 2943,
+            "odoo_user_id": 4101,
             "odoo_api_key_id": 1,
             "odoo_api_key_value": "fake-upstream-key",
             "approved_scope": "omnidim:all",
@@ -305,7 +292,7 @@ async def test_deny_redirect_carries_error_state_and_issuer(client: AsyncClient)
 
     issuer = (await client.get("/.well-known/oauth-authorization-server")).json()["issuer"]
     client_id = await _register(client)
-    _, challenge = _make_pkce()
+    _, challenge = pkce()
     request_id = await _authorize(client, client_id, challenge)
     res = await client.post(
         "/internal/deny",
@@ -323,7 +310,7 @@ async def test_deny_redirect_carries_error_state_and_issuer(client: AsyncClient)
 
 async def test_deny_consumes_request_so_it_cannot_be_approved(client: AsyncClient) -> None:
     client_id = await _register(client)
-    _, challenge = _make_pkce()
+    _, challenge = pkce()
     request_id = await _authorize(client, client_id, challenge)
     headers = {"X-Internal-Secret": "test-shared-secret"}
     deny = await client.post("/internal/deny", headers=headers, json={"request_id": request_id})
@@ -333,7 +320,7 @@ async def test_deny_consumes_request_so_it_cannot_be_approved(client: AsyncClien
         headers=headers,
         json={
             "request_id": request_id,
-            "odoo_user_id": 2943,
+            "odoo_user_id": 4101,
             "odoo_api_key_id": 1,
             "odoo_api_key_value": "fake-upstream-key",
             "approved_scope": "omnidim:all",
@@ -375,7 +362,7 @@ async def test_deny_rejects_expired_request(
     client: AsyncClient, session_factory: async_sessionmaker[AsyncSession]
 ) -> None:
     client_id = await _register(client)
-    _, challenge = _make_pkce()
+    _, challenge = pkce()
     request_id = await _authorize(client, client_id, challenge)
     request_hash = hashlib.sha256(request_id.encode("utf-8")).hexdigest()
     async with session_factory() as session:
@@ -399,7 +386,6 @@ async def test_deny_rejects_expired_request(
 async def test_pending_request_locks_row_until_commit(
     client: AsyncClient, session_factory: async_sessionmaker[AsyncSession]
 ) -> None:
-    # A second approve or deny waits on the first, then sees the request consumed.
     import asyncio
     from datetime import UTC, datetime
 
@@ -408,7 +394,7 @@ async def test_pending_request_locks_row_until_commit(
     from app.services.issue_code import _pending_request
 
     client_id = await _register(client)
-    _, challenge = _make_pkce()
+    _, challenge = pkce()
     request_id = await _authorize(client, client_id, challenge)
     async with session_factory() as first, session_factory() as second:
         await _pending_request(first, request_id, datetime.now(UTC))

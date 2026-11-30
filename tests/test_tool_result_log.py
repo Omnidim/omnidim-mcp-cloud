@@ -1,9 +1,3 @@
-"""Every tool call logs one `tool_result` line with its outcome, HTTP status and duration.
-
-Grafana's MCP board reads these lines to show error rates and slow tools per tool, so each
-way a call can end must produce exactly one of them.
-"""
-
 from __future__ import annotations
 
 import contextlib
@@ -32,9 +26,6 @@ def backend() -> Iterator[Callable[[Callable[[httpx.Request], httpx.Response]], 
 
 
 class _Recorder:
-    """Stands in for the dispatcher's logger. structlog's capture_logs misses a logger that
-    another test already cached, so record the calls themselves."""
-
     def __init__(self) -> None:
         self.lines: list[dict[str, Any]] = []
 
@@ -52,7 +43,6 @@ async def _result_lines(
     backend(handler)
     recorder = _Recorder()
     monkeypatch.setattr(dispatcher, "log", recorder)
-    # Timeouts and network errors end in DispatchError by design; the line is what we test.
     with contextlib.suppress(dispatcher.DispatchError):
         await dispatcher.dispatch_tool(name="listAgents", arguments={}, token=TOKEN)
     return [line for line in recorder.lines if line["event"] == "tool_result"]

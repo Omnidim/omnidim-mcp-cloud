@@ -1,9 +1,3 @@
-"""The MCP log names the AI app behind every request and records every error we return.
-
-Grafana's MCP board groups tool calls by app (Claude, ChatGPT, Cursor, ...) and lists the
-errors AI apps hit before a tool runs: bad arguments, unknown tools, failed sign-in checks.
-"""
-
 from __future__ import annotations
 
 from typing import Any
@@ -14,12 +8,10 @@ from httpx import AsyncClient
 
 from app.routes import mcp as mcp_route
 from app.services import dispatcher
-from tests.test_mcp_transport import _mint_access_token, mock_backend  # noqa: F401
+from tests.oauth_flow import mint_access_token
 
 
 class _Recorder:
-    """Stands in for a module's structlog logger and keeps every call."""
-
     def __init__(self) -> None:
         self.lines: list[dict[str, Any]] = []
 
@@ -48,8 +40,8 @@ async def _call(client: AsyncClient, token: str, method: str, params: Any) -> ht
     )
 
 
-async def test_tool_lines_name_the_app(client: AsyncClient, mock_backend, logs) -> None:  # noqa: F811
-    token = await _mint_access_token(client)
+async def test_tool_lines_name_the_app(client: AsyncClient, mock_backend, logs) -> None:
+    token = await mint_access_token(client)
     mock_backend(lambda req: httpx.Response(200, json={"agents": []}))
 
     await _call(client, token, "tools/call", {"name": "listAgents", "arguments": {}})
@@ -59,7 +51,7 @@ async def test_tool_lines_name_the_app(client: AsyncClient, mock_backend, logs) 
 
 
 async def test_unknown_tool_logs_one_error(client: AsyncClient, logs) -> None:
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
 
     res = await _call(client, token, "tools/call", {"name": "noSuchTool", "arguments": {}})
 
@@ -74,7 +66,7 @@ async def test_unknown_tool_logs_one_error(client: AsyncClient, logs) -> None:
 
 
 async def test_bad_arguments_and_unknown_method_log_errors(client: AsyncClient, logs) -> None:
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
 
     await _call(client, token, "tools/call", {"name": "listAgents", "arguments": "oops"})
     await _call(client, token, "no/such/method", {})
@@ -85,8 +77,8 @@ async def test_bad_arguments_and_unknown_method_log_errors(client: AsyncClient, 
     ]
 
 
-async def test_success_logs_no_error(client: AsyncClient, mock_backend, logs) -> None:  # noqa: F811
-    token = await _mint_access_token(client)
+async def test_success_logs_no_error(client: AsyncClient, mock_backend, logs) -> None:
+    token = await mint_access_token(client)
     mock_backend(lambda req: httpx.Response(200, json={"agents": []}))
 
     await _call(client, token, "tools/call", {"name": "listAgents", "arguments": {}})

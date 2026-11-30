@@ -7,8 +7,8 @@ import yaml
 from httpx import AsyncClient
 
 from app.skills import REACH, Reach, load_skills
+from tests.oauth_flow import mint_access_token
 from tests.test_mcp_modern_protocol import _modern
-from tests.test_mcp_transport import _mint_access_token
 
 VENDOR = Path(__file__).resolve().parents[1] / "app" / "vendor" / "omnidim-skills" / "skills"
 FULL_SKILLS = {
@@ -32,7 +32,7 @@ def _file_frontmatter(skill: str) -> dict[str, Any]:
 
 
 async def test_list_serves_every_skill_but_connect(client: AsyncClient) -> None:
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
 
     result = (await _rpc(client, token, "/mcp", "skills/list"))["result"]
 
@@ -44,7 +44,7 @@ async def test_list_serves_every_skill_but_connect(client: AsyncClient) -> None:
 
 
 async def test_entry_frontmatter_and_uri_match_the_skill_file(client: AsyncClient) -> None:
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
 
     skills = (await _rpc(client, token, "/mcp", "skills/list"))["result"]["skills"]
 
@@ -57,7 +57,7 @@ async def test_entry_frontmatter_and_uri_match_the_skill_file(client: AsyncClien
 async def test_manifest_lists_every_file_with_the_digest_and_size_of_what_reads_return(
     client: AsyncClient,
 ) -> None:
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
     skills = (await _rpc(client, token, "/mcp", "skills/list"))["result"]["skills"]
     build_agent = next(s for s in skills if s["frontmatter"]["name"] == "omnidim-build-agent")
 
@@ -80,7 +80,7 @@ async def test_manifest_lists_every_file_with_the_digest_and_size_of_what_reads_
 
 
 async def test_get_returns_the_same_entry_as_the_listing(client: AsyncClient) -> None:
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
     listed = (await _rpc(client, token, "/mcp", "skills/list"))["result"]["skills"]
     uri = "skill://omnidim-run-campaign/SKILL.md"
 
@@ -102,7 +102,7 @@ async def test_get_returns_the_same_entry_as_the_listing(client: AsyncClient) ->
     ],
 )
 async def test_get_refuses_what_is_not_a_served_skill(client: AsyncClient, params: Any) -> None:
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
 
     body = await _rpc(client, token, "/mcp", "skills/get", params)
 
@@ -110,7 +110,7 @@ async def test_get_refuses_what_is_not_a_served_skill(client: AsyncClient, param
 
 
 async def test_unserved_skill_files_cannot_be_read(client: AsyncClient) -> None:
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
 
     body = await _rpc(
         client, token, "/mcp", "resources/read", {"uri": "skill://omnidim-connect/SKILL.md"}
@@ -120,7 +120,7 @@ async def test_unserved_skill_files_cannot_be_read(client: AsyncClient) -> None:
 
 
 async def test_readonly_serves_only_the_read_only_skills(client: AsyncClient) -> None:
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
 
     skills = (await _rpc(client, token, "/mcp/readonly", "skills/list"))["result"]["skills"]
     get = await _rpc(

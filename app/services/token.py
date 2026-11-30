@@ -15,9 +15,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
 from app.models import AccessToken, AuthorizationCode, OAuthClient, RefreshToken
+from app.schemas.oauth import AuthMethod
 from app.scopes import DEFAULT_SCOPE, READ_SCOPE
-from app.security import encrypt_secret
-from app.services.clients import hash_secret
+from app.security import encrypt_secret, hash_secret
 from app.services.upstream_keys import revoke_api_keys
 
 log = structlog.get_logger()
@@ -54,10 +54,6 @@ def access_token_ttl() -> timedelta:
     return timedelta(seconds=get_settings().access_token_ttl_seconds)
 
 
-def _hash(value: str) -> str:
-    return hashlib.sha256(value.encode("utf-8")).hexdigest()
-
-
 def _generate_token() -> str:
     return secrets.token_urlsafe(48)
 
@@ -82,10 +78,9 @@ def _new_access_token(
     scope: str,
     browser_id_hash: str | None = None,
 ) -> tuple[str, AccessToken]:
-    """Return the plaintext token and its hash-only row, expiring after access_token_ttl()."""
     plain = _generate_token()
     row = AccessToken(
-        token_hash=_hash(plain),
+        token_hash=hash_secret(plain),
         client_id=client_id,
         odoo_user_id=odoo_user_id,
         odoo_api_key_id=odoo_api_key_id,
@@ -99,12 +94,6 @@ def _new_access_token(
 
 
 async def _revoke_grant(session: AsyncSession, grant_id: str, now: datetime) -> None:
-    """Revoke a whole grant family locally, then kill the upstream keys behind it.
-
-    Commits before the upstream call: local revocation is authoritative, so it
-    must survive both an upstream failure and a caller that aborts the request
-    afterwards (reuse detection does exactly that).
-    """
     key_ids = (await revoke_grants_locally(session, [grant_id], now)).get(grant_id, [])
     await session.commit()
     await revoke_api_keys(key_ids, grant_id=grant_id)
@@ -175,7 +164,6 @@ async def _authenticate_client(
     *,
     allow_operator: bool = False,
 ) -> OAuthClient:
-    # The operator client exists only to own internally minted tokens; it may revoke, never obtain.
     if client_id == get_settings().operator_client_id and not allow_operator:
         raise TokenError("invalid_client", "client not allowed at this endpoint", 401)
     client: OAuthClient | None = (
@@ -183,7 +171,7 @@ async def _authenticate_client(
     ).scalar_one_or_none()
     if client is None:
         raise TokenError("invalid_client", "unknown client_id", status_code=401)
-    if client.token_endpoint_auth_method == "none":  # noqa: S105 (spec literal, not a credential)
+    if client.token_endpoint_auth_method == AuthMethod.NONE:
         if client_secret is not None:
             raise TokenError("invalid_client", "public client must not present a secret", 401)
         return client
@@ -208,7 +196,7 @@ async def exchange_refresh_token(
     now = datetime.now(UTC)
     presented = (
         await session.execute(
-            select(RefreshToken).where(RefreshToken.token_hash == _hash(refresh_token))
+            select(RefreshToken).where(RefreshToken.token_hash == hash_secret(refresh_token))
         )
     ).scalar_one_or_none()
 
@@ -244,7 +232,7 @@ async def exchange_refresh_token(
     new_refresh = _generate_token()
     session.add(new_access_row)
     new_refresh_row = RefreshToken(
-        token_hash=_hash(new_refresh),
+        token_hash=hash_secret(new_refresh),
         client_id=client.client_id,
         odoo_user_id=presented.odoo_user_id,
         grant_id=presented.grant_id,
@@ -253,7 +241,7 @@ async def exchange_refresh_token(
     )
     session.add(new_refresh_row)
     presented.consumed_at = now
-    presented.replaced_by_hash = _hash(new_refresh)
+    presented.replaced_by_hash = hash_secret(new_refresh)
 
     log.info(
         "tokens_refreshed",
@@ -278,10 +266,9 @@ async def revoke(
     token: str,
 ) -> None:
     client = await _authenticate_client(session, client_id, client_secret, allow_operator=True)
-    # Held as locals: the commit inside _revoke_grant expires loaded attributes.
     authenticated_client_id = client.client_id
     now = datetime.now(UTC)
-    token_hash = _hash(token)
+    token_hash = hash_secret(token)
 
     access = (
         await session.execute(
@@ -319,7 +306,7 @@ async def exchange_authorization_code(
     now = datetime.now(UTC)
     auth_code: AuthorizationCode | None = (
         await session.execute(
-            select(AuthorizationCode).where(AuthorizationCode.code_hash == _hash(code))
+            select(AuthorizationCode).where(AuthorizationCode.code_hash == hash_secret(code))
         )
     ).scalar_one_or_none()
 
@@ -352,7 +339,7 @@ async def exchange_authorization_code(
     session.add(access_row)
     session.add(
         RefreshToken(
-            token_hash=_hash(refresh_plain),
+            token_hash=hash_secret(refresh_plain),
             client_id=client.client_id,
             odoo_user_id=auth_code.odoo_user_id,
             grant_id=grant_id,
@@ -391,12 +378,12 @@ async def _ensure_operator_client(session: AsyncSession, client_id: str) -> None
         insert(OAuthClient)
         .values(
             client_id=client_id,
-            client_name="OmniOP Operator",
+            client_name="Operator",
             redirect_uris=[],
             grant_types=[],
             response_types=[],
             scope=DEFAULT_SCOPE,
-            token_endpoint_auth_method="none",  # noqa: S106 (spec literal)
+            token_endpoint_auth_method=AuthMethod.NONE,
             metadata_json={},
         )
         .on_conflict_do_nothing(index_elements=[OAuthClient.client_id])
@@ -411,8 +398,6 @@ async def issue_operator_token(
     odoo_api_key_value: str,
     scope: str = DEFAULT_SCOPE,
 ) -> IssuedOperatorToken:
-    """Mint an access token for a first-party operator session. No refresh token:
-    the operator reopens through Odoo when this one expires."""
     if scope not in (DEFAULT_SCOPE, READ_SCOPE):
         raise TokenError("invalid_scope", "scope must be omnidim:all or omnidim:read")
     client_id = get_settings().operator_client_id

@@ -9,6 +9,10 @@ from cryptography.fernet import Fernet, InvalidToken
 from app.config import get_settings
 
 
+def hash_secret(value: str) -> str:
+    return hashlib.sha256(value.encode("utf-8")).hexdigest()
+
+
 @lru_cache(maxsize=1)
 def _fernet() -> Fernet:
     digest = hashlib.sha256(get_settings().token_signing_key.encode("utf-8")).digest()

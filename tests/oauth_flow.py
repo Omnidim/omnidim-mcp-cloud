@@ -96,3 +96,52 @@ def new_browser_id() -> str:
 
 def new_user_id() -> int:
     return 10_000_000 + secrets.randbelow(1_000_000_000)
+
+
+async def mint_access_token(client: AsyncClient) -> str:
+    res = await client.post(
+        "/register",
+        json={"redirect_uris": ["https://example.com/cb"], "client_name": "MCPTest"},
+    )
+    client_id = res.json()["client_id"]
+
+    verifier, challenge = pkce()
+    res = await client.get(
+        "/authorize",
+        params={
+            "client_id": client_id,
+            "redirect_uri": "https://example.com/cb",
+            "response_type": "code",
+            "code_challenge": challenge,
+            "code_challenge_method": "S256",
+            "scope": "omnidim:all",
+            "state": "t",
+        },
+        follow_redirects=False,
+    )
+    request_id = res.headers["location"].rsplit("=", 1)[1]
+
+    res = await client.post(
+        "/internal/issue-code",
+        headers={"X-Internal-Secret": "test-shared-secret"},
+        json={
+            "request_id": request_id,
+            "odoo_user_id": 1,
+            "odoo_api_key_id": 1,
+            "odoo_api_key_value": "fake-upstream-key",
+            "approved_scope": "omnidim:all",
+        },
+    )
+    code = res.json()["code"]
+
+    res = await client.post(
+        "/token",
+        data={
+            "grant_type": "authorization_code",
+            "client_id": client_id,
+            "code": code,
+            "redirect_uri": "https://example.com/cb",
+            "code_verifier": verifier,
+        },
+    )
+    return res.json()["access_token"]

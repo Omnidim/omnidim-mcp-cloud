@@ -1,9 +1,3 @@
-"""Header parameters from the spec reach the API as headers, not body fields.
-
-sendWhatsappMessage and launchWhatsappCampaign require `Idempotency-Key`. Sent in
-the JSON body, the API sees no key and refuses the call.
-"""
-
 from __future__ import annotations
 
 import json
@@ -59,7 +53,6 @@ async def test_idempotency_key_is_a_header_with_no_body() -> None:
 async def test_a_header_param_cannot_replace_the_credential(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # No spec tool declares Authorization today; a future one must not leak it.
     tool = dict(dispatcher._TOOLS_BY_NAME["whatsappCampaignActions"])
     launch = {**tool["actions"]["launch"], "header_params": ["Idempotency-Key", "Authorization"]}
     tool["actions"] = {**tool["actions"], "launch": launch}

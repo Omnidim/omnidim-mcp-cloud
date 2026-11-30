@@ -43,9 +43,6 @@ LIST_KEYS: Final = (
 )
 
 _TOOLS_BY_NAME: Final = {t["name"]: t for t in (*TOOLS, *EXTRA_TOOLS)}
-# A folded operation's old tool name -> (merged tool, its action field, action). Clients built
-# before a merge (the workflow canvas, saved skills, older chats) still call the old name; it
-# runs as the merged tool and is never listed.
 _FOLDED: Final = {
     route["operation"]: (t["name"], t.get("field", "action"), action)
     for t in TOOLS
@@ -55,7 +52,6 @@ _FOLDED: Final = {
 
 
 def unfold(name: str, arguments: dict[str, Any]) -> tuple[str, dict[str, Any]]:
-    """The merged tool and arguments behind an old tool name; other names come back as they are."""
     folded = _FOLDED.get(name)
     if folded is None:
         return name, arguments
@@ -94,14 +90,12 @@ class ToolResult:
     is_error: bool = False
 
 
-# Credential-bearing keys are redacted from tool output.
 _SENSITIVE_KEY_RE = re.compile(
     r"api_key|api_token|access_token|access_key|private_key|refresh_token|password|secret"
     r"|authorization|signature"
     r"|(^|_)token$",
     re.IGNORECASE,
 )
-# Webhook URLs carry their key in the query string (CASE-2026-001640: `?secret=`).
 _SECRET_QUERY_RE = re.compile(
     r"([?&](?:secret|token|key|api_?key|access_token|sig|signature|auth|password)=)[^&\s\"]+",
     re.IGNORECASE,
@@ -138,7 +132,6 @@ def _find_list(data: Any) -> tuple[list[Any], str | None] | None:
 
 
 def _without_turn_detail(data: Any) -> tuple[Any, bool]:
-    """Call logs without their per-turn `interactions`, which are most of a call log's size."""
     found = _find_list(data)
     rows = found[0] if found else [data]
     if not any(isinstance(r, dict) and "interactions" in r for r in rows):
@@ -154,7 +147,6 @@ def _without_turn_detail(data: Any) -> tuple[Any, bool]:
 
 
 def _shorten(value: Any, limit: int, items: int) -> Any:
-    """Cut long strings to `limit` chars and long lists to `items` entries, keeping the shape."""
     if isinstance(value, str) and len(value) > limit:
         return value[:limit] + f"...[truncated {len(value) - limit} chars]"
     if isinstance(value, dict):
@@ -168,20 +160,17 @@ def _shorten(value: Any, limit: int, items: int) -> Any:
 
 
 def _with_note(data: Any, note: str) -> str:
-    # The note rides inside the JSON so clients can always parse the result.
     if isinstance(data, dict):
         return json.dumps({**data, "_note": note}, indent=2, ensure_ascii=False)
     return json.dumps({"items": data, "_note": note}, indent=2, ensure_ascii=False)
 
 
 def _trim(data: Any) -> ToolResult:
-    """Fit a result under MAX_LIST_CHARS while keeping it valid JSON."""
     redacted = _redact(data)
     full = json.dumps(redacted, indent=2, ensure_ascii=False)
     if len(full) <= MAX_LIST_CHARS:
         return ToolResult(text=full)
 
-    # Turn detail goes before rows or a cut, so transcript, recording and cost always arrive.
     slim, dropped = _without_turn_detail(redacted)
     drop_note = " Left out per-turn detail (interactions)." if dropped else ""
     if dropped:
@@ -220,8 +209,6 @@ def _trim(data: Any) -> ToolResult:
         else:
             redacted = arr[:1]
 
-    # Still too big (one huge item, or no list): shorten long strings and nested lists.
-    # ponytail: halving both caps until it fits; fine for the few huge fields (transcripts).
     limit, items = 4000, 200
     while limit >= 50:
         candidate = _with_note(
@@ -255,9 +242,6 @@ def _substitute_path(
         if p not in args:
             raise DispatchError(-32602, f"missing required path parameter: {p}")
         value = _path_value(p, args[p], props.get(p, {}).get("type"))
-        # Percent-encode the whole value: an unencoded `../` or `?` in a path
-        # argument would rewrite the upstream URL and reach endpoints outside
-        # the generated tool surface.
         path = path.replace(f"{{{p}}}", quote(value, safe=""))
     return path
 
@@ -269,7 +253,6 @@ def _split_args(
     header_params: list[str],
 ) -> tuple[dict[str, Any], dict[str, str], dict[str, Any]]:
     query = {p: args[p] for p in query_params if p in args}
-    # HTTP header names are case-insensitive, so a model's lowercase key still counts.
     by_lower = {p.lower(): p for p in header_params}
     headers: dict[str, str] = {}
     header_args: set[str] = set()
@@ -288,12 +271,6 @@ def _split_args(
 
 
 def _coerce_args(args: dict[str, Any], schema: dict[str, Any]) -> dict[str, Any]:
-    """Parse JSON-encoded strings for arguments declared as object or array.
-
-    Some clients serialize nested values as JSON strings even when the
-    schema declares structured types. Forwarding those strings upstream
-    fails, so decode them when the parsed value matches the declared type.
-    """
     props = schema.get("properties", {})
     out = dict(args)
     for k, v in args.items():
@@ -365,7 +342,6 @@ async def dispatch_tool(
     if "actions" in tool:
         action, route, arguments = _pick_action(tool, arguments)
 
-    # Schemas allow extra keys: drop the reseller switch regen strips (acts on a client).
     if "user_id" not in tool["input_schema"].get("properties", {}):
         arguments = {k: v for k, v in arguments.items() if k != "user_id"}
     arguments = _coerce_args(arguments, tool["input_schema"])
@@ -375,7 +351,6 @@ async def dispatch_tool(
     )
 
     url = f"{get_settings().backend_base_url.rstrip('/')}{path}"
-    # Spec headers first, so a tool argument can never replace the credential.
     headers = {
         **spec_headers,
         "Authorization": f"Bearer {token.odoo_api_key_value}",
@@ -384,7 +359,6 @@ async def dispatch_tool(
     if request_id := structlog.contextvars.get_contextvars().get("request_id"):
         headers["X-Request-ID"] = request_id
     method = route["method"]
-    # Every PUT and PATCH tool changes fields; with none, the API gets no body at all.
     if method in ("PUT", "PATCH") and not body:
         log.info(
             "tool_result",
@@ -416,8 +390,6 @@ async def dispatch_tool(
         odoo_user_id=token.odoo_user_id,
     )
 
-    # One tool_result line per call, however it ends: Grafana's MCP board reads outcome,
-    # status and duration_ms from it.
     started = time.monotonic()
     outcome, status = "network_error", None
     try:
@@ -447,8 +419,6 @@ async def dispatch_tool(
 
         if res.status_code >= 500:
             outcome = "server_error"
-            # The raw body often carries upstream stack-trace strings; keep
-            # those in our logs and hand the client something actionable.
             log.warning(
                 "tool_upstream_5xx",
                 tool=name,
@@ -463,8 +433,6 @@ async def dispatch_tool(
                     "and retry once. If the error persists, try a smaller request."
                 ),
             }
-            # A tool whose 5xx says what to do next (a booking that may have gone
-            # through must not be retried) relays the API's own message and code.
             if tool.get("relay_server_errors") and isinstance(payload, dict):
                 envelope = {
                     "error": str(payload.get("error_description") or envelope["error"]),

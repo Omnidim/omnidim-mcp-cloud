@@ -1,10 +1,3 @@
-"""persist plaintext odoo api_key for proxying
-
-Revision ID: 0004_persist_odoo_api_key
-Revises: 0003_auth_code_api_key_id
-Create Date: 2026-05-24
-
-"""
 from collections.abc import Sequence
 
 import sqlalchemy as sa

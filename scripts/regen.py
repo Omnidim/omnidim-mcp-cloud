@@ -1,31 +1,4 @@
 #!/usr/bin/env python3
-"""Regenerate app/_generated/tools.py from the OmniDimension OpenAPI spec.
-
-By default the spec is fetched from the published docs site, so this runs
-from a clean checkout. Set $SPEC to a local file path (or another https URL
-on an allowed host) to override.
-
-Reads:
-  https://docs.omnidim.io/openapi.yaml          (spec; or $SPEC override)
-  internal-openapi.yaml                         (operator-only operations kept
-                                                 out of the public docs; or
-                                                 $INTERNAL_SPEC)
-
-Each operation's x-mcp block decides its tool: title, effect (read, write or
-destructive), open-world, hide-params, or hidden. An operation without one
-fails the regen, so nothing reaches agents before someone decides how.
-
-Writes:
-  app/_generated/tools.py                       (Python tool registry)
-  app/_generated/.spec.yml                      (sha256 of both specs)
-
-Run after the upstream spec changes:
-  ./.venv/bin/python scripts/regen.py
-
-Pass --check to compare against the committed output instead of writing it.
-Exits non-zero when the upstream spec has moved on, which is how CI notices
-that the exposed tool surface no longer matches the API.
-"""
 from __future__ import annotations
 
 import hashlib
@@ -33,12 +6,12 @@ import json
 import os
 import re
 import sys
-import urllib.request
 from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
+import httpx
 import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -55,11 +28,6 @@ OUT_HASH = ROOT / "app" / "_generated" / ".spec.yml"
 
 
 def _checked_url(raw: str) -> str:
-    """Pin the spec fetch to https on an allowed host.
-
-    A value read from the environment must not become an arbitrary
-    outbound request, so the scheme and host are constrained here.
-    """
     parsed = urlparse(raw)
     if parsed.scheme != "https":
         sys.stderr.write(f"spec URL must use https: {raw}\n")
@@ -71,12 +39,21 @@ def _checked_url(raw: str) -> str:
     return raw
 
 
+def _download_at_most(url: str, limit: int) -> bytes:
+    data = b""
+    with httpx.stream("GET", url, timeout=30, follow_redirects=True) as resp:
+        resp.raise_for_status()
+        for chunk in resp.iter_bytes():
+            data += chunk
+            if len(data) > limit:
+                break
+    return data
+
+
 def load_spec_bytes(source: str) -> tuple[bytes, str]:
-    """Return the raw spec bytes and a label (URL or path) for provenance."""
     if re.match(r"^https?://", source):
         url = _checked_url(source)
-        with urllib.request.urlopen(url, timeout=30) as resp:  # noqa: S310 - host pinned by _checked_url
-            data: bytes = resp.read(MAX_SPEC_BYTES + 1)
+        data = _download_at_most(url, MAX_SPEC_BYTES)
         if len(data) > MAX_SPEC_BYTES:
             sys.stderr.write("spec is unexpectedly large\n")
             sys.exit(1)
@@ -96,11 +73,6 @@ def _operations(spec: dict[str, Any]) -> Iterable[tuple[str, dict[str, Any], dic
 
 
 def merge_internal(spec: dict[str, Any], internal: dict[str, Any]) -> set[str]:
-    """Merge the internal fragment into the spec; return its operation ids (operator-only).
-
-    Overlaps stop the regen: upstream now documents the operation, so the
-    fragment copy is stale and must be deleted rather than silently shadow it.
-    """
     sections = (
         (spec.setdefault("paths", {}), internal.get("paths") or {}),
         (
@@ -109,7 +81,6 @@ def merge_internal(spec: dict[str, Any], internal: dict[str, Any]) -> set[str]:
         ),
     )
     paths, schemas = sections
-    # A path both specs list may differ by method (public GET, operator-only POST).
     shared = set(paths[0]) & set(paths[1])
     clash = sorted(f"{m} {p}" for p in shared for m in set(paths[0][p]) & set(paths[1][p]))
     clash += sorted(set(schemas[0]) & set(schemas[1]))
@@ -138,18 +109,10 @@ def merge_internal(spec: dict[str, Any], internal: dict[str, Any]) -> set[str]:
 
 
 def slug(s: str) -> str:
-    """Stable tool name from an operationId or path."""
     return re.sub(r"[^a-zA-Z0-9_]", "_", s)
 
 
 def resolve_refs(node: Any, spec: dict[str, Any], _seen: frozenset[str] = frozenset()) -> Any:
-    """Recursively inline local `$ref` pointers against the spec.
-
-    Without this, a requestBody whose schema is a bare `$ref`
-    collapses to an empty property set, leaving the tool with no
-    documented input fields. Cyclic refs are broken by returning
-    an empty object on re-entry.
-    """
     if isinstance(node, list):
         return [resolve_refs(v, spec, _seen) for v in node]
     if not isinstance(node, dict):
@@ -162,7 +125,6 @@ def resolve_refs(node: Any, spec: dict[str, Any], _seen: frozenset[str] = frozen
         for part in ref[2:].split("/"):
             target = target.get(part, {}) if isinstance(target, dict) else {}
         resolved = resolve_refs(target, spec, _seen | {ref})
-        # Merge any sibling keys alongside the $ref (description, etc.).
         siblings = {k: resolve_refs(v, spec, _seen) for k, v in node.items() if k != "$ref"}
         if isinstance(resolved, dict):
             return {**resolved, **siblings}
@@ -171,14 +133,6 @@ def resolve_refs(node: Any, spec: dict[str, Any], _seen: frozenset[str] = frozen
 
 
 def flatten_all_of(schema: dict[str, Any]) -> dict[str, Any]:
-    """Collapse a top-level `allOf` into a single object schema.
-
-    The spec composes some request bodies as
-    `allOf: [$ref Schema, {required: [...]}]`. After ref resolution the
-    properties live inside the allOf members, so reading `properties`
-    off the wrapper yields nothing and the tool publishes an empty
-    input schema with no documented fields.
-    """
     if "allOf" not in schema:
         return schema
     properties: dict[str, Any] = {}
@@ -196,7 +150,6 @@ def flatten_all_of(schema: dict[str, Any]) -> dict[str, Any]:
 
 
 def _with_type(prop: dict[str, Any]) -> dict[str, Any]:
-    """One property with a top-level `type`, read off its allOf or oneOf members."""
     wrapped = prop.get("allOf")
     if isinstance(wrapped, list) and len(wrapped) == 1 and "type" in wrapped[0]:
         inner = wrapped[0]
@@ -211,7 +164,6 @@ def _with_type(prop: dict[str, Any]) -> dict[str, Any]:
 
 
 def type_properties(node: Any) -> None:
-    """Give every property a top-level `type`: Claude's directory portal refuses one without."""
     if not isinstance(node, dict):
         return
     props = node.get("properties")
@@ -241,11 +193,6 @@ def merge_schema(
     parameters: Iterable[dict[str, Any]],
     request_body: dict[str, Any] | None,
 ) -> dict[str, Any]:
-    """Collapse OpenAPI parameters + requestBody into a single JSON Schema.
-
-    Path/query/header params become top-level properties.
-    requestBody (application/json) is merged onto the same object.
-    """
     properties: dict[str, Any] = {}
     required: list[str] = []
 
@@ -284,13 +231,6 @@ def effective_parameters(
     path_item_params: Iterable[dict[str, Any]],
     op_params: Iterable[dict[str, Any]],
 ) -> list[dict[str, Any]]:
-    """Merge path-item-level and operation-level parameters.
-
-    OpenAPI applies path-item parameters to every operation under that path.
-    An operation-level parameter overrides a path-item one with the same
-    (name, in). Without this, path params declared at the path-item level
-    (e.g. agent_id on /agents/{agent_id}) are dropped and never substituted.
-    """
     merged: dict[tuple[str, str], dict[str, Any]] = {}
     for p in path_item_params:
         merged[(p["name"], p.get("in", "query"))] = p
@@ -316,8 +256,6 @@ def build_tool(
 
     op_params = op.get("parameters", [])
     if spec is not None:
-        # Parameters may be `$ref`s into components/parameters; resolve before merging by name.
-        # Reseller `user_id` (act as a client) must never reach an LLM-driven tool.
         def keep(p: dict[str, Any]) -> bool:
             return not str(p.get("$ref", "")).endswith("/parameters/ClientUserId")
 
@@ -328,14 +266,12 @@ def build_tool(
     if request_body is not None and spec is not None:
         request_body = resolve_refs(request_body, spec)
     schema = merge_schema(params, request_body)
-    # Same field can arrive in the body (via `$ref`): drop it there too.
     schema.get("properties", {}).pop("user_id", None)
     if "required" in schema:
         schema["required"] = [r for r in schema["required"] if r != "user_id"]
         if not schema["required"]:
             del schema["required"]
     type_properties(schema)
-    # Mark which inputs go in the path so the dispatcher can substitute them.
     path_param_names = [p["name"] for p in params if p.get("in") == "path"]
     query_param_names = [p["name"] for p in params if p.get("in") == "query"]
     header_param_names = [p["name"] for p in params if p.get("in") == "header"]
@@ -355,11 +291,6 @@ def build_tool(
 
 
 def strip_params(op: dict[str, Any], names: list[str]) -> int:
-    """Drop named parameters from an operation that is otherwise exposed.
-
-    Done on the spec object before build_tool sees it, so the field leaves the
-    input schema and the execution parameters together.
-    """
     if not names:
         return 0
     dropped = 0
@@ -389,7 +320,6 @@ _EFFECTS = {"read", "write", "destructive"}
 
 
 def mcp_marks(op_id: str, method: str, op: dict[str, Any]) -> dict[str, Any]:
-    """The operation's x-mcp block, checked. Exits on a missing or bad one."""
     marks = op.get("x-mcp")
     if marks is None:
         raise SystemExit(f"{op_id} has no x-mcp block: add one to the spec")
@@ -552,7 +482,6 @@ def merged_tool(
 
 
 def annotations_for(marks: dict[str, Any]) -> dict[str, Any]:
-    """MCP annotations, set explicitly because the spec defaults are conservative."""
     if marks["effect"] == "read":
         return {
             "title": marks["title"],
@@ -569,10 +498,6 @@ def annotations_for(marks: dict[str, Any]) -> dict[str, Any]:
 
 
 def apply_briefs(spec: dict[str, Any]) -> None:
-    """Swap each schema marked x-mcp-brief for a free-form object described by that line.
-
-    A large shape repeated across tools (post-call actions) then costs one line in each.
-    """
     for name, schema in (spec.get("components", {}).get("schemas") or {}).items():
         if not isinstance(schema, dict) or "x-mcp-brief" not in schema:
             continue
@@ -589,7 +514,6 @@ def apply_briefs(spec: dict[str, Any]) -> None:
 def build_tools(
     spec: dict[str, Any], operator_only: Iterable[str] = ()
 ) -> tuple[list[dict[str, Any]], list[str]]:
-    """Every exposed tool, sorted by name, and the operations left off."""
     operator_only = set(operator_only)
     apply_briefs(spec)
     tools: list[dict[str, Any]] = []
@@ -635,16 +559,14 @@ def build_tools(
 
 
 def check(spec_hash: str, internal_hash: str, tools: list[dict[str, Any]]) -> int:
-    """Compare a fresh generation against the committed sentinel + registry."""
-    # Imported here so a plain regen never depends on the committed output.
     from app._generated.tools import TOOLS as committed
 
     problems: list[str] = []
-    sentinel = dict(
-        line.split(": ", 1)  # type: ignore[misc]
-        for line in OUT_HASH.read_text().splitlines()
-        if ": " in line
-    )
+    sentinel = {
+        key: value
+        for key, sep, value in (line.partition(": ") for line in OUT_HASH.read_text().splitlines())
+        if sep
+    }
     if sentinel.get("openapi_spec_sha256") != spec_hash:
         problems.append(
             f"spec moved: committed {sentinel.get('openapi_spec_sha256', '?')[:12]}, "
@@ -678,17 +600,12 @@ def main() -> int:
     operator_only = merge_internal(spec, yaml.safe_load(internal_bytes) or {})
     tools, skipped = build_tools(spec, operator_only)
 
-    # Drift sentinel: hash the spec so a checkout can verify tools.py is in
-    # sync with the source of truth.
     spec_hash = hashlib.sha256(spec_bytes).hexdigest()
     internal_hash = hashlib.sha256(internal_bytes).hexdigest()
 
     if "--check" in sys.argv[1:]:
         return check(spec_hash, internal_hash, tools)
 
-    # Embed the registry as a JSON string and load it at import time so the
-    # generated module stays valid Python regardless of whether descriptions
-    # contain Python-incompatible literals (true / null / lambda / etc.).
     tools_json = json.dumps(tools, indent=4, ensure_ascii=False)
     body = f'''"""Auto-generated MCP tool registry. Do not edit by hand.
 
