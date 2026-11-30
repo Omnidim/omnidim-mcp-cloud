@@ -1,10 +1,13 @@
+import json
 from datetime import UTC, datetime, timedelta
 
+import httpx
 from httpx import AsyncClient
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.models import AccessToken, AuthorizationCode, AuthorizationRequest, RefreshToken
+from app.services import upstream_keys
 from app.services.purge import Purged, purge_expired
 from tests.oauth_flow import SECRET, approve, new_browser_id, new_user_id, refresh
 
@@ -202,3 +205,32 @@ async def test_unfinished_sign_ins_are_removed_once_expired(
     await _purge(session_factory)
     assert await _rows(session_factory, AuthorizationRequest, client_id) == 0
     assert await _rows(session_factory, AuthorizationCode, client_id) == 0
+
+
+async def test_a_lapsed_connection_keeps_its_rows_until_odoo_confirms_the_revoke(
+    client: AsyncClient, session_factory: async_sessionmaker[AsyncSession]
+) -> None:
+    odoo_up = False
+    revoked: list[int] = []
+
+    def odoo(req: httpx.Request) -> httpx.Response:
+        if not odoo_up:
+            return httpx.Response(503)
+        revoked.append(json.loads(req.content)["api_key_id"])
+        return httpx.Response(200, json={"revoked": True})
+
+    upstream_keys.set_client_factory(lambda: httpx.AsyncClient(transport=httpx.MockTransport(odoo)))
+    try:
+        grant = await approve(
+            client, app_name="Zed", odoo_user_id=new_user_id(), api_key_id=906, browser_id=None
+        )
+
+        await _purge(session_factory, ahead=timedelta(days=92))
+        assert await _rows(session_factory, AccessToken, grant["client_id"]) > 0
+
+        odoo_up = True
+        await _purge(session_factory, ahead=timedelta(days=92))
+        assert 906 in revoked
+        assert await _rows(session_factory, AccessToken, grant["client_id"]) == 0
+    finally:
+        upstream_keys.reset_client_factory()
