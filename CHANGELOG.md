@@ -2,6 +2,13 @@
 
 All notable changes to this project. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.30.1](https://github.com/Omnidim/omnidim-mcp-cloud/compare/v0.30.0...v0.30.1) (2026-11-30)
+
+
+### Changed
+
+* stop sending logs to Loki from inside the app ([#200](https://github.com/Omnidim/omnidim-mcp-cloud/issues/200)) ([3f4a404](https://github.com/Omnidim/omnidim-mcp-cloud/commit/3f4a404a8efe0ac8d5bdba5ece68ca76c56fe706))
+
 ## [0.30.0](https://github.com/Omnidim/omnidim-mcp-cloud/compare/v0.29.1...v0.30.0) (2026-11-30)
 
 
