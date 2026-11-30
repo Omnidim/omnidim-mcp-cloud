@@ -100,6 +100,16 @@ async def test_mcp_answers_a_body_that_is_not_json_with_a_parse_error(
     assert res.json()["error"]["code"] == -32700
 
 
+@pytest.mark.parametrize("body", [[], [{"jsonrpc": "2.0", "id": 1, "method": "ping"}], "ping", 7])
+async def test_mcp_answers_json_that_is_not_one_request_object_with_invalid_request(
+    client: AsyncClient, body: object
+) -> None:
+    token = await mint_access_token(client)
+    res = await client.post("/mcp", headers={"Authorization": f"Bearer {token}"}, json=body)
+    assert res.status_code == 400
+    assert res.json()["error"]["code"] == -32600
+
+
 async def test_mcp_ping_requires_bearer(client: AsyncClient) -> None:
     res = await client.post("/mcp", json={"jsonrpc": "2.0", "id": 7, "method": "ping"})
     assert res.status_code == 401
