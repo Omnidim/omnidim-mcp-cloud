@@ -1812,6 +1812,68 @@ _TOOLS_JSON = r"""[
         }
     },
     {
+        "name": "createChatSession",
+        "description": "Create chat session. Open a text chat with an agent and get its greeting. Then send messages\nwith Send chat message, and call End chat session when you are done.\n\nOnly `test` mode is supported. A test chat:\n\n- talks to the agent as you last edited it, so you can fix the agent\n  and test again before you publish;\n- never runs the agent's tools. Each tool returns what you set in\n  `tool_results`, or `{\"status\": \"ok\", \"data\": {}}` when you set\n  nothing. Ending the chat is the only tool that runs;\n- is listed under the `MCP-Test` channel, apart from your real chats;\n- runs post-call analysis to extract variables, and sends nothing to\n  your webhooks, email or connected apps;\n- is charged per agent reply as a chat message ($0.006 by default), the\n  greeting included, when the chat ends. A balance too low for one reply is\n  refused with `insufficient_balance`.\n\nTo test an agent well, play one caller goal per chat. Judge the agent\non the tools it called and their arguments (`tool_calls`) and on the\nfinal record, not only on what it said.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "agent_id": {
+                    "type": "integer",
+                    "description": "ID of the agent to chat with.",
+                    "example": 158910
+                },
+                "mode": {
+                    "type": "string",
+                    "default": "test",
+                    "enum": [
+                        "test"
+                    ],
+                    "description": "The session mode. Only `test` is supported."
+                },
+                "custom_variables": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "description": "Variables that personalize the conversation, as on a call.",
+                    "example": {
+                        "name": "Ada"
+                    }
+                },
+                "tool_results": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "description": "What each of the agent's tools returns in this test chat, keyed by\ntool name. The agent sees the value as the tool's result. Script a\nfailure as `{\"status\": \"error\", \"error\": \"<short_code>\"}`. A tool you\nleave out returns `{\"status\": \"ok\", \"data\": {}}`.\n",
+                    "example": {
+                        "book_appointment": {
+                            "status": "error",
+                            "error": "calendar_unavailable"
+                        },
+                        "lookup_order": {
+                            "status": "ok",
+                            "data": {
+                                "state": "shipped"
+                            }
+                        }
+                    }
+                }
+            },
+            "required": [
+                "agent_id"
+            ],
+            "additionalProperties": true
+        },
+        "method": "POST",
+        "path": "/chat/sessions/create",
+        "path_params": [],
+        "query_params": [],
+        "header_params": [],
+        "annotations": {
+            "title": "Start a test chat with an agent",
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": false
+        }
+    },
+    {
         "name": "createCustomApiIntegration",
         "description": "Create a custom API integration. Save a call to your own HTTP endpoint as an integration.\n\nAttach it to an agent with `agentIntegrationActions` with `action` `attach`. The agent calls the\nendpoint during a call when the conversation needs it, then uses the\nresponse in its reply. The agent fills parameters marked `isLLMGenerated`\nfrom the conversation.",
         "input_schema": {
@@ -2864,6 +2926,36 @@ _TOOLS_JSON = r"""[
         }
     },
     {
+        "name": "endChatSession",
+        "description": "End chat session. Save the chat and start post-call analysis. Ending a chat twice is\nharmless. Then call Get chat session until `analysis_status` is\n`done` to read the full record.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "session_id": {
+                    "type": "integer",
+                    "description": "The `session_id` from Create chat session."
+                }
+            },
+            "required": [
+                "session_id"
+            ],
+            "additionalProperties": true
+        },
+        "method": "POST",
+        "path": "/chat/sessions/{session_id}/end",
+        "path_params": [
+            "session_id"
+        ],
+        "query_params": [],
+        "header_params": [],
+        "annotations": {
+            "title": "End a test chat",
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": false
+        }
+    },
+    {
         "name": "fetchBulkCalls",
         "description": "Fetch bulk calls. List bulk-call campaigns with pagination and optional status filter.",
         "input_schema": {
@@ -3120,6 +3212,36 @@ _TOOLS_JSON = r"""[
         "header_params": [],
         "annotations": {
             "title": "Get call log",
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "openWorldHint": false
+        }
+    },
+    {
+        "name": "getChatSession",
+        "description": "Get chat session. The session's state and, once it has ended, its full record in the\nsame shape as Get call log: transcript, per-turn tool calls and\ntimings, extracted variables, summary and sentiment. Analysis takes a\nfew seconds after the end; poll until `analysis_status` is `done`.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "session_id": {
+                    "type": "integer",
+                    "description": "The `session_id` from Create chat session."
+                }
+            },
+            "required": [
+                "session_id"
+            ],
+            "additionalProperties": true
+        },
+        "method": "GET",
+        "path": "/chat/sessions/{session_id}",
+        "path_params": [
+            "session_id"
+        ],
+        "query_params": [],
+        "header_params": [],
+        "annotations": {
+            "title": "Get a test chat's record",
             "readOnlyHint": true,
             "destructiveHint": false,
             "openWorldHint": false
@@ -5443,6 +5565,59 @@ _TOOLS_JSON = r"""[
         "annotations": {
             "title": "Search available phone numbers",
             "readOnlyHint": true,
+            "destructiveHint": false,
+            "openWorldHint": false
+        }
+    },
+    {
+        "name": "sendChatMessage",
+        "description": "Send chat message. Send one message as the caller and get the agent's reply, plus the\ntools it called on this turn with their arguments and results.\n`tool_results` here applies to this turn only, on top of the ones set\nwhen the session was created; use it to make a tool fail on one turn.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "session_id": {
+                    "type": "integer",
+                    "description": "The `session_id` from Create chat session."
+                },
+                "message": {
+                    "type": "string",
+                    "description": "What the caller says.",
+                    "example": "Can I book a cleaning for tomorrow at 10?"
+                },
+                "tool_results": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "description": "What each of the agent's tools returns in this test chat, keyed by\ntool name. The agent sees the value as the tool's result. Script a\nfailure as `{\"status\": \"error\", \"error\": \"<short_code>\"}`. A tool you\nleave out returns `{\"status\": \"ok\", \"data\": {}}`.\n",
+                    "example": {
+                        "book_appointment": {
+                            "status": "error",
+                            "error": "calendar_unavailable"
+                        },
+                        "lookup_order": {
+                            "status": "ok",
+                            "data": {
+                                "state": "shipped"
+                            }
+                        }
+                    }
+                }
+            },
+            "required": [
+                "message",
+                "session_id"
+            ],
+            "additionalProperties": true
+        },
+        "method": "POST",
+        "path": "/chat/sessions/{session_id}/message",
+        "path_params": [
+            "session_id"
+        ],
+        "query_params": [],
+        "header_params": [],
+        "annotations": {
+            "title": "Send a message in a test chat",
+            "readOnlyHint": false,
             "destructiveHint": false,
             "openWorldHint": false
         }
