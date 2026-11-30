@@ -2,6 +2,18 @@
 
 All notable changes to this project. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.32.0](https://github.com/Omnidim/omnidim-mcp-cloud/compare/v0.31.0...v0.32.0) (2026-11-30)
+
+
+### Added
+
+* add the omnidim-test-agent skill (test an agent by chat) and refresh playbooks ([#204](https://github.com/Omnidim/omnidim-mcp-cloud/issues/204)) ([ce65b20](https://github.com/Omnidim/omnidim-mcp-cloud/commit/ce65b20a3811ae334819715147bc2501a9df8e9d))
+
+
+### Fixed
+
+* refresh tool descriptions from the updated API spec ([#205](https://github.com/Omnidim/omnidim-mcp-cloud/issues/205)) ([cb29695](https://github.com/Omnidim/omnidim-mcp-cloud/commit/cb2969549d7f9bfde8981074d6e6d87c7468407f))
+
 ## [0.31.0](https://github.com/Omnidim/omnidim-mcp-cloud/compare/v0.30.1...v0.31.0) (2026-11-30)
 
 
