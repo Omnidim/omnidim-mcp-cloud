@@ -94,20 +94,6 @@ Your client asks you to confirm before a tool that places a call, sends a messag
 
 </details>
 
-## Build your own client
-
-The server speaks the standard MCP authorization flow ([OAuth 2.1](https://oauth.net/2.1/) with PKCE and Dynamic Client Registration). Clients discover it at `https://mcp.omnidim.io/.well-known/oauth-authorization-server`.
-
-1. Register your client:
-
-   ```bash
-   curl -s -X POST https://mcp.omnidim.io/register -H 'content-type: application/json' -d '{"redirect_uris":["https://your-app.example/cb"],"client_name":"My App"}'
-   ```
-
-   The response holds your `client_id`.
-2. Send the user through the authorization flow, then exchange the code for an access token.
-3. Send JSON-RPC requests to `POST https://mcp.omnidim.io/mcp` with `Authorization: Bearer <access_token>`.
-
 ## Privacy
 
 What the server stores and how to disconnect: [MCP privacy](https://docs.omnidim.io/docs/mcp/privacy).
