@@ -19,7 +19,7 @@ GRACE_AFTER_EXPIRY: Final = timedelta(days=1)
 
 _LAPSED_GRANTS = text(
     """
-    SELECT a.grant_id
+    SELECT a.grant_id, array_agg(DISTINCT a.odoo_api_key_id)
     FROM oauth_access_token a
     GROUP BY a.grant_id
     HAVING bool_or(a.revoked_at IS NULL)
@@ -49,12 +49,14 @@ _ACCESS_TOKENS_NO_GRANT_NEEDS = text(
                    WHERE live.grant_id = t.grant_id
                      AND live.consumed_at IS NULL
                      AND live.expires_at > :now
-               ) AS grant_is_live
+               ) AS grant_is_live,
+               bool_or(revoked_at IS NULL) OVER (PARTITION BY grant_id) AS grant_unrevoked
         FROM oauth_access_token t
     ) ranked
     WHERE a.token_hash = ranked.token_hash
       AND a.expires_at < :cutoff
       AND NOT (ranked.grant_is_live AND (ranked.first_rank = 1 OR ranked.last_rank = 1))
+      AND (ranked.grant_is_live OR NOT ranked.grant_unrevoked)
     """
 )
 
@@ -101,13 +103,17 @@ async def _revoke_lapsed_grants(session: AsyncSession, now: datetime) -> int:
     lapsed = list(
         (
             await session.execute(_LAPSED_GRANTS, {"now": now, "cutoff": now - GRACE_AFTER_EXPIRY})
-        ).scalars()
+        ).tuples()
     )
-    key_ids = await revoke_grants_locally(session, lapsed, now) if lapsed else {}
     await session.commit()
-    for grant_id, ids in key_ids.items():
-        await revoke_api_keys(ids, grant_id=grant_id)
-    return len(lapsed)
+    revoked = 0
+    for grant_id, key_ids in lapsed:
+        if not await revoke_api_keys(key_ids, grant_id=grant_id):
+            continue
+        await revoke_grants_locally(session, [grant_id], now)
+        await session.commit()
+        revoked += 1
+    return revoked
 
 
 async def purge_expired(session: AsyncSession, now: datetime) -> Purged:
