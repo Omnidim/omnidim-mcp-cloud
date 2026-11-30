@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import hashlib
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
@@ -8,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import AccessToken, OAuthClient
-from app.security import decrypt_secret
+from app.security import decrypt_secret, hash_secret
 
 
 @dataclass(frozen=True)
@@ -26,10 +25,6 @@ class BearerError(Exception):
         super().__init__(description)
         self.www_authenticate = www_authenticate
         self.description = description
-
-
-def _hash(token: str) -> str:
-    return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
 def parse_authorization_header(header_value: str | None) -> str:
@@ -53,7 +48,7 @@ async def resolve_bearer(session: AsyncSession, header_value: str | None) -> Res
         await session.execute(
             select(AccessToken, OAuthClient.client_name)
             .outerjoin(OAuthClient, OAuthClient.client_id == AccessToken.client_id)
-            .where(AccessToken.token_hash == _hash(token))
+            .where(AccessToken.token_hash == hash_secret(token))
         )
     ).one_or_none()
 

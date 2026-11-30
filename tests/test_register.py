@@ -5,7 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.models import OAuthClient
-from app.services.clients import hash_secret
+from app.security import hash_secret
 
 
 def _minimal_public_body(**overrides: object) -> dict[str, object]:

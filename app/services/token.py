@@ -16,8 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import get_settings
 from app.models import AccessToken, AuthorizationCode, OAuthClient, RefreshToken
 from app.scopes import DEFAULT_SCOPE, READ_SCOPE
-from app.security import encrypt_secret
-from app.services.clients import hash_secret
+from app.security import encrypt_secret, hash_secret
 from app.services.upstream_keys import revoke_api_keys
 
 log = structlog.get_logger()
@@ -54,10 +53,6 @@ def access_token_ttl() -> timedelta:
     return timedelta(seconds=get_settings().access_token_ttl_seconds)
 
 
-def _hash(value: str) -> str:
-    return hashlib.sha256(value.encode("utf-8")).hexdigest()
-
-
 def _generate_token() -> str:
     return secrets.token_urlsafe(48)
 
@@ -84,7 +79,7 @@ def _new_access_token(
 ) -> tuple[str, AccessToken]:
     plain = _generate_token()
     row = AccessToken(
-        token_hash=_hash(plain),
+        token_hash=hash_secret(plain),
         client_id=client_id,
         odoo_user_id=odoo_user_id,
         odoo_api_key_id=odoo_api_key_id,
@@ -200,7 +195,7 @@ async def exchange_refresh_token(
     now = datetime.now(UTC)
     presented = (
         await session.execute(
-            select(RefreshToken).where(RefreshToken.token_hash == _hash(refresh_token))
+            select(RefreshToken).where(RefreshToken.token_hash == hash_secret(refresh_token))
         )
     ).scalar_one_or_none()
 
@@ -236,7 +231,7 @@ async def exchange_refresh_token(
     new_refresh = _generate_token()
     session.add(new_access_row)
     new_refresh_row = RefreshToken(
-        token_hash=_hash(new_refresh),
+        token_hash=hash_secret(new_refresh),
         client_id=client.client_id,
         odoo_user_id=presented.odoo_user_id,
         grant_id=presented.grant_id,
@@ -245,7 +240,7 @@ async def exchange_refresh_token(
     )
     session.add(new_refresh_row)
     presented.consumed_at = now
-    presented.replaced_by_hash = _hash(new_refresh)
+    presented.replaced_by_hash = hash_secret(new_refresh)
 
     log.info(
         "tokens_refreshed",
@@ -272,7 +267,7 @@ async def revoke(
     client = await _authenticate_client(session, client_id, client_secret, allow_operator=True)
     authenticated_client_id = client.client_id
     now = datetime.now(UTC)
-    token_hash = _hash(token)
+    token_hash = hash_secret(token)
 
     access = (
         await session.execute(
@@ -310,7 +305,7 @@ async def exchange_authorization_code(
     now = datetime.now(UTC)
     auth_code: AuthorizationCode | None = (
         await session.execute(
-            select(AuthorizationCode).where(AuthorizationCode.code_hash == _hash(code))
+            select(AuthorizationCode).where(AuthorizationCode.code_hash == hash_secret(code))
         )
     ).scalar_one_or_none()
 
@@ -343,7 +338,7 @@ async def exchange_authorization_code(
     session.add(access_row)
     session.add(
         RefreshToken(
-            token_hash=_hash(refresh_plain),
+            token_hash=hash_secret(refresh_plain),
             client_id=client.client_id,
             odoo_user_id=auth_code.odoo_user_id,
             grant_id=grant_id,

@@ -1,4 +1,3 @@
-import hashlib
 import secrets
 
 import structlog
@@ -6,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import OAuthClient
 from app.schemas.oauth import ClientRegistrationRequest
+from app.security import hash_secret
 
 log = structlog.get_logger()
 
@@ -16,10 +16,6 @@ def _generate_client_id() -> str:
 
 def _generate_client_secret() -> str:
     return secrets.token_urlsafe(48)
-
-
-def hash_secret(secret: str) -> str:
-    return hashlib.sha256(secret.encode("utf-8")).hexdigest()
 
 
 async def register_client(

@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import hashlib
 import hmac
 from datetime import UTC, datetime
 from typing import Annotated
@@ -22,6 +21,7 @@ from app.schemas.oauth import (
     IssueTokenRequest,
     IssueTokenResponse,
 )
+from app.security import hash_secret
 from app.services.connections import end_connections, list_connections, web_site
 from app.services.issue_code import IssueCodeError, deny_request, issue_code
 from app.services.token import TokenError, issue_operator_token
@@ -42,10 +42,6 @@ def _require_shared_secret(
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="invalid secret")
 
 
-def _hash(value: str) -> str:
-    return hashlib.sha256(value.encode("utf-8")).hexdigest()
-
-
 @router.get(
     "/authorization-request/{request_id}",
     dependencies=[Depends(_require_shared_secret)],
@@ -58,7 +54,7 @@ async def get_authorization_request(
         row: AuthorizationRequest | None = (
             await session.execute(
                 select(AuthorizationRequest).where(
-                    AuthorizationRequest.request_id_hash == _hash(request_id)
+                    AuthorizationRequest.request_id_hash == hash_secret(request_id)
                 )
             )
         ).scalar_one_or_none()
