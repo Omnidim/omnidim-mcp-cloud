@@ -12,8 +12,26 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import get_settings
 from app.db import build_engine, build_session_factory
 from app.logging import configure_logging
+from app.services.token import revoke_grants_locally
+from app.services.upstream_keys import revoke_api_keys
 
 GRACE_AFTER_EXPIRY: Final = timedelta(days=1)
+
+_LAPSED_GRANTS = text(
+    """
+    SELECT a.grant_id
+    FROM oauth_access_token a
+    GROUP BY a.grant_id
+    HAVING bool_or(a.revoked_at IS NULL)
+       AND max(a.expires_at) < :cutoff
+       AND NOT EXISTS (
+           SELECT 1 FROM oauth_refresh_token live
+           WHERE live.grant_id = a.grant_id
+             AND live.consumed_at IS NULL
+             AND live.expires_at > :now
+       )
+    """
+)
 
 _ACCESS_TOKENS_NO_GRANT_NEEDS = text(
     """
@@ -64,6 +82,7 @@ _UNUSED_EXPIRED_CODES = text(
 
 @dataclass(frozen=True)
 class Purged:
+    lapsed_grants_revoked: int
     access_tokens: int
     refresh_tokens: int
     authorization_requests: int
@@ -78,13 +97,30 @@ async def _deleted(session: AsyncSession, statement: TextClause, now: datetime) 
     return int(result.rowcount)  # type: ignore[attr-defined]
 
 
+async def _revoke_lapsed_grants(session: AsyncSession, now: datetime) -> int:
+    lapsed = list(
+        (
+            await session.execute(_LAPSED_GRANTS, {"now": now, "cutoff": now - GRACE_AFTER_EXPIRY})
+        ).scalars()
+    )
+    key_ids = await revoke_grants_locally(session, lapsed, now) if lapsed else {}
+    await session.commit()
+    for grant_id, ids in key_ids.items():
+        await revoke_api_keys(ids, grant_id=grant_id)
+    return len(lapsed)
+
+
 async def purge_expired(session: AsyncSession, now: datetime) -> Purged:
-    return Purged(
+    lapsed_grants_revoked = await _revoke_lapsed_grants(session, now)
+    purged = Purged(
+        lapsed_grants_revoked=lapsed_grants_revoked,
         access_tokens=await _deleted(session, _ACCESS_TOKENS_NO_GRANT_NEEDS, now),
         refresh_tokens=await _deleted(session, _REFRESH_TOKENS_OF_DEAD_GRANTS, now),
         authorization_requests=await _deleted(session, _EXPIRED_AUTHORIZATION_REQUESTS, now),
         authorization_codes=await _deleted(session, _UNUSED_EXPIRED_CODES, now),
     )
+    await session.commit()
+    return purged
 
 
 async def _main() -> None:
@@ -94,7 +130,6 @@ async def _main() -> None:
     try:
         async with build_session_factory(engine)() as session:
             purged = await purge_expired(session, datetime.now(UTC))
-            await session.commit()
         structlog.get_logger().info("purge_expired", **asdict(purged))
     finally:
         await engine.dispose()

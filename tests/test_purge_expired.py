@@ -4,7 +4,7 @@ from httpx import AsyncClient
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.models import AccessToken, AuthorizationRequest, RefreshToken
+from app.models import AccessToken, AuthorizationCode, AuthorizationRequest, RefreshToken
 from app.services.purge import Purged, purge_expired
 from tests.oauth_flow import SECRET, approve, new_browser_id, new_user_id, refresh
 
@@ -16,13 +16,15 @@ async def _purge(
 ) -> Purged:
     async with session_factory() as session:
         purged = await purge_expired(session, datetime.now(UTC) + ahead)
-        await session.commit()
     return purged
 
 
 async def _rows(
     session_factory: async_sessionmaker[AsyncSession],
-    model: type[AccessToken] | type[RefreshToken] | type[AuthorizationRequest],
+    model: type[AccessToken]
+    | type[RefreshToken]
+    | type[AuthorizationRequest]
+    | type[AuthorizationCode],
     client_id: str,
 ) -> int:
     async with session_factory() as session:
@@ -58,6 +60,7 @@ async def test_an_idle_connection_still_refreshes_and_lists_after_a_purge(
 
     assert await _rows(session_factory, AccessToken, grant["client_id"]) == 2
     assert await _connections(client, user) == listed_before
+    assert 901 not in revoked_key_ids
     grant = await refresh(client, grant)
     res = await client.post(
         "/mcp",
@@ -89,7 +92,7 @@ async def test_a_reused_refresh_token_still_ends_the_connection_after_a_purge(
         },
     )
     assert reused.status_code == 400
-    assert revoked_key_ids == [902]
+    assert revoked_key_ids.count(902) == 1
     after = await client.post(
         "/token",
         data={
@@ -117,14 +120,16 @@ async def test_an_ended_connection_leaves_no_token_rows(
         json={"odoo_user_id": user, "apps": ["Windsurf"]},
     )
     assert res.status_code == 200, res.text
+    assert revoked_key_ids == [903]
 
     await _purge(session_factory)
 
+    assert revoked_key_ids.count(903) == 1
     assert await _rows(session_factory, AccessToken, grant["client_id"]) == 0
     assert await _rows(session_factory, RefreshToken, grant["client_id"]) == 0
 
 
-async def test_a_connection_past_its_refresh_lifetime_leaves_no_token_rows(
+async def test_a_lapsed_connection_has_its_api_key_revoked_before_its_rows_go(
     client: AsyncClient,
     session_factory: async_sessionmaker[AsyncSession],
     revoked_key_ids: list[int],
@@ -135,12 +140,15 @@ async def test_a_connection_past_its_refresh_lifetime_leaves_no_token_rows(
 
     await _purge(session_factory, ahead=timedelta(days=92))
 
+    assert 904 in revoked_key_ids
     assert await _rows(session_factory, AccessToken, grant["client_id"]) == 0
     assert await _rows(session_factory, RefreshToken, grant["client_id"]) == 0
 
 
 async def test_unfinished_sign_ins_are_removed_once_expired(
-    client: AsyncClient, session_factory: async_sessionmaker[AsyncSession]
+    client: AsyncClient,
+    session_factory: async_sessionmaker[AsyncSession],
+    revoked_key_ids: list[int],
 ) -> None:
     res = await client.post(
         "/register",
@@ -161,9 +169,36 @@ async def test_unfinished_sign_ins_are_removed_once_expired(
         follow_redirects=False,
     )
     assert res.status_code in (302, 303), res.text
+    unused = await client.get(
+        "/authorize",
+        params={
+            "client_id": client_id,
+            "redirect_uri": "https://example.com/cb",
+            "response_type": "code",
+            "code_challenge": "y" * 43,
+            "code_challenge_method": "S256",
+            "scope": "omnidim:all",
+            "state": "s",
+        },
+        follow_redirects=False,
+    )
+    res = await client.post(
+        "/internal/issue-code",
+        headers=SECRET,
+        json={
+            "request_id": unused.headers["location"].rsplit("=", 1)[1],
+            "odoo_user_id": new_user_id(),
+            "odoo_api_key_id": 905,
+            "odoo_api_key_value": "key-905",
+            "approved_scope": "omnidim:all",
+        },
+    )
+    assert res.status_code == 200, res.text
 
     await _purge(session_factory, ahead=timedelta(seconds=0))
-    assert await _rows(session_factory, AuthorizationRequest, client_id) == 1
+    assert await _rows(session_factory, AuthorizationRequest, client_id) == 2
+    assert await _rows(session_factory, AuthorizationCode, client_id) == 1
 
     await _purge(session_factory)
     assert await _rows(session_factory, AuthorizationRequest, client_id) == 0
+    assert await _rows(session_factory, AuthorizationCode, client_id) == 0
