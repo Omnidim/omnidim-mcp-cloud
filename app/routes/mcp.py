@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import base64
 import json
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
 from typing import Annotated, Any
 
 import structlog
@@ -24,7 +26,7 @@ from app.procedures import (
 )
 from app.scopes import DEFAULT_SCOPE, can_write
 from app.services.bearer import BearerError, ResolvedToken, resolve_bearer
-from app.services.dispatcher import DispatchError, dispatch_tool, unfold
+from app.services.dispatcher import DispatchError, ToolResult, dispatch_tool, unfold
 from app.services.docs import DOCS_TOOL_NAMES, call_docs_tool
 from app.services.guides import read_guide
 from app.skills import SKILLS_EXTENSION, read_skill_file, skill_entries, skill_entry
@@ -241,127 +243,170 @@ def _header_mismatch(
     return None
 
 
-async def _call(
-    method: str, params: dict[str, Any], token: ResolvedToken, *, read_only: bool, modern: bool
-) -> dict[str, Any]:
-    if method in (_LEGACY_ONLY if modern else _MODERN_ONLY):
-        raise MethodNotFound(method)
+@dataclass(frozen=True)
+class Call:
+    params: dict[str, Any]
+    token: ResolvedToken
+    read_only: bool
+    modern: bool
 
-    if method == "initialize":
-        return {
-            "protocolVersion": PROTOCOL_VERSION,
-            "serverInfo": SERVER_INFO,
-            "capabilities": _CAPABILITIES,
-            "instructions": INSTRUCTIONS,
-        }
+    @property
+    def operator(self) -> bool:
+        return _is_operator(self.token)
 
-    if method == "server/discover":
-        return {
-            "supportedVersions": SUPPORTED_VERSIONS,
-            "capabilities": {**_CAPABILITIES, "extensions": {SKILLS_EXTENSION: {}}},
-            "instructions": INSTRUCTIONS,
-        }
-
-    if method == "ping":
-        return {}
-
-    operator = _is_operator(token)
-    scope_read_only = not can_write(token.scope)
-
-    if method == "tools/list":
-        return {"tools": _tools_for_listing(read_only or scope_read_only, operator)}
-
-    if method == "tools/call":
-        tool_name = params.get("name")
-        arguments = params.get("arguments") or {}
-        if not isinstance(tool_name, str) or not isinstance(arguments, dict):
-            raise RpcError(-32602, "tools/call requires name (str) + arguments (object)")
-        tool_name, arguments = unfold(tool_name, arguments)
-        if not operator and tool_name in _OPERATOR_ONLY_TOOLS:
-            raise RpcError(-32602, f"unknown tool: {tool_name}")
-        if scope_read_only and tool_name not in _READ_ONLY_TOOLS:
-            log.info("tool_call_denied", tool=tool_name, client_id=token.client_id)
-            raise RpcError(
-                -32003, "insufficient_scope", {"tool": tool_name, "required_scope": DEFAULT_SCOPE}
-            )
-        if read_only and tool_name not in _READ_ONLY_TOOLS:
-            raise RpcError(
-                -32602, f"{tool_name} changes data, so the read-only endpoint does not run it"
-            )
-        try:
-            if tool_name == "readGuide":
-                result = read_guide(arguments, token)
-            elif tool_name in DOCS_TOOL_NAMES:
-                result = await call_docs_tool(tool_name, arguments, token)
-            else:
-                result = await dispatch_tool(name=tool_name, arguments=arguments, token=token)
-        except DispatchError as exc:
-            raise RpcError(exc.code, exc.message, exc.data) from exc
-        return {"content": [{"type": "text", "text": result.text}], "isError": result.is_error}
-
-    if method == "prompts/list":
-        return {"prompts": prompts_for_listing()}
-
-    if method == "prompts/get":
-        prompt_name = params.get("name")
-        arguments = params.get("arguments") or {}
-        if not isinstance(prompt_name, str) or not isinstance(arguments, dict):
-            raise RpcError(-32602, "prompts/get requires name (str) + arguments (object)")
-        prompt = build_prompt(prompt_name, arguments)
-        if prompt is None:
-            raise RpcError(-32602, f"unknown prompt: {prompt_name}")
-        return prompt
-
-    if method == "resources/list":
-        return {"resources": resources_for_listing()}
-
-    if method == "resources/templates/list":
-        return {"resourceTemplates": []}
-
-    if method == "resources/read":
-        uri = params.get("uri")
-        if not isinstance(uri, str):
-            raise RpcError(-32602, "resources/read requires uri (str)")
-        skill_file = read_skill_file(uri, read_only=read_only) if modern else None
-        resource = read_resource(uri) or skill_file
-        if resource is None:
-            raise RpcError(-32602, f"unknown resource: {uri}")
-        return resource
-
-    if method == "skills/list":
-        return {"skills": skill_entries(read_only=read_only), **CACHE_HINTS}
-
-    if method == "skills/get":
-        uri = params.get("uri")
-        entry = skill_entry(uri, read_only=read_only) if isinstance(uri, str) else None
-        if entry is None:
-            raise RpcError(-32602, f"No skill is served at {uri}")
-        return {"skill": entry, **CACHE_HINTS}
-
-    raise MethodNotFound(method)
+    @property
+    def scope_read_only(self) -> bool:
+        return not can_write(self.token.scope)
 
 
-async def _answer_legacy(
-    method: str, req_id: object, params: dict[str, Any], token: ResolvedToken, *, read_only: bool
-) -> Response:
+Handler = Callable[[Call], Awaitable[dict[str, Any]]]
+
+
+async def _initialize(call: Call) -> dict[str, Any]:
+    return {
+        "protocolVersion": PROTOCOL_VERSION,
+        "serverInfo": SERVER_INFO,
+        "capabilities": _CAPABILITIES,
+        "instructions": INSTRUCTIONS,
+    }
+
+
+async def _discover(call: Call) -> dict[str, Any]:
+    return {
+        "supportedVersions": SUPPORTED_VERSIONS,
+        "capabilities": {**_CAPABILITIES, "extensions": {SKILLS_EXTENSION: {}}},
+        "instructions": INSTRUCTIONS,
+    }
+
+
+async def _ping(call: Call) -> dict[str, Any]:
+    return {}
+
+
+async def _list_tools(call: Call) -> dict[str, Any]:
+    return {"tools": _tools_for_listing(call.read_only or call.scope_read_only, call.operator)}
+
+
+def _refuse_tool(tool_name: str, call: Call) -> None:
+    if not call.operator and tool_name in _OPERATOR_ONLY_TOOLS:
+        raise RpcError(-32602, f"unknown tool: {tool_name}")
+    if call.scope_read_only and tool_name not in _READ_ONLY_TOOLS:
+        log.info("tool_call_denied", tool=tool_name, client_id=call.token.client_id)
+        raise RpcError(
+            -32003, "insufficient_scope", {"tool": tool_name, "required_scope": DEFAULT_SCOPE}
+        )
+    if call.read_only and tool_name not in _READ_ONLY_TOOLS:
+        raise RpcError(
+            -32602, f"{tool_name} changes data, so the read-only endpoint does not run it"
+        )
+
+
+async def _run_tool(tool_name: str, arguments: dict[str, Any], token: ResolvedToken) -> ToolResult:
+    if tool_name == "readGuide":
+        return read_guide(arguments, token)
+    if tool_name in DOCS_TOOL_NAMES:
+        return await call_docs_tool(tool_name, arguments, token)
+    return await dispatch_tool(name=tool_name, arguments=arguments, token=token)
+
+
+async def _call_tool(call: Call) -> dict[str, Any]:
+    tool_name = call.params.get("name")
+    arguments = call.params.get("arguments") or {}
+    if not isinstance(tool_name, str) or not isinstance(arguments, dict):
+        raise RpcError(-32602, "tools/call requires name (str) + arguments (object)")
+    tool_name, arguments = unfold(tool_name, arguments)
+    _refuse_tool(tool_name, call)
     try:
-        result = await _call(method, params, token, read_only=read_only, modern=False)
-    except MethodNotFound as exc:
-        return JSONResponse(status_code=400, content=_error(req_id, exc.code, exc.message))
+        result = await _run_tool(tool_name, arguments, call.token)
+    except DispatchError as exc:
+        raise RpcError(exc.code, exc.message, exc.data) from exc
+    return {"content": [{"type": "text", "text": result.text}], "isError": result.is_error}
+
+
+async def _list_prompts(call: Call) -> dict[str, Any]:
+    return {"prompts": prompts_for_listing()}
+
+
+async def _get_prompt(call: Call) -> dict[str, Any]:
+    prompt_name = call.params.get("name")
+    arguments = call.params.get("arguments") or {}
+    if not isinstance(prompt_name, str) or not isinstance(arguments, dict):
+        raise RpcError(-32602, "prompts/get requires name (str) + arguments (object)")
+    prompt = build_prompt(prompt_name, arguments)
+    if prompt is None:
+        raise RpcError(-32602, f"unknown prompt: {prompt_name}")
+    return prompt
+
+
+async def _list_resources(call: Call) -> dict[str, Any]:
+    return {"resources": resources_for_listing()}
+
+
+async def _list_resource_templates(call: Call) -> dict[str, Any]:
+    return {"resourceTemplates": []}
+
+
+async def _read_resource(call: Call) -> dict[str, Any]:
+    uri = call.params.get("uri")
+    if not isinstance(uri, str):
+        raise RpcError(-32602, "resources/read requires uri (str)")
+    skill_file = read_skill_file(uri, read_only=call.read_only) if call.modern else None
+    resource = read_resource(uri) or skill_file
+    if resource is None:
+        raise RpcError(-32602, f"unknown resource: {uri}")
+    return resource
+
+
+async def _list_skills(call: Call) -> dict[str, Any]:
+    return {"skills": skill_entries(read_only=call.read_only), **CACHE_HINTS}
+
+
+async def _get_skill(call: Call) -> dict[str, Any]:
+    uri = call.params.get("uri")
+    entry = skill_entry(uri, read_only=call.read_only) if isinstance(uri, str) else None
+    if entry is None:
+        raise RpcError(-32602, f"No skill is served at {uri}")
+    return {"skill": entry, **CACHE_HINTS}
+
+
+_HANDLERS: dict[str, Handler] = {
+    "initialize": _initialize,
+    "server/discover": _discover,
+    "ping": _ping,
+    "tools/list": _list_tools,
+    "tools/call": _call_tool,
+    "prompts/list": _list_prompts,
+    "prompts/get": _get_prompt,
+    "resources/list": _list_resources,
+    "resources/templates/list": _list_resource_templates,
+    "resources/read": _read_resource,
+    "skills/list": _list_skills,
+    "skills/get": _get_skill,
+}
+
+
+async def _call(method: str, call: Call) -> dict[str, Any]:
+    handler = _HANDLERS.get(method)
+    if handler is None or method in (_LEGACY_ONLY if call.modern else _MODERN_ONLY):
+        raise MethodNotFound(method)
+    return await handler(call)
+
+
+def _rpc_failure(req_id: object, exc: RpcError, *, not_found_status: int) -> JSONResponse:
+    status = not_found_status if isinstance(exc, MethodNotFound) else 200
+    return JSONResponse(status_code=status, content=_error(req_id, exc.code, exc.message, exc.data))
+
+
+async def _answer_legacy(method: str, req_id: object, call: Call) -> Response:
+    try:
+        result = await _call(method, call)
     except RpcError as exc:
-        return JSONResponse(content=_error(req_id, exc.code, exc.message, exc.data))
+        return _rpc_failure(req_id, exc, not_found_status=400)
     return JSONResponse(content=_result(req_id, result))
 
 
 async def _answer_modern(
-    request: Request,
-    method: str,
-    req_id: object,
-    params: dict[str, Any],
-    version: str,
-    token: ResolvedToken,
-    *,
-    read_only: bool,
+    request: Request, method: str, req_id: object, version: str, call: Call
 ) -> Response:
     if version != MODERN_VERSION:
         return JSONResponse(
@@ -373,17 +418,15 @@ async def _answer_modern(
                 {"supported": SUPPORTED_VERSIONS, "requested": version},
             ),
         )
-    mismatch = _header_mismatch(request, method, params, version)
+    mismatch = _header_mismatch(request, method, call.params, version)
     if mismatch:
         return JSONResponse(
             status_code=400, content=_error(req_id, -32020, f"Header mismatch: {mismatch}")
         )
     try:
-        result = await _call(method, params, token, read_only=read_only, modern=True)
-    except MethodNotFound as exc:
-        return JSONResponse(status_code=404, content=_error(req_id, exc.code, exc.message))
+        result = await _call(method, call)
     except RpcError as exc:
-        return JSONResponse(content=_error(req_id, exc.code, exc.message, exc.data))
+        return _rpc_failure(req_id, exc, not_found_status=404)
     meta = {**result.get("_meta", {}), "io.modelcontextprotocol/serverInfo": SERVER_INFO}
     shaped = {**result, "resultType": "complete", "_meta": meta}
     if method in _CACHEABLE:
@@ -433,9 +476,7 @@ async def _answer(request: Request, token: ResolvedToken, *, read_only: bool) ->
     if is_notification:
         return Response(status_code=202)
 
+    call = Call(params=params, token=token, read_only=read_only, modern=version is not None)
     if version is None:
-        return await _answer_legacy(str(method), req_id, params, token, read_only=read_only)
-
-    return await _answer_modern(
-        request, str(method), req_id, params, version, token, read_only=read_only
-    )
+        return await _answer_legacy(str(method), req_id, call)
+    return await _answer_modern(request, str(method), req_id, version, call)
