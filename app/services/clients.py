@@ -4,7 +4,7 @@ import structlog
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import OAuthClient
-from app.schemas.oauth import ClientRegistrationRequest
+from app.schemas.oauth import AuthMethod, ClientRegistrationRequest
 from app.security import hash_secret
 
 log = structlog.get_logger()
@@ -25,7 +25,7 @@ async def register_client(
     client_id = _generate_client_id()
     plaintext_secret: str | None = None
     secret_hash: str | None = None
-    if req.token_endpoint_auth_method != "none":
+    if req.token_endpoint_auth_method != AuthMethod.NONE:
         plaintext_secret = _generate_client_secret()
         secret_hash = hash_secret(plaintext_secret)
 

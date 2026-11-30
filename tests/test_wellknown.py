@@ -23,6 +23,8 @@ async def test_authorization_server_metadata_shape(client: AsyncClient) -> None:
         assert field in body, f"missing {field}"
 
     assert body["code_challenge_methods_supported"] == ["S256"]
+    auth_methods = body["token_endpoint_auth_methods_supported"]
+    assert auth_methods == ["client_secret_basic", "client_secret_post", "none"]
     assert body["authorization_response_iss_parameter_supported"] is True
     assert res.headers.get("cache-control") == "public, max-age=3600"
 

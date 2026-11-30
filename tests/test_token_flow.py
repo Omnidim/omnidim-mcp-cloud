@@ -69,9 +69,8 @@ async def test_full_authorization_code_flow(client: AsyncClient) -> None:
     )
     assert res.status_code == 200
     tokens = res.json()
-    assert tokens["token_type"] == "Bearer"  # noqa: S105
-    assert tokens["expires_in"] == 3600
-    assert tokens["scope"] == "omnidim:all"
+    shape = {k: tokens[k] for k in ("token_type", "expires_in", "scope")}
+    assert shape == {"token_type": "Bearer", "expires_in": 3600, "scope": "omnidim:all"}
     assert len(tokens["access_token"]) >= 40
     assert len(tokens["refresh_token"]) >= 40
 

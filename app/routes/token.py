@@ -5,6 +5,7 @@ from fastapi.responses import Response
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.dependencies import get_session_factory
+from app.schemas.oauth import BEARER
 from app.services.token import (
     TokenError,
     exchange_authorization_code,
@@ -105,7 +106,7 @@ async def token(
 
     return {
         "access_token": tokens.access_token,
-        "token_type": "Bearer",
+        "token_type": BEARER,
         "expires_in": tokens.expires_in,
         "refresh_token": tokens.refresh_token,
         "scope": tokens.scope,

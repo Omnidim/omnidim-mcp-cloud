@@ -61,9 +61,6 @@ ignore = ["S101"]
 "alembic/**" = ["E501"]
 "app/_generated/**" = ["ALL"]
 "app/procedures.py" = ["E501"]
-"app/schemas/oauth.py" = ["S105"]
-"app/services/clients.py" = ["S105"]
-"tests/test_register.py" = ["S105", "S106"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

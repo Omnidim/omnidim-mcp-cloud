@@ -81,8 +81,10 @@ async def test_issued_token_shape_and_ttl(
     client: AsyncClient, session_factory: async_sessionmaker[AsyncSession]
 ) -> None:
     data = await _issue(client)
-    assert data["token_type"] == "Bearer"  # noqa: S105
-    assert data["scope"] == "omnidim:all"
+    assert {k: data[k] for k in ("token_type", "scope")} == {
+        "token_type": "Bearer",
+        "scope": "omnidim:all",
+    }
     assert data["expires_in"] == get_settings().access_token_ttl_seconds
     assert isinstance(data["grant_id"], str)
     assert "refresh_token" not in data

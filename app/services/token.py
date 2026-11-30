@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
 from app.models import AccessToken, AuthorizationCode, OAuthClient, RefreshToken
+from app.schemas.oauth import AuthMethod
 from app.scopes import DEFAULT_SCOPE, READ_SCOPE
 from app.security import encrypt_secret, hash_secret
 from app.services.upstream_keys import revoke_api_keys
@@ -170,7 +171,7 @@ async def _authenticate_client(
     ).scalar_one_or_none()
     if client is None:
         raise TokenError("invalid_client", "unknown client_id", status_code=401)
-    if client.token_endpoint_auth_method == "none":  # noqa: S105
+    if client.token_endpoint_auth_method == AuthMethod.NONE:
         if client_secret is not None:
             raise TokenError("invalid_client", "public client must not present a secret", 401)
         return client
@@ -382,7 +383,7 @@ async def _ensure_operator_client(session: AsyncSession, client_id: str) -> None
             grant_types=[],
             response_types=[],
             scope=DEFAULT_SCOPE,
-            token_endpoint_auth_method="none",  # noqa: S106
+            token_endpoint_auth_method=AuthMethod.NONE,
             metadata_json={},
         )
         .on_conflict_do_nothing(index_elements=[OAuthClient.client_id])
