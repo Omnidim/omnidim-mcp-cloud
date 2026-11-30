@@ -47,12 +47,6 @@ CANVAS_RESOURCE = {
 }
 
 
-def tool_meta(name: str) -> dict[str, Any] | None:
-    if name == "showWorkflow":
-        return {"ui": {"resourceUri": WORKFLOW_CANVAS_URI}}
-    return None
-
-
 def canvas_contents(uri: str) -> dict[str, Any] | None:
     if uri not in (WORKFLOW_CANVAS_URI, LEGACY_CANVAS_URI):
         return None

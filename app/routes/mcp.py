@@ -13,7 +13,6 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app import __version__
 from app._generated.tools import TOOLS
-from app.canvas import tool_meta
 from app.config import get_settings
 from app.demo import DEMO_OFFER_RULE
 from app.dependencies import get_session_factory
@@ -30,6 +29,7 @@ from app.services.dispatcher import DispatchError, ToolResult, dispatch_tool, un
 from app.services.docs import DOCS_TOOL_NAMES, call_docs_tool
 from app.services.guides import read_guide
 from app.skills import SKILLS_EXTENSION, read_skill_file, skill_entries, skill_entry
+from app.tool_hints import tool_description, tool_meta
 
 router = APIRouter(tags=["mcp"])
 log = structlog.get_logger()
@@ -86,7 +86,7 @@ def _tools_for_listing(read_only: bool, operator: bool = False) -> list[dict[str
             continue
         tool: dict[str, Any] = {
             "name": t["name"],
-            "description": t["description"],
+            "description": tool_description(t["name"], t["description"]),
             "inputSchema": t["input_schema"],
             "annotations": t["annotations"],
         }
