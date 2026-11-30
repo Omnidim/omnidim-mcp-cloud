@@ -1,12 +1,28 @@
 from __future__ import annotations
 
 import hashlib
+import re
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
 from typing import Any
 
-from app.procedures import split_frontmatter
+import yaml
+
+VENDOR_DIR = Path(__file__).parent / "vendor" / "omnidim-skills"
+_FRONTMATTER = re.compile(r"^---\n(.*?)\n---\n+", re.S)
+
+
+def split_frontmatter(path: Path) -> tuple[dict[str, Any], str]:
+    text = path.read_text(encoding="utf-8-sig")
+    match = _FRONTMATTER.match(text)
+    if not match:
+        raise ValueError(f"{path}: the header must sit between two --- lines")
+    meta = yaml.safe_load(match.group(1))
+    if not isinstance(meta, dict):
+        raise ValueError(f"{path}: the header must be YAML keys")
+    return meta, text[match.end() :]
+
 
 SKILLS_EXTENSION = "io.modelcontextprotocol/skills"
 
@@ -89,7 +105,7 @@ def load_skills(root: Path, reach: dict[str, Reach]) -> dict[str, Skill]:
     return skills
 
 
-SKILLS_DIR = Path(__file__).parent / "vendor" / "omnidim-skills" / "skills"
+SKILLS_DIR = VENDOR_DIR / "skills"
 _SKILLS = load_skills(SKILLS_DIR, REACH)
 _FILES = {f.uri: (skill, f) for skill in _SKILLS.values() for f in skill.files}
 

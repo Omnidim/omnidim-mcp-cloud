@@ -4,7 +4,7 @@ from pathlib import Path
 import httpx
 from httpx import AsyncClient
 
-from app.procedures import WORKFLOW_CANVAS_URI
+from app.canvas import WORKFLOW_CANVAS_URI
 from tests.oauth_flow import mint_access_token
 
 

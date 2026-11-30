@@ -60,7 +60,6 @@ ignore = ["S101"]
 [tool.ruff.lint.per-file-ignores]
 "alembic/**" = ["E501"]
 "app/_generated/**" = ["ALL"]
-"app/procedures.py" = ["E501"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

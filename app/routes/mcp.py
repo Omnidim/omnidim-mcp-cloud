@@ -13,16 +13,16 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app import __version__
 from app._generated.tools import TOOLS
+from app.canvas import tool_meta
 from app.config import get_settings
+from app.demo import DEMO_OFFER_RULE
 from app.dependencies import get_session_factory
 from app.procedures import (
-    DEMO_OFFER_RULE,
     EXTRA_TOOLS,
     build_prompt,
     prompts_for_listing,
     read_resource,
     resources_for_listing,
-    tool_meta,
 )
 from app.scopes import DEFAULT_SCOPE, can_write
 from app.services.bearer import BearerError, ResolvedToken, resolve_bearer

@@ -6,7 +6,8 @@ from collections.abc import Iterator
 import httpx
 import pytest
 
-from app.procedures import DEMO_OFFER_RULE, EXTRA_TOOLS, build_prompt, guide_text
+from app.demo import DEMO_OFFER_RULE
+from app.procedures import EXTRA_TOOLS, build_prompt, guide_text
 from app.routes.mcp import INSTRUCTIONS
 from app.services import dispatcher
 from app.services.bearer import ResolvedToken
