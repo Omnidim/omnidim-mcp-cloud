@@ -13,7 +13,7 @@ This service holds OAuth grants for many users and calls the OmniDimension API o
 - **Every redirect back to the client carries `iss`** (RFC 9207), so a client can bind the response to this issuer.
 - **Path values are percent-encoded.** A `../` or `?` in an argument must not reach an endpoint outside the tool surface.
 - **Header arguments are applied before the credential**, so no argument can replace the `Authorization` header.
-- **Upstream error bodies stay out of tool results**, because they can carry stack traces. A tool whose 5xx response is actionable for the user opts in.
+- **Upstream error bodies stay out of tool results**, because they can carry stack traces. A tool whose 5xx response is actionable for the user opts in with `relay_server_errors`.
 - **Old tool names stay callable but unlisted** after a merge, so clients built before it keep working.
 
 ## Consequences

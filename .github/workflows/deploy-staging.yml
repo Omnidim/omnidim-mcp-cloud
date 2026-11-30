@@ -27,6 +27,8 @@ jobs:
       ODOO_INTERNAL_SHARED_SECRET: test-shared-secret
       TOKEN_SIGNING_KEY: ci-signing-key-padded-to-32-bytes!!
     steps:
+      - name: Check the staging variables are set
+        run: test -n "$BOX" && test -n "${{ vars.STAGING_ECR_REGISTRY }}"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
       - name: Start Postgres

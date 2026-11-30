@@ -378,7 +378,7 @@ async def _ensure_operator_client(session: AsyncSession, client_id: str) -> None
         insert(OAuthClient)
         .values(
             client_id=client_id,
-            client_name="OmniOP Operator",
+            client_name="Operator",
             redirect_uris=[],
             grant_types=[],
             response_types=[],
