@@ -1,3 +1,8 @@
+FROM python:3.14-slim AS dependency-list
+
+COPY pyproject.toml ./
+RUN python -c "import tomllib; print('\n'.join(tomllib.load(open('pyproject.toml', 'rb'))['project']['dependencies']))" > /requirements.txt
+
 FROM python:3.14-slim AS builder
 
 ENV PIP_DISABLE_PIP_VERSION_CHECK=1 \
@@ -12,9 +17,12 @@ RUN python -m venv /opt/venv
 ENV PATH="/opt/venv/bin:$PATH"
 
 WORKDIR /build
+RUN pip install --upgrade pip
+COPY --from=dependency-list /requirements.txt ./
+RUN pip install -r requirements.txt
 COPY pyproject.toml README.md ./
 COPY app ./app
-RUN pip install --upgrade pip && pip install .
+RUN pip install --no-deps .
 
 FROM python:3.14-slim AS runtime
 
