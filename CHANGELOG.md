@@ -2,6 +2,19 @@
 
 All notable changes to this project. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.30.0](https://github.com/Omnidim/omnidim-mcp-cloud/compare/v0.29.1...v0.30.0) (2026-11-30)
+
+
+### Added
+
+* add a job that removes expired sign-in rows ([#199](https://github.com/Omnidim/omnidim-mcp-cloud/issues/199)) ([09f22e8](https://github.com/Omnidim/omnidim-mcp-cloud/commit/09f22e88fb8d89283e12c808601992de10bfd7ff))
+
+
+### Fixed
+
+* an authorization code issues tokens only once under concurrent requests ([#190](https://github.com/Omnidim/omnidim-mcp-cloud/issues/190)) ([6c72bcc](https://github.com/Omnidim/omnidim-mcp-cloud/commit/6c72bcc0de9f0ce250cd0afd425cca572d7c562d))
+* answer a non-object MCP request body with invalid request ([#198](https://github.com/Omnidim/omnidim-mcp-cloud/issues/198)) ([0b66850](https://github.com/Omnidim/omnidim-mcp-cloud/commit/0b6685091a602f44089fda01828d2e3c8fcc9e7e))
+
 ## [0.29.1](https://github.com/Omnidim/omnidim-mcp-cloud/compare/v0.29.0...v0.29.1) (2026-11-30)
 
 
