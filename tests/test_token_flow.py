@@ -1,17 +1,10 @@
-import base64
 import hashlib
-import secrets
 
 from httpx import AsyncClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-
-def _make_pkce() -> tuple[str, str]:
-    verifier = secrets.token_urlsafe(64)[:96]
-    digest = hashlib.sha256(verifier.encode("ascii")).digest()
-    challenge = base64.urlsafe_b64encode(digest).rstrip(b"=").decode("ascii")
-    return verifier, challenge
+from tests.oauth_flow import pkce
 
 
 async def _register(
@@ -60,7 +53,7 @@ async def _approve(client: AsyncClient, request_id: str) -> str:
 
 async def test_full_authorization_code_flow(client: AsyncClient) -> None:
     client_id = await _register(client)
-    verifier, challenge = _make_pkce()
+    verifier, challenge = pkce()
     request_id = await _authorize(client, client_id, challenge)
     code = await _approve(client, request_id)
 
@@ -85,7 +78,7 @@ async def test_full_authorization_code_flow(client: AsyncClient) -> None:
 
 async def test_pkce_verifier_mismatch_rejected(client: AsyncClient) -> None:
     client_id = await _register(client)
-    _, challenge = _make_pkce()
+    _, challenge = pkce()
     request_id = await _authorize(client, client_id, challenge)
     code = await _approve(client, request_id)
 
@@ -105,7 +98,7 @@ async def test_pkce_verifier_mismatch_rejected(client: AsyncClient) -> None:
 
 async def test_code_is_single_use(client: AsyncClient) -> None:
     client_id = await _register(client)
-    verifier, challenge = _make_pkce()
+    verifier, challenge = pkce()
     request_id = await _authorize(client, client_id, challenge)
     code = await _approve(client, request_id)
 
@@ -124,7 +117,7 @@ async def test_code_is_single_use(client: AsyncClient) -> None:
 
 async def test_issue_code_rejects_unknown_scope(client: AsyncClient) -> None:
     client_id = await _register(client)
-    _, challenge = _make_pkce()
+    _, challenge = pkce()
     request_id = await _authorize(client, client_id, challenge)
 
     res = await client.post(
@@ -143,7 +136,7 @@ async def test_issue_code_rejects_unknown_scope(client: AsyncClient) -> None:
 
 async def test_refresh_token_rotates_pair(client: AsyncClient) -> None:
     client_id = await _register(client)
-    verifier, challenge = _make_pkce()
+    verifier, challenge = pkce()
     request_id = await _authorize(client, client_id, challenge)
     code = await _approve(client, request_id)
 
@@ -176,7 +169,7 @@ async def test_refresh_token_rotates_pair(client: AsyncClient) -> None:
 
 async def test_refresh_token_replay_revokes_grant(client: AsyncClient) -> None:
     client_id = await _register(client)
-    verifier, challenge = _make_pkce()
+    verifier, challenge = pkce()
     request_id = await _authorize(client, client_id, challenge)
     code = await _approve(client, request_id)
 
@@ -214,7 +207,7 @@ async def test_refresh_token_replay_revokes_grant(client: AsyncClient) -> None:
 
 async def test_revoke_invalidates_access_token(client: AsyncClient) -> None:
     client_id = await _register(client)
-    verifier, challenge = _make_pkce()
+    verifier, challenge = pkce()
     request_id = await _authorize(client, client_id, challenge)
     code = await _approve(client, request_id)
 
@@ -255,7 +248,7 @@ async def test_revoke_unknown_token_still_200(client: AsyncClient) -> None:
 
 async def test_issue_code_consumes_request_once(client: AsyncClient) -> None:
     client_id = await _register(client)
-    _, challenge = _make_pkce()
+    _, challenge = pkce()
     request_id = await _authorize(client, client_id, challenge)
 
     payload = {
@@ -276,7 +269,7 @@ async def test_issue_code_redirect_carries_issuer(client: AsyncClient) -> None:
 
     issuer = (await client.get("/.well-known/oauth-authorization-server")).json()["issuer"]
     client_id = await _register(client)
-    _, challenge = _make_pkce()
+    _, challenge = pkce()
     request_id = await _authorize(client, client_id, challenge)
     res = await client.post(
         "/internal/issue-code",
@@ -300,7 +293,7 @@ async def test_deny_redirect_carries_error_state_and_issuer(client: AsyncClient)
 
     issuer = (await client.get("/.well-known/oauth-authorization-server")).json()["issuer"]
     client_id = await _register(client)
-    _, challenge = _make_pkce()
+    _, challenge = pkce()
     request_id = await _authorize(client, client_id, challenge)
     res = await client.post(
         "/internal/deny",
@@ -318,7 +311,7 @@ async def test_deny_redirect_carries_error_state_and_issuer(client: AsyncClient)
 
 async def test_deny_consumes_request_so_it_cannot_be_approved(client: AsyncClient) -> None:
     client_id = await _register(client)
-    _, challenge = _make_pkce()
+    _, challenge = pkce()
     request_id = await _authorize(client, client_id, challenge)
     headers = {"X-Internal-Secret": "test-shared-secret"}
     deny = await client.post("/internal/deny", headers=headers, json={"request_id": request_id})
@@ -370,7 +363,7 @@ async def test_deny_rejects_expired_request(
     client: AsyncClient, session_factory: async_sessionmaker[AsyncSession]
 ) -> None:
     client_id = await _register(client)
-    _, challenge = _make_pkce()
+    _, challenge = pkce()
     request_id = await _authorize(client, client_id, challenge)
     request_hash = hashlib.sha256(request_id.encode("utf-8")).hexdigest()
     async with session_factory() as session:
@@ -402,7 +395,7 @@ async def test_pending_request_locks_row_until_commit(
     from app.services.issue_code import _pending_request
 
     client_id = await _register(client)
-    _, challenge = _make_pkce()
+    _, challenge = pkce()
     request_id = await _authorize(client, client_id, challenge)
     async with session_factory() as first, session_factory() as second:
         await _pending_request(first, request_id, datetime.now(UTC))

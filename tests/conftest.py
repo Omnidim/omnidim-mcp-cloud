@@ -1,6 +1,6 @@
 import json
 import os
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator, Callable, Iterator
 
 import httpx
 import pytest
@@ -17,7 +17,7 @@ os.environ.setdefault("TOKEN_SIGNING_KEY", "test-signing-key-padded-to-32-bytes!
 os.environ.setdefault("BACKEND_BASE_URL", "https://omnidim.io/api/v1")
 
 from app.main import create_app
-from app.services import upstream_keys
+from app.services import dispatcher, upstream_keys
 
 
 @pytest.fixture
@@ -51,3 +51,20 @@ def revoked_key_ids() -> Iterator[list[int]]:
     upstream_keys.set_client_factory(lambda: httpx.AsyncClient(transport=transport))
     yield ids
     upstream_keys.reset_client_factory()
+
+
+@pytest.fixture
+def mock_backend() -> Callable[[Callable[[httpx.Request], httpx.Response]], list[httpx.Request]]:
+    captured: list[httpx.Request] = []
+
+    def setup(handler: Callable[[httpx.Request], httpx.Response]) -> list[httpx.Request]:
+        def wrapped(req: httpx.Request) -> httpx.Response:
+            captured.append(req)
+            return handler(req)
+
+        transport = httpx.MockTransport(wrapped)
+        dispatcher.set_client_factory(lambda: httpx.AsyncClient(transport=transport))
+        return captured
+
+    yield setup
+    dispatcher.reset_client_factory()

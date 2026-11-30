@@ -14,7 +14,7 @@ from app.config import get_settings
 from app.models import AccessToken, OAuthClient, RefreshToken
 from app.procedures import EXTRA_TOOLS
 from app.services import dispatcher, upstream_keys
-from tests.test_mcp_transport import _mint_access_token
+from tests.oauth_flow import mint_access_token
 
 ALL_TOOLS = {t["name"] for t in (*TOOLS, *EXTRA_TOOLS)}
 OPERATOR_ONLY = {t["name"] for t in TOOLS if t.get("operator_only")}
@@ -350,7 +350,7 @@ async def test_read_token_gets_call_events_but_cannot_create_case(
 
 
 async def test_oauth_client_never_sees_operator_tools(client: AsyncClient) -> None:
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
     for path in ("/mcp", "/mcp/readonly"):
         res = await client.post(
             path,
@@ -365,7 +365,7 @@ async def test_oauth_client_never_sees_operator_tools(client: AsyncClient) -> No
 async def test_oauth_client_cannot_call_operator_tools(
     client: AsyncClient, tool_upstream: list[httpx.Request], name: str
 ) -> None:
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
     res = await _call(client, token, name)
     assert res.json()["error"]["message"] == f"unknown tool: {name}"
     assert tool_upstream == []

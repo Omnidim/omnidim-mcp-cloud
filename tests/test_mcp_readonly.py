@@ -6,7 +6,7 @@ from httpx import AsyncClient
 
 from app._generated.tools import TOOLS
 from app.procedures import EXTRA_TOOLS
-from tests.test_mcp_transport import _mint_access_token, mock_backend  # noqa: F401
+from tests.oauth_flow import mint_access_token
 
 PUBLIC = [t for t in (*TOOLS, *EXTRA_TOOLS) if not t.get("operator_only")]
 READ_ONLY = {t["name"] for t in PUBLIC if t["annotations"].get("readOnlyHint")}
@@ -21,7 +21,7 @@ async def _rpc(client: AsyncClient, token: str, path: str, method: str, params: 
 
 
 async def test_readonly_lists_only_read_only_tools(client: AsyncClient) -> None:
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
 
     tools = (await _rpc(client, token, "/mcp/readonly", "tools/list"))["result"]["tools"]
 
@@ -33,9 +33,9 @@ async def test_readonly_lists_only_read_only_tools(client: AsyncClient) -> None:
 
 async def test_readonly_refuses_a_write_tool_without_calling_the_api(
     client: AsyncClient,
-    mock_backend: Callable[[Callable[[httpx.Request], httpx.Response]], list[httpx.Request]],  # noqa: F811
+    mock_backend: Callable[[Callable[[httpx.Request], httpx.Response]], list[httpx.Request]],
 ) -> None:
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
     captured = mock_backend(lambda req: httpx.Response(200, json={"ok": True}))
 
     body = await _rpc(
@@ -50,9 +50,9 @@ async def test_readonly_refuses_a_write_tool_without_calling_the_api(
 
 async def test_readonly_runs_a_read_tool(
     client: AsyncClient,
-    mock_backend: Callable[[Callable[[httpx.Request], httpx.Response]], list[httpx.Request]],  # noqa: F811
+    mock_backend: Callable[[Callable[[httpx.Request], httpx.Response]], list[httpx.Request]],
 ) -> None:
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
     captured = mock_backend(lambda req: httpx.Response(200, json={"bots": []}))
 
     body = await _rpc(
@@ -71,7 +71,7 @@ async def test_readonly_requires_bearer(client: AsyncClient) -> None:
 
 
 async def test_readonly_rejects_a_malformed_call(client: AsyncClient) -> None:
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
 
     body = await _rpc(client, token, "/mcp/readonly", "tools/call", {"arguments": {}})
 
@@ -79,7 +79,7 @@ async def test_readonly_rejects_a_malformed_call(client: AsyncClient) -> None:
 
 
 async def test_full_endpoint_still_lists_every_tool(client: AsyncClient) -> None:
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
 
     tools = (await _rpc(client, token, "/mcp", "tools/list"))["result"]["tools"]
 

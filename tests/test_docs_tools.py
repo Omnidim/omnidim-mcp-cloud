@@ -6,7 +6,7 @@ import httpx
 import pytest
 from httpx import AsyncClient
 
-from tests.test_mcp_transport import _mint_access_token, mock_backend  # noqa: F401
+from tests.oauth_flow import mint_access_token
 
 Backend = Callable[[Callable[[httpx.Request], httpx.Response]], list[httpx.Request]]
 
@@ -21,7 +21,7 @@ _HITS = [
 
 
 async def _call(client: AsyncClient, name: str, arguments: dict[str, Any]) -> Any:
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
     res = await client.post(
         "/mcp",
         headers={"Authorization": f"Bearer {token}"},
@@ -36,7 +36,7 @@ async def _call(client: AsyncClient, name: str, arguments: dict[str, Any]) -> An
 
 
 async def test_docs_tools_are_listed_as_read_only(client: AsyncClient) -> None:
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
     res = await client.post(
         "/mcp",
         headers={"Authorization": f"Bearer {token}"},
@@ -51,7 +51,7 @@ async def test_docs_tools_are_listed_as_read_only(client: AsyncClient) -> None:
 
 async def test_search_docs_returns_pages_with_full_urls(
     client: AsyncClient,
-    mock_backend: Backend,  # noqa: F811
+    mock_backend: Backend,
 ) -> None:
     captured = mock_backend(lambda req: httpx.Response(200, json=_HITS))
 
@@ -76,7 +76,7 @@ async def test_search_docs_needs_a_query(client: AsyncClient) -> None:
 
 async def test_search_docs_reports_a_busy_docs_site(
     client: AsyncClient,
-    mock_backend: Backend,  # noqa: F811
+    mock_backend: Backend,
 ) -> None:
     mock_backend(lambda req: httpx.Response(429, json={"error": "too many searches"}))
 
@@ -88,7 +88,7 @@ async def test_search_docs_reports_a_busy_docs_site(
 
 async def test_read_doc_returns_the_page_as_markdown(
     client: AsyncClient,
-    mock_backend: Backend,  # noqa: F811
+    mock_backend: Backend,
 ) -> None:
     captured = mock_backend(
         lambda req: httpx.Response(
@@ -123,7 +123,7 @@ async def test_read_doc_returns_the_page_as_markdown(
 )
 async def test_read_doc_refuses_anything_outside_the_docs(
     client: AsyncClient,
-    mock_backend: Backend,  # noqa: F811
+    mock_backend: Backend,
     url: str,
 ) -> None:
     captured = mock_backend(lambda req: httpx.Response(200, text="x"))
@@ -136,7 +136,7 @@ async def test_read_doc_refuses_anything_outside_the_docs(
 
 async def test_read_doc_drops_a_trailing_slash(
     client: AsyncClient,
-    mock_backend: Backend,  # noqa: F811
+    mock_backend: Backend,
 ) -> None:
     captured = mock_backend(lambda req: httpx.Response(200, text="# Page"))
 

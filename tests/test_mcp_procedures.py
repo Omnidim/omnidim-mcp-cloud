@@ -1,10 +1,10 @@
 from httpx import AsyncClient
 
-from .test_mcp_transport import _mint_access_token
+from tests.oauth_flow import mint_access_token
 
 
 async def test_initialize_advertises_prompts_and_resources(client: AsyncClient) -> None:
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
     res = await client.post(
         "/mcp",
         headers={"Authorization": f"Bearer {token}"},
@@ -16,7 +16,7 @@ async def test_initialize_advertises_prompts_and_resources(client: AsyncClient) 
 
 
 async def test_prompts_list(client: AsyncClient) -> None:
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
     res = await client.post(
         "/mcp",
         headers={"Authorization": f"Bearer {token}"},
@@ -30,7 +30,7 @@ async def test_prompts_list(client: AsyncClient) -> None:
 
 
 async def test_prompts_get_provision(client: AsyncClient) -> None:
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
     res = await client.post(
         "/mcp",
         headers={"Authorization": f"Bearer {token}"},
@@ -52,7 +52,7 @@ async def test_prompts_get_provision(client: AsyncClient) -> None:
 
 
 async def test_prompts_get_unknown(client: AsyncClient) -> None:
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
     res = await client.post(
         "/mcp",
         headers={"Authorization": f"Bearer {token}"},
@@ -62,7 +62,7 @@ async def test_prompts_get_unknown(client: AsyncClient) -> None:
 
 
 async def test_resources_list_and_read(client: AsyncClient) -> None:
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
     res = await client.post(
         "/mcp",
         headers={"Authorization": f"Bearer {token}"},
@@ -86,7 +86,7 @@ async def test_resources_list_and_read(client: AsyncClient) -> None:
 
 
 async def test_resources_read_unknown(client: AsyncClient) -> None:
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
     res = await client.post(
         "/mcp",
         headers={"Authorization": f"Bearer {token}"},
@@ -96,7 +96,7 @@ async def test_resources_read_unknown(client: AsyncClient) -> None:
 
 
 async def test_versioning_prompt_and_resource(client: AsyncClient) -> None:
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
     res = await client.post(
         "/mcp",
         headers={"Authorization": f"Bearer {token}"},
@@ -143,7 +143,7 @@ async def _read_resource(client: AsyncClient, token: str, uri: str) -> str:
 
 
 async def test_reference_resources_listed(client: AsyncClient) -> None:
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
     res = await client.post(
         "/mcp",
         headers={"Authorization": f"Bearer {token}"},
@@ -158,7 +158,7 @@ async def test_reference_resources_listed(client: AsyncClient) -> None:
 
 
 async def test_recommended_stack_uses_createagent_enums(client: AsyncClient) -> None:
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
     text = await _read_resource(client, token, "omnidim://reference/recommended-stack")
     for token_str in ("soniox", "cartesia", "gpt-4.1-mini"):
         assert token_str in text
@@ -167,7 +167,7 @@ async def test_recommended_stack_uses_createagent_enums(client: AsyncClient) -> 
 
 
 async def test_guides_steer_to_models_every_account_has(client: AsyncClient) -> None:
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
     stack = await _read_resource(client, token, "omnidim://reference/recommended-stack")
     cfg = await _read_resource(client, token, "omnidim://reference/agent-config")
     routing = await _read_resource(client, token, "omnidim://guide/routing")
@@ -194,7 +194,7 @@ async def test_guides_steer_to_models_every_account_has(client: AsyncClient) -> 
 
 
 async def test_guides_lead_with_omnidimension_voices(client: AsyncClient) -> None:
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
     routing = await _read_resource(client, token, "omnidim://guide/routing")
     stack = await _read_resource(client, token, "omnidim://reference/recommended-stack")
     voices = await _read_resource(client, token, "omnidim://reference/voices")
@@ -216,14 +216,14 @@ async def test_guides_lead_with_omnidimension_voices(client: AsyncClient) -> Non
 
 
 async def test_agent_config_example_is_flat(client: AsyncClient) -> None:
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
     text = await _read_resource(client, token, "omnidim://reference/agent-config")
     assert '"requestBody": {' not in text
     assert '"transcriber": { "provider": "soniox" }' in text
 
 
 async def test_speech_speed_range_is_documented(client: AsyncClient) -> None:
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
     cfg = await _read_resource(client, token, "omnidim://reference/agent-config")
     assert "speech_speed" in cfg
     assert "0.7-1.2" in cfg
@@ -233,7 +233,7 @@ async def test_speech_speed_range_is_documented(client: AsyncClient) -> None:
 
 
 async def test_resources_never_expose_internal_infra(client: AsyncClient) -> None:
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
     res = await client.post(
         "/mcp",
         headers={"Authorization": f"Bearer {token}"},
@@ -247,7 +247,7 @@ async def test_resources_never_expose_internal_infra(client: AsyncClient) -> Non
 
 
 async def test_campaign_prompt_and_resource(client: AsyncClient) -> None:
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
     res = await client.post(
         "/mcp",
         headers={"Authorization": f"Bearer {token}"},
@@ -373,7 +373,7 @@ def test_workflow_guide_warns_against_breaking_a_live_workflow():
 
 
 async def test_cloning_sends_users_to_the_dashboard_upload(client: AsyncClient) -> None:
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
     res = await client.post(
         "/mcp",
         headers={"Authorization": f"Bearer {token}"},

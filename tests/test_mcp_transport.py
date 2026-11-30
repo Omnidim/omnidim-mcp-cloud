@@ -1,8 +1,4 @@
-import base64
-import hashlib
 import json
-import secrets
-from collections.abc import Callable
 from pathlib import Path
 
 import httpx
@@ -14,79 +10,7 @@ from app.main import create_app
 from app.procedures import EXTRA_TOOLS
 from app.routes.mcp import SERVER_INFO
 from app.services import dispatcher
-
-
-@pytest.fixture
-def mock_backend() -> Callable[[Callable[[httpx.Request], httpx.Response]], list[httpx.Request]]:
-    captured: list[httpx.Request] = []
-
-    def setup(handler: Callable[[httpx.Request], httpx.Response]) -> list[httpx.Request]:
-        def wrapped(req: httpx.Request) -> httpx.Response:
-            captured.append(req)
-            return handler(req)
-
-        transport = httpx.MockTransport(wrapped)
-        dispatcher.set_client_factory(lambda: httpx.AsyncClient(transport=transport))
-        return captured
-
-    yield setup
-    dispatcher.reset_client_factory()
-
-
-def _make_pkce() -> tuple[str, str]:
-    verifier = secrets.token_urlsafe(64)[:96]
-    digest = hashlib.sha256(verifier.encode("ascii")).digest()
-    challenge = base64.urlsafe_b64encode(digest).rstrip(b"=").decode("ascii")
-    return verifier, challenge
-
-
-async def _mint_access_token(client: AsyncClient) -> str:
-    res = await client.post(
-        "/register",
-        json={"redirect_uris": ["https://example.com/cb"], "client_name": "MCPTest"},
-    )
-    client_id = res.json()["client_id"]
-
-    verifier, challenge = _make_pkce()
-    res = await client.get(
-        "/authorize",
-        params={
-            "client_id": client_id,
-            "redirect_uri": "https://example.com/cb",
-            "response_type": "code",
-            "code_challenge": challenge,
-            "code_challenge_method": "S256",
-            "scope": "omnidim:all",
-            "state": "t",
-        },
-        follow_redirects=False,
-    )
-    request_id = res.headers["location"].rsplit("=", 1)[1]
-
-    res = await client.post(
-        "/internal/issue-code",
-        headers={"X-Internal-Secret": "test-shared-secret"},
-        json={
-            "request_id": request_id,
-            "odoo_user_id": 1,
-            "odoo_api_key_id": 1,
-            "odoo_api_key_value": "fake-upstream-key",
-            "approved_scope": "omnidim:all",
-        },
-    )
-    code = res.json()["code"]
-
-    res = await client.post(
-        "/token",
-        data={
-            "grant_type": "authorization_code",
-            "client_id": client_id,
-            "code": code,
-            "redirect_uri": "https://example.com/cb",
-            "code_verifier": verifier,
-        },
-    )
-    return res.json()["access_token"]
+from tests.oauth_flow import mint_access_token
 
 
 async def test_mcp_requires_bearer(client: AsyncClient) -> None:
@@ -108,7 +32,7 @@ async def test_mcp_rejects_unknown_token(client: AsyncClient) -> None:
 
 
 async def test_mcp_initialize_handshake(client: AsyncClient) -> None:
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
     res = await client.post(
         "/mcp",
         headers={"Authorization": f"Bearer {token}"},
@@ -125,7 +49,7 @@ async def test_mcp_initialize_handshake(client: AsyncClient) -> None:
 
 
 async def test_mcp_initialized_notification_returns_202(client: AsyncClient) -> None:
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
     res = await client.post(
         "/mcp",
         headers={"Authorization": f"Bearer {token}"},
@@ -141,7 +65,7 @@ async def test_mcp_initialized_notification_returns_202(client: AsyncClient) -> 
 async def test_mcp_accepts_every_notification_with_an_empty_202(
     client: AsyncClient, method: str
 ) -> None:
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
     res = await client.post(
         "/mcp",
         headers={"Authorization": f"Bearer {token}"},
@@ -152,7 +76,7 @@ async def test_mcp_accepts_every_notification_with_an_empty_202(
 
 
 async def test_mcp_ping_answers_with_an_empty_result(client: AsyncClient) -> None:
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
     res = await client.post(
         "/mcp",
         headers={"Authorization": f"Bearer {token}"},
@@ -166,7 +90,7 @@ async def test_mcp_ping_answers_with_an_empty_result(client: AsyncClient) -> Non
 async def test_mcp_answers_a_body_that_is_not_json_with_a_parse_error(
     client: AsyncClient, body: bytes
 ) -> None:
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
     res = await client.post(
         "/mcp",
         headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
@@ -182,7 +106,7 @@ async def test_mcp_ping_requires_bearer(client: AsyncClient) -> None:
 
 
 async def test_list_call_logs_proxies_date_range(client: AsyncClient, mock_backend) -> None:
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
     captured = mock_backend(
         lambda req: httpx.Response(200, json={"call_log_data": [], "total_records": 0})
     )
@@ -213,7 +137,7 @@ async def test_mcp_tools_call_uses_configured_backend_base_url(
 ) -> None:
     from app.config import get_settings
 
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
     monkeypatch.setattr(get_settings(), "backend_base_url", "http://localhost:8070/api/v1/")
     captured = mock_backend(lambda req: httpx.Response(200, json={"bots": [], "total_records": 0}))
     await client.post(
@@ -231,7 +155,7 @@ async def test_mcp_tools_call_uses_configured_backend_base_url(
 
 
 async def test_mcp_lists_no_resource_templates(client: AsyncClient) -> None:
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
     res = await client.post(
         "/mcp",
         headers={"Authorization": f"Bearer {token}"},
@@ -242,7 +166,7 @@ async def test_mcp_lists_no_resource_templates(client: AsyncClient) -> None:
 
 
 async def test_mcp_still_refuses_an_unknown_request(client: AsyncClient) -> None:
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
     res = await client.post(
         "/mcp",
         headers={"Authorization": f"Bearer {token}"},
@@ -252,7 +176,7 @@ async def test_mcp_still_refuses_an_unknown_request(client: AsyncClient) -> None
 
 
 async def test_mcp_tools_list_matches_generated_registry(client: AsyncClient) -> None:
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
     res = await client.post(
         "/mcp",
         headers={"Authorization": f"Bearer {token}"},
@@ -270,7 +194,7 @@ async def test_mcp_tools_list_matches_generated_registry(client: AsyncClient) ->
 
 
 async def test_mcp_tools_call_proxies_to_backend(client: AsyncClient, mock_backend) -> None:
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
     captured = mock_backend(
         lambda req: httpx.Response(
             200,
@@ -327,7 +251,7 @@ async def test_mcp_tools_call_substitutes_path_param(
     client: AsyncClient, mock_backend
 ) -> None:
     agent_id = 158910
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
     captured = mock_backend(
         lambda req: httpx.Response(200, json={"id": agent_id, "voice_provider": "cartesia"})
     )
@@ -360,7 +284,7 @@ async def test_mcp_tools_call_substitutes_path_param(
 async def test_mcp_tools_call_encodes_path_params(
     client: AsyncClient, mock_backend
 ) -> None:
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
     captured = mock_backend(lambda req: httpx.Response(200, json={"id": 1}))
     await client.post(
         "/mcp",
@@ -423,7 +347,7 @@ def test_registry_order_is_deterministic() -> None:
 
 
 async def test_mcp_tools_call_unknown_tool(client: AsyncClient) -> None:
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
     res = await client.post(
         "/mcp",
         headers={"Authorization": f"Bearer {token}"},
@@ -442,7 +366,7 @@ async def test_mcp_tools_call_unknown_tool(client: AsyncClient) -> None:
 async def test_mcp_tools_call_redacts_api_key_in_response(
     client: AsyncClient, mock_backend
 ) -> None:
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
     mock_backend(
         lambda req: httpx.Response(
             200,
@@ -471,7 +395,7 @@ async def test_mcp_tools_call_redacts_api_key_in_response(
 async def test_mcp_tools_call_redacts_credentials_in_response(
     client: AsyncClient, mock_backend
 ) -> None:
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
     mock_backend(
         lambda req: httpx.Response(
             200,
@@ -526,7 +450,7 @@ async def test_mcp_tools_call_redacts_credentials_in_response(
 async def test_mcp_tools_call_coerces_stringified_structured_args(
     client: AsyncClient, mock_backend
 ) -> None:
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
     captured = mock_backend(lambda req: httpx.Response(200, json={"id": 1}))
     res = await client.post(
         "/mcp",
@@ -555,7 +479,7 @@ async def test_mcp_tools_call_coerces_stringified_structured_args(
 async def test_mcp_tools_call_upstream_5xx_returns_calm_envelope(
     client: AsyncClient, mock_backend
 ) -> None:
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
     mock_backend(
         lambda req: httpx.Response(
             500,
@@ -586,7 +510,7 @@ async def test_mcp_tools_call_upstream_5xx_returns_calm_envelope(
 async def test_mcp_tools_call_upstream_4xx_returns_is_error(
     client: AsyncClient, mock_backend
 ) -> None:
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
     mock_backend(
         lambda req: httpx.Response(403, json={"error": "forbidden"})
     )
@@ -608,7 +532,7 @@ async def test_mcp_tools_call_upstream_4xx_returns_is_error(
 async def test_each_workflow_operation_is_its_own_tool(
     client: AsyncClient, mock_backend
 ) -> None:
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
     captured = mock_backend(lambda req: httpx.Response(200, json={"id": 12, "name": "Leads"}))
     res = await client.post(
         "/mcp",

@@ -4,8 +4,7 @@ from httpx import AsyncClient
 
 from app._generated.tools import TOOLS
 from app.procedures import EXTRA_TOOLS
-
-from .test_mcp_transport import _mint_access_token
+from tests.oauth_flow import mint_access_token
 
 _BY_NAME = {t["name"]: t for t in (*TOOLS, *EXTRA_TOOLS)}
 
@@ -135,7 +134,7 @@ def test_phone_number_search_is_read_only() -> None:
 
 
 async def test_tools_list_includes_annotations(client: AsyncClient) -> None:
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
     res = await client.post(
         "/mcp",
         headers={"Authorization": f"Bearer {token}"},

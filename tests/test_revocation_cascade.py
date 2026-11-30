@@ -1,7 +1,4 @@
-import base64
-import hashlib
 import json
-import secrets
 from collections.abc import Callable, Iterator
 
 import httpx
@@ -9,6 +6,7 @@ import pytest
 from httpx import AsyncClient
 
 from app.services import upstream_keys
+from tests.oauth_flow import pkce
 
 REVOKE_KEY_URL = "http://localhost:8069/api/internal/revoke-key"
 API_KEY_ID = 4242
@@ -39,13 +37,6 @@ def _ok(_req: httpx.Request) -> httpx.Response:
     return httpx.Response(200, json={"revoked": True, "api_key_id": API_KEY_ID})
 
 
-def _make_pkce() -> tuple[str, str]:
-    verifier = secrets.token_urlsafe(64)[:96]
-    digest = hashlib.sha256(verifier.encode("ascii")).digest()
-    challenge = base64.urlsafe_b64encode(digest).rstrip(b"=").decode("ascii")
-    return verifier, challenge
-
-
 async def _grant(client: AsyncClient) -> tuple[str, dict[str, str]]:
     res = await client.post(
         "/register",
@@ -53,7 +44,7 @@ async def _grant(client: AsyncClient) -> tuple[str, dict[str, str]]:
     )
     client_id = res.json()["client_id"]
 
-    verifier, challenge = _make_pkce()
+    verifier, challenge = pkce()
     res = await client.get(
         "/authorize",
         params={

@@ -7,7 +7,7 @@ import pytest
 from httpx import AsyncClient, Response
 
 from app.routes.mcp import SERVER_INFO
-from tests.test_mcp_transport import _mint_access_token, mock_backend  # noqa: F401
+from tests.oauth_flow import mint_access_token
 
 MODERN = "2026-07-28"
 LEGACY = "2025-11-25"
@@ -54,7 +54,7 @@ async def _modern(
 async def test_discover_advertises_both_eras_and_the_skills_extension(
     client: AsyncClient,
 ) -> None:
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
 
     res = await _modern(client, token, "server/discover")
 
@@ -85,7 +85,7 @@ async def test_discover_advertises_both_eras_and_the_skills_extension(
 async def test_cacheable_results_carry_a_result_type_and_cache_hints(
     client: AsyncClient, method: str, params: dict[str, Any] | None
 ) -> None:
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
 
     result = (await _modern(client, token, method, params)).json()["result"]
 
@@ -95,7 +95,7 @@ async def test_cacheable_results_carry_a_result_type_and_cache_hints(
 
 
 async def test_modern_tools_list_serves_the_same_tools_as_legacy(client: AsyncClient) -> None:
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
     legacy = await client.post(
         "/mcp",
         headers={"Authorization": f"Bearer {token}"},
@@ -109,9 +109,9 @@ async def test_modern_tools_list_serves_the_same_tools_as_legacy(client: AsyncCl
 
 async def test_modern_tool_call_runs_and_is_not_cacheable(
     client: AsyncClient,
-    mock_backend: Callable[[Callable[[httpx.Request], httpx.Response]], list[httpx.Request]],  # noqa: F811
+    mock_backend: Callable[[Callable[[httpx.Request], httpx.Response]], list[httpx.Request]],
 ) -> None:
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
     captured = mock_backend(lambda req: httpx.Response(200, json={"bots": []}))
 
     res = await _modern(client, token, "tools/call", {"name": "listAgents", "arguments": {}})
@@ -124,7 +124,7 @@ async def test_modern_tool_call_runs_and_is_not_cacheable(
 
 
 async def test_unsupported_version_lists_what_the_server_speaks(client: AsyncClient) -> None:
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
 
     res = await _modern(client, token, "tools/list", version="1900-01-01")
 
@@ -152,7 +152,7 @@ async def test_headers_that_disagree_with_the_body_are_refused(
     params: dict[str, Any] | None,
     headers: dict[str, str | None],
 ) -> None:
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
 
     res = await _modern(client, token, method, params, headers=headers)
 
@@ -162,9 +162,9 @@ async def test_headers_that_disagree_with_the_body_are_refused(
 
 async def test_a_tool_call_with_the_wrong_name_header_never_reaches_the_api(
     client: AsyncClient,
-    mock_backend: Callable[[Callable[[httpx.Request], httpx.Response]], list[httpx.Request]],  # noqa: F811
+    mock_backend: Callable[[Callable[[httpx.Request], httpx.Response]], list[httpx.Request]],
 ) -> None:
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
     captured = mock_backend(lambda req: httpx.Response(200, json={"ok": True}))
 
     res = await _modern(
@@ -178,7 +178,7 @@ async def test_a_tool_call_with_the_wrong_name_header_never_reaches_the_api(
 
 
 async def test_a_base64_name_header_is_decoded_before_the_check(client: AsyncClient) -> None:
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
     uri = "omnidim://guide/routing"
     encoded = "=?base64?" + base64.b64encode(uri.encode()).decode() + "?="
 
@@ -192,7 +192,7 @@ async def test_a_base64_name_header_is_decoded_before_the_check(client: AsyncCli
 
 @pytest.mark.parametrize("method", ["tasks/get", "initialize", "ping"])
 async def test_methods_outside_2026_07_28_are_not_found(client: AsyncClient, method: str) -> None:
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
 
     res = await _modern(client, token, method)
 
@@ -201,7 +201,7 @@ async def test_methods_outside_2026_07_28_are_not_found(client: AsyncClient, met
 
 
 async def test_modern_errors_keep_their_json_rpc_code(client: AsyncClient) -> None:
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
 
     res = await _modern(client, token, "skills/get", {"uri": "skill://nope/SKILL.md"})
 
@@ -225,7 +225,7 @@ async def test_discover_needs_a_token(client: AsyncClient) -> None:
 
 
 async def test_legacy_handshake_is_unchanged(client: AsyncClient) -> None:
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
 
     res = await client.post(
         "/mcp",
@@ -251,7 +251,7 @@ async def test_legacy_handshake_is_unchanged(client: AsyncClient) -> None:
 async def test_legacy_requests_get_no_modern_methods(
     client: AsyncClient, method: str, params: dict[str, Any] | None, code: int
 ) -> None:
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
     body: dict[str, Any] = {"jsonrpc": "2.0", "id": 1, "method": method}
     if params is not None:
         body["params"] = params
@@ -263,7 +263,7 @@ async def test_legacy_requests_get_no_modern_methods(
 
 @pytest.mark.parametrize("params", ["x", 5, ["a"]])
 async def test_params_that_are_not_an_object_are_invalid(client: AsyncClient, params: Any) -> None:
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
 
     res = await client.post(
         "/mcp",
@@ -275,7 +275,7 @@ async def test_params_that_are_not_an_object_are_invalid(client: AsyncClient, pa
 
 
 async def test_a_notification_gets_no_answer_whatever_its_params(client: AsyncClient) -> None:
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
 
     res = await client.post(
         "/mcp",
@@ -288,7 +288,7 @@ async def test_a_notification_gets_no_answer_whatever_its_params(client: AsyncCl
 
 
 async def test_legacy_results_carry_no_modern_fields(client: AsyncClient) -> None:
-    token = await _mint_access_token(client)
+    token = await mint_access_token(client)
 
     res = await client.post(
         "/mcp",
