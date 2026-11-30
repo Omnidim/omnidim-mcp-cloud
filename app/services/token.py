@@ -325,7 +325,9 @@ async def _usable_code(
 ) -> AuthorizationCode:
     auth_code: AuthorizationCode | None = (
         await session.execute(
-            select(AuthorizationCode).where(AuthorizationCode.code_hash == hash_secret(code))
+            select(AuthorizationCode)
+            .where(AuthorizationCode.code_hash == hash_secret(code))
+            .with_for_update()
         )
     ).scalar_one_or_none()
 
