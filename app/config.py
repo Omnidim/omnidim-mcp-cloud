@@ -13,8 +13,6 @@ class Settings(BaseSettings):
     log_level: Literal["debug", "info", "warning", "error"] = "info"
 
     database_url: str
-    # workers * (pool_size + max_overflow) must stay under Postgres max_connections.
-    # Defaults assume 4 workers * 10 conns/worker = 40 per replica.
     database_pool_size: int = 5
     database_max_overflow: int = 5
 
@@ -22,13 +20,11 @@ class Settings(BaseSettings):
     dashboard_base_url: str = Field(description="Origin where the consent screen is hosted.")
     odoo_internal_base_url: str
     odoo_internal_shared_secret: str
-    # Where tool calls go; point at a local Odoo for local testing.
     backend_base_url: str = "https://omnidim.io/api/v1"
 
     token_signing_key: str = Field(min_length=32)
     access_token_ttl_seconds: int = 3600
     refresh_token_ttl_seconds: int = 60 * 60 * 24 * 90
-    # Owns the tokens minted by /internal/issue-token for operator (OmniOP) sessions.
     operator_client_id: str = "omniop-operator"
 
     loki_push_url: str = ""
@@ -47,11 +43,9 @@ class Settings(BaseSettings):
 
     @property
     def issuer(self) -> str:
-        """OAuth issuer. Discovery and every authorization response must use this exact string."""
         return self.public_base_url.rstrip("/")
 
 
 @lru_cache
 def get_settings() -> Settings:
-    # Required fields come from the environment; pydantic-settings reads them at instantiation.
     return Settings.model_validate({})

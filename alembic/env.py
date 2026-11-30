@@ -17,7 +17,6 @@ target_metadata = Base.metadata
 
 
 def _sync_url() -> str:
-    # Alembic's offline mode and certain hooks expect a sync-capable URL.
     return get_settings().database_url.replace("+asyncpg", "+psycopg")
 
 

@@ -45,7 +45,6 @@ def _generate_code() -> str:
 def authorization_response_url(
     redirect_uri: str, params: dict[str, str], *, state: str | None, issuer: str
 ) -> str:
-    """Every redirect back to a client goes through here, so each one carries iss (RFC 9207)."""
     params = dict(params)
     if state is not None:
         params["state"] = state
@@ -57,7 +56,6 @@ def authorization_response_url(
 async def _pending_request(
     session: AsyncSession, request_id: str, now: datetime
 ) -> AuthorizationRequest:
-    # Row lock: approve and deny on one request must not both pass the consumed check.
     req: AuthorizationRequest | None = (
         await session.execute(
             select(AuthorizationRequest)
@@ -76,7 +74,6 @@ async def _pending_request(
 
 
 async def deny_request(session: AsyncSession, *, issuer: str, request_id: str) -> str:
-    """Consume the request so a denied consent page cannot be approved later."""
     req = await _pending_request(session, request_id, datetime.now(UTC))
     req.consumed_at = datetime.now(UTC)
     log.info("authorization_request_denied", client_id=req.client_id)

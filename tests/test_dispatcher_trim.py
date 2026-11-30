@@ -1,5 +1,3 @@
-"""A call log over the size cap still reaches the agent as valid JSON with transcript and cost."""
-
 import json
 from typing import Any
 

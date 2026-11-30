@@ -192,7 +192,6 @@ async def test_refresh_token_replay_revokes_grant(client: AsyncClient) -> None:
     )
     original_refresh = res.json()["refresh_token"]
 
-    # First refresh: succeeds.
     await client.post(
         "/token",
         data={
@@ -201,7 +200,6 @@ async def test_refresh_token_replay_revokes_grant(client: AsyncClient) -> None:
             "refresh_token": original_refresh,
         },
     )
-    # Replay: same refresh token a second time → rejected + family revoked.
     replay = await client.post(
         "/token",
         data={
@@ -238,7 +236,6 @@ async def test_revoke_invalidates_access_token(client: AsyncClient) -> None:
     )
     assert rev.status_code == 200
 
-    # /mcp with the revoked token must now reject.
     mcp_res = await client.post(
         "/mcp",
         headers={"Authorization": f"Bearer {access}"},
@@ -253,7 +250,6 @@ async def test_revoke_unknown_token_still_200(client: AsyncClient) -> None:
         "/revoke",
         data={"client_id": client_id, "token": "not-a-real-token"},
     )
-    # RFC 7009 §2.2: never leak whether the token existed.
     assert res.status_code == 200
 
 
@@ -276,7 +272,6 @@ async def test_issue_code_consumes_request_once(client: AsyncClient) -> None:
 
 
 async def test_issue_code_redirect_carries_issuer(client: AsyncClient) -> None:
-    # RFC 9207: strict clients (e.g. Codex) reject the callback without a matching iss.
     from urllib.parse import parse_qs, urlparse
 
     issuer = (await client.get("/.well-known/oauth-authorization-server")).json()["issuer"]
@@ -399,7 +394,6 @@ async def test_deny_rejects_expired_request(
 async def test_pending_request_locks_row_until_commit(
     client: AsyncClient, session_factory: async_sessionmaker[AsyncSession]
 ) -> None:
-    # A second approve or deny waits on the first, then sees the request consumed.
     import asyncio
     from datetime import UTC, datetime
 

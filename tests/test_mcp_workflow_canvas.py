@@ -1,4 +1,3 @@
-"""Workflow canvas: the MCP Apps view and the showWorkflow tool that opens it."""
 import hashlib
 from pathlib import Path
 
@@ -101,7 +100,6 @@ async def test_digit_string_ids_still_work(
 
 
 async def test_canvas_address_changes_with_the_page(client: AsyncClient) -> None:
-    # Chat apps cache a view by its address; a changed page must get a new one.
     html = (Path(__file__).parent.parent / "app" / "views" / "workflow_canvas.html").read_bytes()
     digest = hashlib.sha256(html).hexdigest()[:12]
     assert WORKFLOW_CANVAS_URI == f"ui://omnidim/workflow-canvas/{digest}"

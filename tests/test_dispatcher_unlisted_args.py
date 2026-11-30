@@ -1,9 +1,3 @@
-"""The reseller `user_id` never reaches the API from a tool call.
-
-Regen strips `user_id` from every tool, but schemas allow extra keys, so a
-model can still send it. Forwarded, it makes the API act on a client account.
-"""
-
 from __future__ import annotations
 
 import json

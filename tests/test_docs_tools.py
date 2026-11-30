@@ -1,5 +1,3 @@
-"""searchDocs and readDoc answer from docs.omnidim.io, and readDoc reads nothing outside /docs/."""
-
 import json
 from collections.abc import Callable
 from typing import Any
@@ -140,7 +138,6 @@ async def test_read_doc_drops_a_trailing_slash(
     client: AsyncClient,
     mock_backend: Backend,  # noqa: F811
 ) -> None:
-    # The docs site answers a trailing slash with a 308, which httpx does not follow.
     captured = mock_backend(lambda req: httpx.Response(200, text="# Page"))
 
     await _call(client, "readDoc", {"url": "/docs/get-started/quickstart/"})

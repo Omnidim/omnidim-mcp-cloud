@@ -73,8 +73,6 @@ async def test_authorize_unregistered_redirect_uri_returns_400(client: AsyncClie
 
 
 async def test_authorize_errors_never_redirect_before_consent(client: AsyncClient) -> None:
-    # Any caller can register a redirect URI, so it is not trusted for an automatic
-    # redirect (RFC 9700 4.11.2): every pre-consent error is a 400 page.
     client_id = await _register_public_client(client)
     res = await client.get(
         "/authorize",

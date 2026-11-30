@@ -1,5 +1,3 @@
-"""Tool definitions for searchDocs and readDoc. The calls live in app/services/docs.py."""
-
 from __future__ import annotations
 
 from typing import Any, Final

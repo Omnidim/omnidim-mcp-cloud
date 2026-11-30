@@ -1,5 +1,3 @@
-"""searchDocs and readDoc: answers from the public docs at docs.omnidim.io, no account data."""
-
 from __future__ import annotations
 
 import json
@@ -20,14 +18,12 @@ log = structlog.get_logger()
 
 DOCS_ORIGIN: Final = "https://docs.omnidim.io"
 _MAX_DOC_CHARS: Final = 25_000
-# One segment per path part: letters, digits, dash, underscore, dot (never a bare "." or "..").
 _DOC_PATH_RE: Final = re.compile(r"^/docs(/(?!\.{1,2}(/|$))[A-Za-z0-9._-]+)*/?$")
 
 DOCS_TOOL_NAMES: Final = frozenset(t["name"] for t in DOCS_TOOLS)
 
 
 def _doc_path(raw: object) -> str:
-    """The /docs/ path of a docs.omnidim.io page url or path, or a -32602 for anything else."""
     if not isinstance(raw, str) or not raw.strip():
         raise DispatchError(-32602, "readDoc needs a url")
     try:
@@ -38,15 +34,12 @@ def _doc_path(raw: object) -> str:
         if f"{parts.scheme}://{parts.netloc}" != DOCS_ORIGIN:
             raise DispatchError(-32602, "readDoc reads only https://docs.omnidim.io pages")
     path = unquote(parts.path)
-    # fullmatch: match() with $ would let a trailing newline through.
     if not _DOC_PATH_RE.fullmatch(path):
         raise DispatchError(-32602, "readDoc reads only pages under /docs/")
-    # The docs site redirects a trailing slash, and httpx does not follow redirects.
     return path.rstrip("/") or "/docs"
 
 
 async def _get(url: str, **kwargs: Any) -> httpx.Response:
-    # The user's API key never goes to the docs site: these requests carry no Authorization.
     headers = {"User-Agent": dispatcher.USER_AGENT, **kwargs.pop("headers", {})}
     async with dispatcher._client_factory() as client:
         return await client.get(url, headers=headers, **kwargs)
@@ -64,7 +57,6 @@ async def _search(arguments: dict[str, Any]) -> ToolResult:
     query = arguments.get("query")
     if not isinstance(query, str) or not query.strip():
         raise DispatchError(-32602, "searchDocs needs a query")
-    # /api/spotlight ranks pages the way the docs site's own search and chat do.
     res = await _get(f"{DOCS_ORIGIN}/api/spotlight", params={"q": query.strip()[:200]})
     if res.status_code != 200:
         return _upstream_error(res)
@@ -111,7 +103,6 @@ async def call_docs_tool(name: str, arguments: dict[str, Any], token: ResolvedTo
         outcome = "client_error" if result.is_error else "ok"
         return result
     finally:
-        # Same tool_result line as dispatch_tool, so the MCP board counts docs tools too.
         log.info(
             "tool_result",
             tool=name,

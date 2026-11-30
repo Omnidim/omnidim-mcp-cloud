@@ -1,5 +1,3 @@
-"""Booking a demo with the OmniDimension team from chat: the tools and their procedure."""
-
 from __future__ import annotations
 
 import json
@@ -51,7 +49,6 @@ def test_the_three_demo_tools_have_titles_and_honest_hints() -> None:
     for name in ("requestDemo", "bookDemo"):
         hints = _tool(name)["annotations"]
         assert "title" in hints, name
-        # Both reach people outside the chat: a call from our team, or a calendar invite.
         assert hints["readOnlyHint"] is False, name
         assert hints["openWorldHint"] is True, name
 
@@ -74,14 +71,11 @@ def test_only_the_answers_are_required() -> None:
 
 
 def test_the_routing_guide_sends_demo_requests_to_the_procedure() -> None:
-    # Clients without prompts pick tools from this guide and the tool text alone.
     assert "`book_demo` playbook" in ROUTING_GUIDE
     assert "Use it when the user asks for a demo" in _tool("getDemoQuestions")["description"]
 
 
 def test_every_text_a_model_reads_carries_the_whole_offer_rule() -> None:
-    # Clients defer tool descriptions, so the instructions are the one text every session
-    # sees. The tool text and the guide must not say something different.
     for part in ("once", "one sentence", "only after they agree", "do not offer again"):
         assert part in DEMO_OFFER_RULE
     texts = [INSTRUCTIONS, _tool("getDemoQuestions")["description"], ROUTING_GUIDE]
@@ -122,7 +116,6 @@ def test_the_procedure_asks_everything_then_routes_then_books() -> None:
     text = build_prompt("book_demo", {})["messages"][0]["content"]["text"]
     order = [text.index(step) for step in ("getDemoQuestions", "requestDemo", "bookDemo")]
     assert order == sorted(order)
-    # Below the gate the server's own `message` is the whole reply: no meeting is promised.
     assert "tell the user the `message` and stop" in text
     assert "join link" in text
 
@@ -153,7 +146,6 @@ async def test_an_unconfirmed_booking_reaches_the_model_with_its_own_message() -
     assert result.is_error
     assert body["code"] == "booking_unconfirmed"
     assert "Check your email" in body["error"]
-    # The generic 5xx hint says to retry once, which could book the demo twice.
     assert "hint" not in body
 
 

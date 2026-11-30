@@ -1,14 +1,3 @@
-# Regenerates the tool registry when the published spec moves.
-#
-# The spec repo dispatches here on merge. spec-drift.yml still runs weekly as
-# a backstop, because GitHub disables a scheduled workflow after 60 days
-# without repo activity.
-#
-# This opens a pull request and stops. For this repo that is the exposure
-# boundary rather than caution: a new operation in the spec becomes a tool
-# every agent can call. Adding a capability to an agent surface is a decision,
-# so the PR says when the regen adds or removes one.
-
 name: spec-regen
 
 on:
@@ -30,8 +19,6 @@ jobs:
         with:
           python-version-file: .python-version
           cache: pip
-      # ".[dev]" not ".", or pytest is not installed and the test step dies.
-      # Same install ci.yml uses.
       - run: pip install --upgrade pip && pip install -e ".[dev]"
 
       - name: Note which tools exist today
@@ -45,12 +32,6 @@ jobs:
 
       - run: python scripts/regen.py
 
-      # No test step. The suite needs a Postgres service for the token flow,
-      # and duplicating that here buys nothing: the PR this opens is authored
-      # by the app, so ci.yml runs on it with the services it declares. A
-      # regen that breaks something should arrive as a PR with red checks,
-      # not as no PR at all.
-
       - name: Compare the tool list
         id: tools
         run: |
@@ -60,7 +41,6 @@ jobs:
           after = set(re.findall(r'"name": "(\w+)"',
                                  pathlib.Path('app/_generated/tools.py').read_text()))
           added, gone = sorted(after - before), sorted(before - after)
-          # feat and fix titles land in the changelog and the next release PR.
           title = (f"feat: regenerate tools (EXPOSURE CHANGE: +{len(added)} -{len(gone)})"
                    if added or gone else
                    "fix: refresh tool descriptions from the updated API spec")
@@ -74,11 +54,9 @@ jobs:
         id: token
         uses: actions/create-github-app-token@v3
         with:
-          # Public identifier, useless without the key.
           app-id: ${{ vars.SPEC_BOT_APP_ID }}
           private-key: ${{ secrets.SPEC_BOT_PRIVATE_KEY }}
 
-      # Opened as the app, not GITHUB_TOKEN, or the PR arrives with no checks.
       - name: Open a PR if the registry changed
         id: pr
         uses: peter-evans/create-pull-request@v8
@@ -107,20 +85,12 @@ jobs:
             for a person. After it merges, the release PR picks it up, and
             merging that release PR deploys.
 
-      # No EXPOSURE CHANGE in the title means no operation appeared or
-      # vanished, so no agent gained or lost a capability and there is nothing
-      # for a person to decide. An exposure change is left open on purpose.
-      # Auto-merge still waits on the required checks and will not override a
-      # red one; branch protection is what makes this safe.
       - name: Auto-merge a pure refresh once its checks pass
         if: steps.pr.outputs.pull-request-number != '' && !contains(steps.tools.outputs.title, 'EXPOSURE CHANGE')
         env:
           GH_TOKEN: ${{ steps.token.outputs.token }}
         run: gh pr merge ${{ steps.pr.outputs.pull-request-number }} --auto --squash --delete-branch
 
-      # A regen that dies before opening a PR leaves nothing behind, and a red
-      # run in a tab nobody has open is how the spec drifted in the first
-      # place. One issue, reused until it is closed.
       - name: Open an issue if the regen never produced a PR
         if: failure()
         uses: actions/github-script@v9

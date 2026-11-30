@@ -1,9 +1,3 @@
-"""Tool output never carries a credential a customer pasted into a URL, header or field.
-
-CASE-2026-001640: a CRM webhook URL carried its key as `?secret=`; other systems put it in
-`token=`, `key=`, `sig=` or a `Bearer` header, which reached the model in clear.
-"""
-
 import pytest
 
 from app.services.dispatcher import _redact

@@ -1,4 +1,3 @@
-"""MCP procedure layer: prompts/list, prompts/get, resources/list, resources/read."""
 from httpx import AsyncClient
 
 from .test_mcp_transport import _mint_access_token
@@ -83,7 +82,6 @@ async def test_resources_list_and_read(client: AsyncClient) -> None:
         },
     )
     text = res.json()["result"]["contents"][0]["text"]
-    # The cloud server uses flat args; the guide must say so (not requestBody wrapping).
     assert "flat top-level arguments" in text
 
 
@@ -99,7 +97,6 @@ async def test_resources_read_unknown(client: AsyncClient) -> None:
 
 async def test_versioning_prompt_and_resource(client: AsyncClient) -> None:
     token = await _mint_access_token(client)
-    # The restore prompt is advertised.
     res = await client.post(
         "/mcp",
         headers={"Authorization": f"Bearer {token}"},
@@ -107,7 +104,6 @@ async def test_versioning_prompt_and_resource(client: AsyncClient) -> None:
     )
     names = {p["name"] for p in res.json()["result"]["prompts"]}
     assert "restore_agent_version" in names
-    # It weaves in the agent id and steers to preview-before-restore.
     res = await client.post(
         "/mcp",
         headers={"Authorization": f"Bearer {token}"},
@@ -122,7 +118,6 @@ async def test_versioning_prompt_and_resource(client: AsyncClient) -> None:
     assert "6391" in text
     assert "agentVersionActions" in text
     assert 'against: "current"' in text
-    # The versioning guide resource explains the diff modes and the gotchas.
     res = await client.post(
         "/mcp",
         headers={"Authorization": f"Bearer {token}"},
@@ -172,16 +167,12 @@ async def test_recommended_stack_uses_createagent_enums(client: AsyncClient) -> 
 
 
 async def test_guides_steer_to_models_every_account_has(client: AsyncClient) -> None:
-    # New accounts lack Azure STT and ElevenLabs TTS; the guide steering Claude to them
-    # caused 43 of 55 failed MCP agent saves (2026-11-08..11). The guides recommend the
-    # platform defaults, which every account has.
     token = await _mint_access_token(client)
     stack = await _read_resource(client, token, "omnidim://reference/recommended-stack")
     cfg = await _read_resource(client, token, "omnidim://reference/agent-config")
     routing = await _read_resource(client, token, "omnidim://guide/routing")
     assert "Use the platform defaults" in routing
     assert "transcriber `azure_stream`;" not in stack
-    # The backend ignores voice.model; the call handler pins the Cartesia model.
     voices = await _read_resource(client, token, "omnidim://reference/voices")
     for text in (stack, cfg, routing, voices):
         assert "sonic-" not in text
@@ -203,8 +194,6 @@ async def test_guides_steer_to_models_every_account_has(client: AsyncClient) -> 
 
 
 async def test_guides_lead_with_omnidimension_voices(client: AsyncClient) -> None:
-    # OmniDimension voices are our top picks per language. A Cartesia `search` never
-    # finds them, so the only way in is listVoices provider=featured.
     token = await _mint_access_token(client)
     routing = await _read_resource(client, token, "omnidim://guide/routing")
     stack = await _read_resource(client, token, "omnidim://reference/recommended-stack")
@@ -227,8 +216,6 @@ async def test_guides_lead_with_omnidimension_voices(client: AsyncClient) -> Non
 
 
 async def test_agent_config_example_is_flat(client: AsyncClient) -> None:
-    # The cloud server takes flat args, so the example must NOT wrap in a
-    # requestBody object (the prose may still mention the word to say "no wrapper").
     token = await _mint_access_token(client)
     text = await _read_resource(client, token, "omnidim://reference/agent-config")
     assert '"requestBody": {' not in text
@@ -236,8 +223,6 @@ async def test_agent_config_example_is_flat(client: AsyncClient) -> None:
 
 
 async def test_speech_speed_range_is_documented(client: AsyncClient) -> None:
-    # A speech_speed outside the provider's playable range silently mutes the
-    # call (ElevenLabs: no audio outside 0.7-1.2), so the guidance must state it.
     token = await _mint_access_token(client)
     cfg = await _read_resource(client, token, "omnidim://reference/agent-config")
     assert "speech_speed" in cfg
@@ -310,7 +295,7 @@ def test_workflow_prompt_asks_before_a_real_test_run():
     text = prompt["messages"][0]["content"]["text"]
     assert "Follow up interested leads on WhatsApp" in text
     assert "omnidim://guide/workflows" in text
-    assert "for real" in text  # test runs send real messages; the model must ask first
+    assert "for real" in text
     assert "Only call `testWorkflow` after the" in text
     assert "user says yes" in text
 
@@ -327,8 +312,6 @@ def test_workflow_guide_covers_building_end_to_end():
 
 
 def test_workflow_guide_names_only_tools_that_exist():
-    """The guide steers the model by tool name. A renamed operation must fail here,
-    not leave the model calling a tool the server does not have."""
     import re
 
     from app._generated.tools import TOOLS
@@ -344,12 +327,6 @@ def test_workflow_guide_names_only_tools_that_exist():
 
 
 def test_every_resource_a_prompt_points_at_actually_exists():
-    """A guide that names a resource URI has to be able to hand it over.
-
-    The prompts tell the agent to go read `omnidim://...` for the detail. A
-    rename on one side and not the other leaves the agent chasing a URI the
-    server will not serve, and nothing else catches that.
-    """
     import re
 
     from app.procedures import GUIDE_NAMES, guide_text, read_resource, resources_for_listing
@@ -363,9 +340,6 @@ def test_every_resource_a_prompt_points_at_actually_exists():
 
 
 def test_the_carriers_resource_answers_which_carrier_to_buy_from():
-    """carrier is required on search and purchase, and an MCP client will not
-    let the agent omit it to discover the names from the 409. This resource is
-    the only place it can learn them."""
     from app.procedures import read_resource
 
     guide = read_resource("omnidim://reference/carriers")["contents"][0]["text"]
@@ -377,7 +351,6 @@ def test_the_carriers_resource_answers_which_carrier_to_buy_from():
 
 
 def test_no_tool_exposes_the_reseller_user_id():
-    """`user_id` lets a reseller key act as a client. It must never be a tool input."""
     from app._generated.tools import TOOLS
 
     leaked = [
@@ -400,8 +373,6 @@ def test_workflow_guide_warns_against_breaking_a_live_workflow():
 
 
 async def test_cloning_sends_users_to_the_dashboard_upload(client: AsyncClient) -> None:
-    # A model cannot type a real clip as Base64 (a 30 s clip is ~840k characters), so the
-    # create tool is off the MCP and the guide sends the user to the dashboard upload.
     token = await _mint_access_token(client)
     res = await client.post(
         "/mcp",
@@ -414,7 +385,6 @@ async def test_cloning_sends_users_to_the_dashboard_upload(client: AsyncClient) 
     routing = await _read_resource(client, token, "omnidim://guide/routing")
     assert "https://omnidim.io/clone-voice" in routing
     assert "feature_not_enabled" in routing
-    # Knowledge-base upload stays (small PDFs work), with the dashboard for larger files.
     assert "https://omnidim.io/files" in routing
 
 

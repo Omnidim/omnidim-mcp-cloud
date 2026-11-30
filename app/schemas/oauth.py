@@ -47,10 +47,6 @@ class ClientRegistrationRequest(BaseModel):
     @field_validator("software_statement")
     @classmethod
     def _reject_software_statement(cls, value: str | None) -> str | None:
-        # Per RFC 7591 §3.1.1 we MUST validate the JWT signature against a
-        # trusted issuer before accepting. Until trusted-issuer config exists
-        # we reject the field outright rather than silently persisting an
-        # unverified blob.
         if value is not None:
             raise ValueError("software_statement is not currently accepted by this server")
         return value
@@ -89,7 +85,6 @@ class IssueTokenRequest(BaseModel):
     odoo_user_id: int = Field(gt=0)
     odoo_api_key_id: int = Field(gt=0)
     odoo_api_key_value: str = Field(min_length=1)
-    # Checked in issue_operator_token so an unknown value is a 400, not a 422.
     scope: str = "omnidim:all"
 
 

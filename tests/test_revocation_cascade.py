@@ -1,9 +1,3 @@
-"""Revoking a grant must also deactivate the upstream API key behind it.
-
-Every path that kills a grant family (the /revoke endpoint on either token
-type, and refresh-token reuse detection) is covered here. The upstream is
-mocked at the HTTP boundary, so no real internal traffic is generated.
-"""
 import base64
 import hashlib
 import json
@@ -24,10 +18,6 @@ API_KEY_ID = 4242
 def mock_upstream() -> Iterator[
     Callable[[Callable[[httpx.Request], httpx.Response]], list[httpx.Request]]
 ]:
-    """Install an httpx MockTransport into the upstream revoke client.
-
-    Pass a handler, get back the list that captured requests accumulate in.
-    """
     captured: list[httpx.Request] = []
 
     def setup(
@@ -57,7 +47,6 @@ def _make_pkce() -> tuple[str, str]:
 
 
 async def _grant(client: AsyncClient) -> tuple[str, dict[str, str]]:
-    """Run register -> authorize -> issue-code -> token. Returns (client_id, tokens)."""
     res = await client.post(
         "/register",
         json={"redirect_uris": ["https://example.com/cb"], "client_name": "RevokeCascade"},
@@ -182,7 +171,6 @@ async def test_refresh_reuse_revokes_upstream_key(
     )
     assert replay.status_code == 400
     _assert_revoked_key(requests)
-    # The aborted request must not roll the local revocation back either.
     assert await _mcp_status(client, rotated_access) == 401
 
 
@@ -198,7 +186,6 @@ async def test_upstream_404_is_not_an_error(
         "/revoke", data={"client_id": client_id, "token": tokens["access_token"]}
     )
     assert res.status_code == 200
-    # Already gone upstream is the state we wanted, so no retry.
     assert len(requests) == 1
     assert await _mcp_status(client, tokens["access_token"]) == 401
 
@@ -243,7 +230,6 @@ async def test_double_revoke_is_idempotent(
     form = {"client_id": client_id, "token": tokens["access_token"]}
     assert (await client.post("/revoke", data=form)).status_code == 200
     assert (await client.post("/revoke", data=form)).status_code == 200
-    # The second call finds nothing left to revoke, so the cascade fires once.
     _assert_revoked_key(requests)
     assert await _mcp_status(client, tokens["access_token"]) == 401
 
@@ -258,6 +244,5 @@ async def test_401_from_upstream_is_not_retried(
         "/revoke", data={"client_id": client_id, "token": tokens["access_token"]}
     )
     assert res.status_code == 200
-    # A bad shared secret is a config bug, not a transient one.
     assert len(requests) == 1
     assert await _mcp_status(client, tokens["access_token"]) == 401

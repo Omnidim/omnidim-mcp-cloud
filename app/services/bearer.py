@@ -18,7 +18,6 @@ class ResolvedToken:
     odoo_api_key_value: str | None
     client_id: str
     scope: str
-    # The app's self-declared name (Claude, ChatGPT, Cursor, ...), for logs only.
     client_name: str | None = None
 
 

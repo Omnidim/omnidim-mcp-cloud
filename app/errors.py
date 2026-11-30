@@ -1,4 +1,3 @@
-"""RFC 7591/6749 error responses for the OAuth provider surface."""
 from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse

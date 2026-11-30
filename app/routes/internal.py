@@ -151,7 +151,6 @@ async def post_issue_token(
     body: IssueTokenRequest,
     factory: Annotated[async_sessionmaker[AsyncSession], Depends(get_session_factory)],
 ) -> IssueTokenResponse:
-    """Mint an MCP access token for an operator (OmniOP) session, no OAuth round trip."""
     try:
         async with factory() as session:
             issued = await issue_operator_token(

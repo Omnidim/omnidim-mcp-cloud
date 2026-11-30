@@ -1,11 +1,3 @@
-"""MCP prompts (procedures) and resources (reference) for the cloud server.
-
-The tools say WHAT can be called; these say which tool to call WHEN, in what
-order, with which payload shape, and which gotchas to avoid. Mirrors the npm
-server's procedure layer. Every step was proven against the live API before
-being written down.
-"""
-
 from __future__ import annotations
 
 import hashlib
@@ -19,11 +11,8 @@ import yaml
 from app._generated.tools import TOOLS
 from app.docs_tools import DOCS_TOOLS
 
-# MCP Apps view; the HTML is the npm server's build output, copied unchanged.
 _WORKFLOW_CANVAS_HTML = (Path(__file__).parent / "views" / "workflow_canvas.html").read_text()
-# Where the canvas lived before its address carried a hash. Chats that showed it still ask for it there.
 LEGACY_CANVAS_URI = "ui://omnidim/workflow-canvas"
-# Chat apps cache a view by its address, so a changed page needs a new address or users keep the old one.
 WORKFLOW_CANVAS_URI = (
     f"{LEGACY_CANVAS_URI}/{hashlib.sha256(_WORKFLOW_CANVAS_HTML.encode()).hexdigest()[:12]}"
 )
@@ -99,7 +88,6 @@ def _demo_tool(
     *,
     title: str,
 ) -> dict[str, Any]:
-    # A request or booking reaches the OmniDimension team, outside the user's account.
     annotations: dict[str, Any] = (
         {"title": title, "readOnlyHint": True, "destructiveHint": False, "openWorldHint": False}
         if method == "GET"
@@ -124,14 +112,10 @@ def _demo_tool(
         "query_params": [],
         "header_params": [],
         "annotations": annotations,
-        # 502 booking_unconfirmed says not to retry; the generic 5xx hint says retry once.
         "relay_server_errors": True,
     }
 
 
-# One text, used verbatim by the server instructions, the getDemoQuestions description and
-# the routing guide. Clients defer tool descriptions, so only the instructions reach every
-# session, and the three must never disagree.
 DEMO_OFFER_RULE = (
     "Offer a demo call with the OmniDimension team once, in one sentence after you help "
     "with the task, when the user mentions thousands of calls a month, an enterprise or "

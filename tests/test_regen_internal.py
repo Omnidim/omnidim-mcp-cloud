@@ -1,5 +1,3 @@
-"""scripts/regen.py: the internal spec fragment, its operator-only tools and extra parameters."""
-
 from __future__ import annotations
 
 import copy
@@ -101,10 +99,8 @@ def test_committed_internal_spec_builds() -> None:
     import yaml
 
     internal = yaml.safe_load((Path(__file__).parent.parent / "internal-openapi.yaml").read_text())
-    # listCallLogs date_from/date_to moved to the public spec (omnidim-docs #244).
     assert not internal.get("x-extra-parameters")
     ops = {
         op["operationId"] for item in internal["paths"].values() for op in item.values()
     }
-    # getCallEvents, getPlanAndAddons and getSupportCase are public now (omnidim-docs #255, #256).
     assert ops == {"createSupportCase", "addCaseMessage"}

@@ -1,5 +1,3 @@
-"""The README tools table is what visitors and directory reviewers read first."""
-
 import re
 from pathlib import Path
 

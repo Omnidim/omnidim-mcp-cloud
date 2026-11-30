@@ -34,16 +34,6 @@ def reset_client_factory() -> None:
 
 
 async def revoke_api_keys(api_key_ids: Iterable[int], *, grant_id: str) -> None:
-    """Deactivate the upstream API keys that back a grant.
-
-    Never raises. The local revocation is authoritative and has already been
-    committed by the caller, so an upstream outage must not surface as an
-    error or undo it.
-
-    Best effort with a short retry. If upstream is down for the whole
-    window the key stays live and only this ERROR log records it. Closing that
-    needs a persisted pending-revocation flag plus a reconciliation sweep.
-    """
     settings = get_settings()
     url = f"{settings.odoo_internal_base_url.rstrip('/')}/api/internal/revoke-key"
     headers = {"X-Internal-Secret": settings.odoo_internal_shared_secret}
@@ -65,7 +55,6 @@ async def _revoke_one(
         except httpx.HTTPError as exc:
             reason = type(exc).__name__
             continue
-        # 404 means the key is already gone, which is the state we wanted.
         if res.status_code in (200, 404):
             log.info(
                 "upstream_key_revoked",

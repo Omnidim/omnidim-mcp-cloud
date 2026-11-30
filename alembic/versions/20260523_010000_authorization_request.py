@@ -1,10 +1,3 @@
-"""authorization_request table
-
-Revision ID: 0002_authorization_request
-Revises: 0001_initial
-Create Date: 2026-05-23
-
-"""
 from collections.abc import Sequence
 
 import sqlalchemy as sa

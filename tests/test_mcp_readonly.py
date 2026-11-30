@@ -1,5 +1,3 @@
-"""/mcp/readonly serves only tools marked readOnlyHint, and refuses to run any other."""
-
 from collections.abc import Callable
 from typing import Any
 
@@ -10,7 +8,6 @@ from app._generated.tools import TOOLS
 from app.procedures import EXTRA_TOOLS
 from tests.test_mcp_transport import _mint_access_token, mock_backend  # noqa: F401
 
-# Operator-only tools never reach an ordinary OAuth client.
 PUBLIC = [t for t in (*TOOLS, *EXTRA_TOOLS) if not t.get("operator_only")]
 READ_ONLY = {t["name"] for t in PUBLIC if t["annotations"].get("readOnlyHint")}
 

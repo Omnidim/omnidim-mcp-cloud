@@ -97,7 +97,6 @@ def configure_logging(level: str = "info") -> None:
         cache_logger_on_first_use=True,
     )
 
-    # Route stdlib logs (uvicorn, gunicorn, sqlalchemy) through the same JSON pipeline.
     formatter = structlog.stdlib.ProcessorFormatter(
         processor=structlog.processors.JSONRenderer(),
         foreign_pre_chain=shared_processors,

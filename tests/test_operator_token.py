@@ -1,4 +1,3 @@
-"""POST /internal/issue-token: Odoo mints an access token for an operator session."""
 import json
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
@@ -191,7 +190,6 @@ async def test_operator_client_rejected_at_token_endpoint(
     assert res.json()["detail"]["error"] == "invalid_client"
 
 
-
 @pytest.fixture
 def tool_upstream() -> Iterator[list[httpx.Request]]:
     captured: list[httpx.Request] = []
@@ -234,7 +232,6 @@ READ_TOOLS = {t["name"] for t in (*TOOLS, *EXTRA_TOOLS) if t["annotations"].get(
 def test_read_only_marking() -> None:
     assert "dispatchCall" not in READ_TOOLS
     assert {"listAgents", "getCallLog", "getCallEvents", "readGuide"} <= READ_TOOLS
-    # A merged tool (one per several operations) is read-only only when every action is a GET.
     def methods(t: dict[str, Any]) -> set[str]:
         return {a["method"] for a in t["actions"].values()} if "actions" in t else {t["method"]}
 
@@ -323,7 +320,6 @@ SUPPORT_TOOLS = {
 def test_support_tools_exist_with_read_only_flags() -> None:
     by_name = {t["name"]: t for t in TOOLS}
     assert {n: by_name[n]["annotations"]["readOnlyHint"] for n in SUPPORT_TOOLS} == SUPPORT_TOOLS
-    # The reads are public now (omnidim-docs #263); only the writes stay operator-only.
     assert {n for n, read in SUPPORT_TOOLS.items() if not read} == OPERATOR_ONLY
     assert by_name["getCallEvents"]["path_params"] == ["call_log_id"]
     assert "user_id" not in by_name["getCallEvents"]["input_schema"]["properties"]

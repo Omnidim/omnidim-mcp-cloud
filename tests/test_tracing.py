@@ -1,5 +1,3 @@
-"""The request id is the trace id when tracing is on, and nothing changes when it is off."""
-
 from __future__ import annotations
 
 import re

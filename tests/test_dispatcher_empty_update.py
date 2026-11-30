@@ -1,9 +1,3 @@
-"""An update call with no fields to change is refused before it reaches the API.
-
-2026-11-12: Cursor called updateAgent with only agent_id. The dispatcher sent a PUT with
-no body, the API answered 500, and the model got no hint of what it did wrong.
-"""
-
 from __future__ import annotations
 
 import json
@@ -48,7 +42,6 @@ async def test_update_with_no_fields_is_refused(
     assert result.is_error
     assert "at least one field" in json.loads(result.text)["error"]
     assert sent == []
-    # status None keeps the paging alert (400, 422, 5xx) quiet: the model is told already.
     [line] = [x for x in lines if x["event"] == "tool_result"]
     assert (line["outcome"], line["status"]) == ("no_fields", None)
 

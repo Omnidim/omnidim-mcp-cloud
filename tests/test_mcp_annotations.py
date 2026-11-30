@@ -1,4 +1,3 @@
-"""MCP tool annotations: unit logic + tools/list wiring."""
 from typing import Any
 
 from httpx import AsyncClient
@@ -12,18 +11,13 @@ _BY_NAME = {t["name"]: t for t in (*TOOLS, *EXTRA_TOOLS)}
 
 
 def tool_annotations(name: str, method: str) -> dict[str, Any]:
-    """The marks a tool ships with. Regen writes them from the spec's x-mcp."""
     tool = _BY_NAME[name]
-    # The old callers passed "POST" for any non-GET; only GET versus not matters.
     methods = {r["method"] for r in tool.get("actions", {"": tool}).values()}
     assert (methods == {"GET"}) == (method.upper() == "GET"), f"{name} is {methods}"
     return dict(tool["annotations"])
 
 
 def test_every_generated_tool_has_a_title() -> None:
-    """Regen adds tools; titles are hand-authored. Without this guard a new
-    tool ships with no display name (the version-history tools did).
-    """
     missing = [t["name"] for t in TOOLS if "title" not in t["annotations"]]
     assert missing == []
 

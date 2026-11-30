@@ -1,8 +1,3 @@
-"""MCP transport tests: bearer gate, initialize, tools/list, tools/call.
-
-tools/call exercises the dispatcher against a mocked omnidim.io API
-so no real upstream traffic is generated.
-"""
 import base64
 import hashlib
 import json
@@ -23,11 +18,6 @@ from app.services import dispatcher
 
 @pytest.fixture
 def mock_backend() -> Callable[[Callable[[httpx.Request], httpx.Response]], list[httpx.Request]]:
-    """Install an httpx MockTransport into the dispatcher and capture requests.
-
-    Returns a setup function: pass it a handler and it returns the list
-    that captured requests will accumulate in. Auto-resets after the test.
-    """
     captured: list[httpx.Request] = []
 
     def setup(handler: Callable[[httpx.Request], httpx.Response]) -> list[httpx.Request]:
@@ -51,8 +41,6 @@ def _make_pkce() -> tuple[str, str]:
 
 
 async def _mint_access_token(client: AsyncClient) -> str:
-    """Run the full register → authorize → issue-code → token dance and
-    return the plaintext access_token."""
     res = await client.post(
         "/register",
         json={"redirect_uris": ["https://example.com/cb"], "client_name": "MCPTest"},
@@ -258,12 +246,10 @@ async def test_mcp_tools_list_matches_generated_registry(client: AsyncClient) ->
     )
     assert res.status_code == 200
     tools = res.json()["result"]["tools"]
-    # The generated registry plus the hand-written tools (showWorkflow), minus operator-only.
     names_in = {t["name"] for t in tools}
     names_expected = {t["name"] for t in (*TOOLS, *EXTRA_TOOLS) if not t.get("operator_only")}
     assert len(tools) == len(names_expected)
     assert names_in == names_expected
-    # Spot-check the shape of one tool.
     sample = next(t for t in tools if t["name"] == "listAgents")
     assert "inputSchema" in sample
     assert sample["inputSchema"]["type"] == "object"
@@ -299,10 +285,6 @@ async def test_mcp_tools_call_proxies_to_backend(client: AsyncClient, mock_backe
 
 
 def test_path_item_params_and_ref_body_resolved() -> None:
-    """Regression: path-item-level params (agent_id) and $ref request
-    bodies were both dropped by the generator, so updateAgent hit a
-    literal /agents/{agent_id} and documented no fields.
-    """
     by_name = {t["name"]: t for t in TOOLS}
     for name in ("getAgent", "updateAgent", "deleteAgent"):
         assert by_name[name]["path_params"] == ["agent_id"], name
@@ -314,20 +296,13 @@ def test_path_item_params_and_ref_body_resolved() -> None:
 
 
 def test_all_of_request_body_flattened() -> None:
-    """Regression: createAgent's body is `allOf: [$ref, {required}]`.
-    The generator read `properties` off the allOf wrapper and published
-    an empty input schema, leaving clients without type information for
-    the nested fields.
-    """
     by_name = {t["name"]: t for t in TOOLS}
     create = by_name["createAgent"]
     schema = create["input_schema"]
-    # welcome_message became optional in the public spec (omnidim-docs #99).
     assert set(schema["required"]) == {"name", "context_breakdown"}
     cb = schema["properties"]["context_breakdown"]
     assert cb["type"] == "array"
     assert set(cb["items"]["required"]) == {"title", "body"}
-    # No body-bearing tool may publish an empty schema.
     for tool in TOOLS:
         routes = tool.get("actions", {"": tool}).values()
         if any(r["method"] in ("POST", "PUT") for r in routes):
@@ -337,8 +312,6 @@ def test_all_of_request_body_flattened() -> None:
 async def test_mcp_tools_call_substitutes_path_param(
     client: AsyncClient, mock_backend
 ) -> None:
-    """updateAgent must PUT to /agents/<id> with agent_id removed from the
-    body and the nested voice object forwarded."""
     agent_id = 158910
     token = await _mint_access_token(client)
     captured = mock_backend(
@@ -373,10 +346,6 @@ async def test_mcp_tools_call_substitutes_path_param(
 async def test_mcp_tools_call_encodes_path_params(
     client: AsyncClient, mock_backend
 ) -> None:
-    """A path argument must not be able to rewrite the upstream URL. An
-    unencoded `../` escaped /api/v1/ and reached endpoints that are
-    deliberately excluded from the tool surface.
-    """
     token = await _mint_access_token(client)
     captured = mock_backend(lambda req: httpx.Response(200, json={"id": 1}))
     await client.post(
@@ -393,16 +362,11 @@ async def test_mcp_tools_call_encodes_path_params(
         },
     )
     sent = captured[0]
-    # raw_path is what goes on the wire; .path is the decoded view.
     assert sent.url.raw_path == b"/api/v1/workflow-node-types/..%2F..%2Fsimulations"
     assert not sent.url.params
 
 
 def test_registry_excludes_off_surface_operations() -> None:
-    """The spec's x-mcp hidden marks are enforced at generation time,
-    so a stale committed registry is the only way an excluded operation can
-    reach clients. Guard the committed file.
-    """
     names = {t["name"] for t in TOOLS}
     for name in (
         "listSimulations",
@@ -418,9 +382,6 @@ def test_registry_excludes_off_surface_operations() -> None:
 
 
 def test_registry_matches_regen_sentinel() -> None:
-    """tools.py and .spec.yml are written by the same regen run. A count
-    mismatch means one was hand-edited or a regen was left half-committed.
-    """
     sentinel = (Path(__file__).parent.parent / "app" / "_generated" / ".spec.yml").read_text()
     declared = next(
         int(line.split(":", 1)[1])
@@ -431,9 +392,6 @@ def test_registry_matches_regen_sentinel() -> None:
 
 
 def test_reported_version_matches_the_package() -> None:
-    """The release PR bumps only pyproject.toml, so every place that reports
-    a version must follow it.
-    """
     root = Path(__file__).parent.parent
     declared = next(
         line.split('"')[1]
@@ -446,9 +404,6 @@ def test_reported_version_matches_the_package() -> None:
 
 
 def test_registry_order_is_deterministic() -> None:
-    """tools/list order feeds LLM prompt caches, so it must not shuffle
-    between regens.
-    """
     names = [t["name"] for t in TOOLS]
     assert names == sorted(names)
 
@@ -502,10 +457,6 @@ async def test_mcp_tools_call_redacts_api_key_in_response(
 async def test_mcp_tools_call_redacts_credentials_in_response(
     client: AsyncClient, mock_backend
 ) -> None:
-    """Regression: redaction must cover credential-bearing keys beyond
-    the exact key `api_key`, without touching numeric counters or
-    boolean placeholders.
-    """
     token = await _mint_access_token(client)
     mock_backend(
         lambda req: httpx.Response(
@@ -553,7 +504,6 @@ async def test_mcp_tools_call_redacts_credentials_in_response(
         "widget-secret-hex",
     ):
         assert leaked not in text, leaked
-    # Numeric token counters and boolean placeholders stay intact.
     assert '"total_tokens": 4044' in text
     assert '"prompt_tokens": 4005' in text
     assert '"exotel_api_key": false' in text
@@ -562,9 +512,6 @@ async def test_mcp_tools_call_redacts_credentials_in_response(
 async def test_mcp_tools_call_coerces_stringified_structured_args(
     client: AsyncClient, mock_backend
 ) -> None:
-    """A JSON-encoded string for an object/array-typed argument is decoded
-    before forwarding, instead of being passed upstream as a string.
-    """
     token = await _mint_access_token(client)
     captured = mock_backend(lambda req: httpx.Response(200, json={"id": 1}))
     res = await client.post(

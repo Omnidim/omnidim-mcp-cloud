@@ -1,9 +1,3 @@
-"""The MCP log names the AI app behind every request and records every error we return.
-
-Grafana's MCP board groups tool calls by app (Claude, ChatGPT, Cursor, ...) and lists the
-errors AI apps hit before a tool runs: bad arguments, unknown tools, failed sign-in checks.
-"""
-
 from __future__ import annotations
 
 from typing import Any
@@ -18,8 +12,6 @@ from tests.test_mcp_transport import _mint_access_token, mock_backend  # noqa: F
 
 
 class _Recorder:
-    """Stands in for a module's structlog logger and keeps every call."""
-
     def __init__(self) -> None:
         self.lines: list[dict[str, Any]] = []
 

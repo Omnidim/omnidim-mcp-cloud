@@ -82,7 +82,6 @@ def _new_access_token(
     scope: str,
     browser_id_hash: str | None = None,
 ) -> tuple[str, AccessToken]:
-    """Return the plaintext token and its hash-only row, expiring after access_token_ttl()."""
     plain = _generate_token()
     row = AccessToken(
         token_hash=_hash(plain),
@@ -99,12 +98,6 @@ def _new_access_token(
 
 
 async def _revoke_grant(session: AsyncSession, grant_id: str, now: datetime) -> None:
-    """Revoke a whole grant family locally, then kill the upstream keys behind it.
-
-    Commits before the upstream call: local revocation is authoritative, so it
-    must survive both an upstream failure and a caller that aborts the request
-    afterwards (reuse detection does exactly that).
-    """
     key_ids = (await revoke_grants_locally(session, [grant_id], now)).get(grant_id, [])
     await session.commit()
     await revoke_api_keys(key_ids, grant_id=grant_id)
@@ -175,7 +168,6 @@ async def _authenticate_client(
     *,
     allow_operator: bool = False,
 ) -> OAuthClient:
-    # The operator client exists only to own internally minted tokens; it may revoke, never obtain.
     if client_id == get_settings().operator_client_id and not allow_operator:
         raise TokenError("invalid_client", "client not allowed at this endpoint", 401)
     client: OAuthClient | None = (
@@ -183,7 +175,7 @@ async def _authenticate_client(
     ).scalar_one_or_none()
     if client is None:
         raise TokenError("invalid_client", "unknown client_id", status_code=401)
-    if client.token_endpoint_auth_method == "none":  # noqa: S105 (spec literal, not a credential)
+    if client.token_endpoint_auth_method == "none":  # noqa: S105
         if client_secret is not None:
             raise TokenError("invalid_client", "public client must not present a secret", 401)
         return client
@@ -278,7 +270,6 @@ async def revoke(
     token: str,
 ) -> None:
     client = await _authenticate_client(session, client_id, client_secret, allow_operator=True)
-    # Held as locals: the commit inside _revoke_grant expires loaded attributes.
     authenticated_client_id = client.client_id
     now = datetime.now(UTC)
     token_hash = _hash(token)
@@ -396,7 +387,7 @@ async def _ensure_operator_client(session: AsyncSession, client_id: str) -> None
             grant_types=[],
             response_types=[],
             scope=DEFAULT_SCOPE,
-            token_endpoint_auth_method="none",  # noqa: S106 (spec literal)
+            token_endpoint_auth_method="none",  # noqa: S106
             metadata_json={},
         )
         .on_conflict_do_nothing(index_elements=[OAuthClient.client_id])
@@ -411,8 +402,6 @@ async def issue_operator_token(
     odoo_api_key_value: str,
     scope: str = DEFAULT_SCOPE,
 ) -> IssuedOperatorToken:
-    """Mint an access token for a first-party operator session. No refresh token:
-    the operator reopens through Odoo when this one expires."""
     if scope not in (DEFAULT_SCOPE, READ_SCOPE):
         raise TokenError("invalid_scope", "scope must be omnidim:all or omnidim:read")
     client_id = get_settings().operator_client_id

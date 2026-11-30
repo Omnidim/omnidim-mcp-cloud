@@ -60,7 +60,7 @@ async def test_register_persists_only_hashed_secret(
     assert rec.client_secret_hash is not None
     assert rec.client_secret_hash != plaintext
     assert rec.client_secret_hash == hash_secret(plaintext)
-    assert len(rec.client_secret_hash) == 64  # SHA-256 hex
+    assert len(rec.client_secret_hash) == 64
 
 
 async def test_register_rejects_missing_redirect_uris(client: AsyncClient) -> None:
@@ -114,7 +114,7 @@ async def test_register_rejects_inconsistent_grant_and_response_types(client: As
             grant_types=["authorization_code"], response_types=["code"]
         ),
     )
-    assert res.status_code == 201  # consistent — sanity check
+    assert res.status_code == 201
 
     res = await client.post(
         "/register",

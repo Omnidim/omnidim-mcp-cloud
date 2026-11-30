@@ -74,7 +74,6 @@ async def server_card(
     response: Response,
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> dict[str, object]:
-    # Built from the live tool list, so it can't drift like a hand-written copy.
     from app import __version__
     from app.routes.mcp import INSTRUCTIONS, PROTOCOL_VERSION, _tools_for_listing
 

@@ -32,8 +32,6 @@ jobs:
       PUBLIC_BASE_URL: http://localhost:8000
       DASHBOARD_BASE_URL: http://localhost:3000
       ODOO_INTERNAL_BASE_URL: http://localhost:8069
-      # Must match the literal in tests/conftest.py — alembic loads Settings
-      # before conftest runs, so this can't just be "whatever conftest sets".
       ODOO_INTERNAL_SHARED_SECRET: test-shared-secret
       TOKEN_SIGNING_KEY: ci-signing-key-padded-to-32-bytes!!
 
@@ -78,8 +76,6 @@ jobs:
           docker logs smoke
           exit 1
 
-  # Keeps the release PR current. Merging that PR makes this job tag and
-  # create the GitHub release, which unlocks publish and the prod deploy below.
   release:
     runs-on: ubuntu-latest
     needs: [test, docker]
@@ -97,8 +93,6 @@ jobs:
       - id: rp
         uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
 
-  # Build and push the tagged image on a GitHub-hosted runner so the prod
-  # box never builds; the deploy job only has it pull and restart.
   publish:
     runs-on: ubuntu-latest
     needs: release
@@ -125,14 +119,10 @@ jobs:
             ghcr.io/omnidim/omnidim-mcp-cloud:${{ needs.release.outputs.tag }}
             ghcr.io/omnidim/omnidim-mcp-cloud:latest
 
-  # The production environment only accepts v* tags, and a tag created by this
-  # workflow's token starts no new run, so hand the deploy to deploy.yml on the
-  # tag itself. workflow_dispatch is the one event that token may start.
   start-deploy:
     runs-on: ubuntu-latest
     needs: [release, publish]
     if: needs.release.outputs.created == 'true'
-    # Waits for the deploy, so a failed deploy turns this run red too.
     timeout-minutes: 25
     permissions:
       actions: write
@@ -142,7 +132,6 @@ jobs:
           TAG: ${{ needs.release.outputs.tag }}
         run: |
           gh workflow run deploy.yml --repo "$GITHUB_REPOSITORY" --ref "$TAG"
-          # gh workflow run prints no run id, so find the run it started on this tag.
           id=
           for _ in $(seq 1 30); do
             id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow deploy.yml --branch "$TAG" \

@@ -1,18 +1,3 @@
-# Operations kept out of the public docs spec, merged into it by scripts/regen.py.
-#
-# Every operation here is operator-only: tools/list shows it only to tokens
-# minted by /internal/issue-token for an operator (OmniOP) session, and
-# tools/call refuses it for anyone else. Same shape as the public spec, with an
-# x-mcp block per operation. A path+method or schema that also appears upstream stops
-# the regen: delete it here once the public spec documents it (it then becomes
-# a normal public tool).
-#
-#   createSupportCase, addCaseMessage: accept only operator keys. Their responses use the
-#     public SupportCase schema; /support/cases also has the public GET (listSupportCases).
-#     Source of truth: omnidim omni_assistant/controllers/external_apis/support_case_api.py
-#
-# x-extra-parameters adds query parameters to a public operation the published
-# spec does not list yet. A name the public operation already has stops the regen.
 paths:
   /support/cases:
     post:
