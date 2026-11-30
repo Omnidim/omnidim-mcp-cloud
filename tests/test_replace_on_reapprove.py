@@ -13,7 +13,7 @@ async def test_switching_account_in_same_browser_ends_old_grant(
         client, app_name="Claude", odoo_user_id=33, api_key_id=101, browser_id=browser
     )
     mine = await approve(
-        client, app_name="Claude", odoo_user_id=150359, api_key_id=102, browser_id=browser
+        client, app_name="Claude", odoo_user_id=4102, api_key_id=102, browser_id=browser
     )
 
     assert await mcp_status(client, demo) == 401
@@ -48,7 +48,7 @@ async def test_refreshed_grant_is_still_replaced(
         ),
     )
     await approve(
-        client, app_name="Claude", odoo_user_id=150359, api_key_id=302, browser_id=browser
+        client, app_name="Claude", odoo_user_id=4102, api_key_id=302, browser_id=browser
     )
 
     assert await mcp_status(client, demo) == 401

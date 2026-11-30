@@ -48,7 +48,7 @@ async def _approve(client: AsyncClient, request_id: str) -> str:
         headers={"X-Internal-Secret": "test-shared-secret"},
         json={
             "request_id": request_id,
-            "odoo_user_id": 2943,
+            "odoo_user_id": 4101,
             "odoo_api_key_id": 1,
             "odoo_api_key_value": "fake-upstream-key",
             "approved_scope": "omnidim:all",
@@ -288,7 +288,7 @@ async def test_issue_code_redirect_carries_issuer(client: AsyncClient) -> None:
         headers={"X-Internal-Secret": "test-shared-secret"},
         json={
             "request_id": request_id,
-            "odoo_user_id": 2943,
+            "odoo_user_id": 4101,
             "odoo_api_key_id": 1,
             "odoo_api_key_value": "fake-upstream-key",
             "approved_scope": "omnidim:all",
@@ -333,7 +333,7 @@ async def test_deny_consumes_request_so_it_cannot_be_approved(client: AsyncClien
         headers=headers,
         json={
             "request_id": request_id,
-            "odoo_user_id": 2943,
+            "odoo_user_id": 4101,
             "odoo_api_key_id": 1,
             "odoo_api_key_value": "fake-upstream-key",
             "approved_scope": "omnidim:all",

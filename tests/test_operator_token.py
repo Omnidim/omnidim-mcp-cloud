@@ -22,7 +22,7 @@ OPERATOR_ONLY = {t["name"] for t in TOOLS if t.get("operator_only")}
 
 SECRET = {"X-Internal-Secret": "test-shared-secret"}
 API_KEY_ID = 777
-BODY = {"odoo_user_id": 2943, "odoo_api_key_id": API_KEY_ID, "odoo_api_key_value": "k-plain"}
+BODY = {"odoo_user_id": 4101, "odoo_api_key_id": API_KEY_ID, "odoo_api_key_value": "k-plain"}
 
 
 @pytest.fixture
@@ -102,7 +102,7 @@ async def test_issued_token_shape_and_ttl(
             )
         ).scalar_one()
     assert row.client_id == get_settings().operator_client_id
-    assert row.odoo_user_id == 2943
+    assert row.odoo_user_id == 4101
     assert row.odoo_api_key_id == API_KEY_ID
     assert row.odoo_api_key_value not in (None, "k-plain")
     assert row.token_hash != data["access_token"]
