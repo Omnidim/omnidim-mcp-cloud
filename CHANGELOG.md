@@ -2,6 +2,25 @@
 
 All notable changes to this project. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.29.1](https://github.com/Omnidim/omnidim-mcp-cloud/compare/v0.29.0...v0.29.1) (2026-11-30)
+
+
+### Fixed
+
+* refresh tool descriptions from the updated API spec ([#195](https://github.com/Omnidim/omnidim-mcp-cloud/issues/195)) ([0b62362](https://github.com/Omnidim/omnidim-mcp-cloud/commit/0b623629e755e5d43f5985826a6a4e67f8e411f3))
+
+## [0.29.0](https://github.com/Omnidim/omnidim-mcp-cloud/compare/v0.28.2...v0.29.0) (2026-11-30)
+
+
+### Added
+
+* load the core tools first and mark caller text as untrusted ([#191](https://github.com/Omnidim/omnidim-mcp-cloud/issues/191)) ([bf06060](https://github.com/Omnidim/omnidim-mcp-cloud/commit/bf06060565cb145fe01d95e6fb570cc47bd6bc2b))
+
+
+### Fixed
+
+* refresh tool descriptions from the updated API spec ([#193](https://github.com/Omnidim/omnidim-mcp-cloud/issues/193)) ([467f881](https://github.com/Omnidim/omnidim-mcp-cloud/commit/467f8810254376cd9519c42feb2681dbf70f6b0c))
+
 ## [0.28.2](https://github.com/Omnidim/omnidim-mcp-cloud/compare/v0.28.1...v0.28.2) (2026-11-28)
 
 
