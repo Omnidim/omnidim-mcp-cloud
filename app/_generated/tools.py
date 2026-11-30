@@ -1813,7 +1813,7 @@ _TOOLS_JSON = r"""[
     },
     {
         "name": "createChatSession",
-        "description": "Create chat session. Open a text chat with an agent and get its greeting. Then send messages\nwith Send chat message, and call End chat session when you are done.\n\nOnly `test` mode is supported. A test chat:\n\n- talks to the agent as you last edited it, so you can fix the agent\n  and test again before you publish;\n- never runs the agent's tools. Each tool returns what you set in\n  `tool_results`, or `{\"status\": \"ok\", \"data\": {}}` when you set\n  nothing. Ending the chat is the only tool that runs;\n- is listed under the `MCP-Test` channel, apart from your real chats;\n- runs post-call analysis to extract variables, and sends nothing to\n  your webhooks, email or connected apps;\n- is charged per agent reply as a chat message ($0.006 by default), the\n  greeting included, when the chat ends. A balance too low for one reply is\n  refused with `insufficient_balance`.\n\nTo test an agent well, play one caller goal per chat. Judge the agent\non the tools it called and their arguments (`tool_calls`) and on the\nfinal record, not only on what it said.",
+        "description": "Create chat session. Open a text chat with an agent and get its greeting. Then send messages\nwith Send chat message, and call End chat session when you are done.\nA session with no message for 30 minutes ends on its own.\n\nCall this from your server: your API key must never reach a browser\nor app. [Add a chat agent to any website or app](/docs/chat-api)\nwalks through the whole flow.\n\nA `live` chat is for your customers:\n\n- talks to the agent as you last published it;\n- runs the agent's tools for real (`tool_results` is refused). Its end\n  call and transfer tools end the chat; a transfer reports the number\n  in `transferred_to` and connects nobody, so route the customer\n  yourself;\n- is listed under the `API-Chat` channel in Call Logs;\n- runs post-call analysis and the agent's post-call actions\n  (webhooks, email, connected apps), as a call does.\n\nA `test` chat (the default) is for checking an agent:\n\n- talks to the agent as you last edited it, so you can fix the agent\n  and test again before you publish;\n- never runs the agent's tools. Each tool returns what you set in\n  `tool_results`, or `{\"status\": \"ok\", \"data\": {}}` when you set\n  nothing. The end call and transfer tools still run, so you see the\n  agent end or transfer the chat;\n- is listed under the `MCP-Test` channel, apart from your real chats;\n- runs post-call analysis to extract variables, and sends nothing to\n  your webhooks, email or connected apps;\n\nEach agent reply is billed as a chat message, paid from your balance\nbefore the agent answers (see [Chat API](/docs/chat-api#cost)). A\nbalance too low for one more reply is refused with\n`insufficient_balance`. A session ends after 100 agent replies.\n\nA test chat's response also has a `briefing`: the agent's tools with\ntheir exact names and parameters (key `tool_results` by these names),\nand the dynamic variables its prompt expects, with the ones you did not\npass in `custom_variables`.\n\nTo test an agent well, play one caller goal per chat. Judge the agent\non the tools it called and their arguments (`tool_calls`) and on the\nfinal record, not only on what it said.",
         "input_schema": {
             "type": "object",
             "properties": {
@@ -1826,9 +1826,10 @@ _TOOLS_JSON = r"""[
                     "type": "string",
                     "default": "test",
                     "enum": [
+                        "live",
                         "test"
                     ],
-                    "description": "The session mode. Only `test` is supported."
+                    "description": "`live` for your customers (real tools and post-call actions), `test` to check the agent (scripted tools, nothing delivered)."
                 },
                 "custom_variables": {
                     "type": "object",
@@ -1841,7 +1842,7 @@ _TOOLS_JSON = r"""[
                 "tool_results": {
                     "type": "object",
                     "additionalProperties": true,
-                    "description": "What each of the agent's tools returns in this test chat, keyed by\ntool name. The agent sees the value as the tool's result. Script a\nfailure as `{\"status\": \"error\", \"error\": \"<short_code>\"}`. A tool you\nleave out returns `{\"status\": \"ok\", \"data\": {}}`.\n",
+                    "description": "Test chats only. What each of the agent's tools returns, keyed by\ntool name. The agent sees the value as the tool's result. Script a\nfailure as `{\"status\": \"error\", \"error\": \"<short_code>\"}`. A tool you\nleave out returns `{\"status\": \"ok\", \"data\": {}}`.\n",
                     "example": {
                         "book_appointment": {
                             "status": "error",
@@ -1867,7 +1868,7 @@ _TOOLS_JSON = r"""[
         "query_params": [],
         "header_params": [],
         "annotations": {
-            "title": "Start a test chat with an agent",
+            "title": "Start a chat with an agent",
             "readOnlyHint": false,
             "destructiveHint": false,
             "openWorldHint": false
@@ -2927,7 +2928,7 @@ _TOOLS_JSON = r"""[
     },
     {
         "name": "endChatSession",
-        "description": "End chat session. Save the chat and start post-call analysis. Ending a chat twice is\nharmless. Then call Get chat session until `analysis_status` is\n`done` to read the full record.",
+        "description": "End chat session. Save the chat and start post-call analysis (and, in a live chat, the\nagent's post-call actions). Ending a chat twice is harmless. A session\nwith no message for 30 minutes is ended for you. Then call Get chat session until `analysis_status` is\n`done` to read the full record.",
         "input_schema": {
             "type": "object",
             "properties": {
@@ -2949,7 +2950,7 @@ _TOOLS_JSON = r"""[
         "query_params": [],
         "header_params": [],
         "annotations": {
-            "title": "End a test chat",
+            "title": "End a chat",
             "readOnlyHint": false,
             "destructiveHint": false,
             "openWorldHint": false
@@ -3241,7 +3242,7 @@ _TOOLS_JSON = r"""[
         "query_params": [],
         "header_params": [],
         "annotations": {
-            "title": "Get a test chat's record",
+            "title": "Get a chat's record",
             "readOnlyHint": true,
             "destructiveHint": false,
             "openWorldHint": false
@@ -5571,7 +5572,7 @@ _TOOLS_JSON = r"""[
     },
     {
         "name": "sendChatMessage",
-        "description": "Send chat message. Send one message as the caller and get the agent's reply, plus the\ntools it called on this turn with their arguments and results.\n`tool_results` here applies to this turn only, on top of the ones set\nwhen the session was created; use it to make a tool fail on one turn.",
+        "description": "Send chat message. Send one message as the customer and get the agent's reply, plus the\ntools it called on this turn with their arguments and results.\n\nThe agent can close the chat itself, as on a call: with its end call\ntool (`end_call`) when the conversation is done, or its transfer tool\n(`transfer_call`) when the customer must go to a person, in which case\nit tells them the number. The response then has `status: ended`,\n`ended_by`, `transferred_to` and the whole `transcript`. The chat is\nalready saved: show the reply and stop. Both tools follow the agent's\nown end call and transfer settings.\n\nIn a test chat, `tool_results` here applies to this turn only, on top\nof the ones set when the session was created; use it to make a tool\nfail on one turn. A live chat refuses `tool_results`.",
         "input_schema": {
             "type": "object",
             "properties": {
@@ -5587,7 +5588,7 @@ _TOOLS_JSON = r"""[
                 "tool_results": {
                     "type": "object",
                     "additionalProperties": true,
-                    "description": "What each of the agent's tools returns in this test chat, keyed by\ntool name. The agent sees the value as the tool's result. Script a\nfailure as `{\"status\": \"error\", \"error\": \"<short_code>\"}`. A tool you\nleave out returns `{\"status\": \"ok\", \"data\": {}}`.\n",
+                    "description": "Test chats only. What each of the agent's tools returns, keyed by\ntool name. The agent sees the value as the tool's result. Script a\nfailure as `{\"status\": \"error\", \"error\": \"<short_code>\"}`. A tool you\nleave out returns `{\"status\": \"ok\", \"data\": {}}`.\n",
                     "example": {
                         "book_appointment": {
                             "status": "error",
@@ -5616,7 +5617,7 @@ _TOOLS_JSON = r"""[
         "query_params": [],
         "header_params": [],
         "annotations": {
-            "title": "Send a message in a test chat",
+            "title": "Send a message in a chat",
             "readOnlyHint": false,
             "destructiveHint": false,
             "openWorldHint": false
