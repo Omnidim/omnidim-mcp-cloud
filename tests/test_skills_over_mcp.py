@@ -16,6 +16,7 @@ FULL_SKILLS = {
     "omnidim-build-agent",
     "omnidim-build-workflow",
     "omnidim-run-campaign",
+    "omnidim-test-agent",
     "omnidim-troubleshoot",
 }
 
