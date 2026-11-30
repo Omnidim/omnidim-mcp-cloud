@@ -75,7 +75,7 @@ jobs:
         uses: actions/create-github-app-token@v3
         with:
           # Public identifier, useless without the key.
-          app-id: "4881703"
+          app-id: ${{ vars.SPEC_BOT_APP_ID }}
           private-key: ${{ secrets.SPEC_BOT_PRIVATE_KEY }}
 
       # Opened as the app, not GITHUB_TOKEN, or the PR arrives with no checks.
@@ -99,8 +99,8 @@ jobs:
             just how it reads. Anything added is callable by every agent on the
             hosted server once this deploys, so check it belongs on this
             surface before merging. To keep an operation off, set
-            `x-mcp: {hidden: "<reason>"}` on it in omnidim-docs
-            `openapi/omnidim.yaml`.
+            `x-mcp: {hidden: "<reason>"}` on it in the
+            OpenAPI spec source.
 
             With no exposure change this PR sets itself to auto-merge and
             lands once the required checks pass. An exposure change stays open
