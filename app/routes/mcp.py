@@ -442,6 +442,11 @@ async def _answer(request: Request, token: ResolvedToken, *, read_only: bool) ->
             status_code=400,
             content=_error(None, -32700, "parse error"),
         )
+    if not isinstance(body, dict):
+        return JSONResponse(
+            status_code=400,
+            content=_error(None, -32600, "the body must be one JSON-RPC request object"),
+        )
 
     method = body.get("method")
     req_id = body.get("id")
