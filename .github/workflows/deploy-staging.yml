@@ -30,7 +30,7 @@ jobs:
       - name: Check the staging variables are set
         run: test -n "$BOX" && test -n "${{ vars.STAGING_ECR_REGISTRY }}"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
       - name: Start Postgres
         run: |
           docker run -d --name pg -p 5432:5432 -e POSTGRES_USER=omni -e POSTGRES_PASSWORD=omni \
@@ -61,7 +61,7 @@ jobs:
         with:
           role-to-assume: ${{ vars.STAGING_DEPLOY_ROLE_ARN }}
           aws-region: ap-south-1
-      - uses: aws-actions/amazon-ecr-login@03f1aad4c6c7ffd436567f42f9384779290529bd # v2.1.7
+      - uses: aws-actions/amazon-ecr-login@7290e214a610b32bc0eef81748948b6d466a8783 # v2.2.0
       - name: Push the image unless this sha is already in the registry
         run: |
           if aws ecr describe-images --repository-name staging/mcp-cloud --image-ids imageTag="$GITHUB_SHA" >/dev/null 2>&1; then
