@@ -22,19 +22,20 @@ SENSITIVE_LOG_KEYS = frozenset(
 )
 
 
+def _scrub_dict(value: dict[str, Any]) -> dict[str, Any]:
+    return {k: ("[redacted]" if k in SENSITIVE_LOG_KEYS else _scrub(v)) for k, v in value.items()}
+
+
 def _scrub(value: Any) -> Any:
     if isinstance(value, dict):
-        return {
-            k: ("[redacted]" if k in SENSITIVE_LOG_KEYS else _scrub(v))
-            for k, v in value.items()
-        }
+        return _scrub_dict(value)
     if isinstance(value, list):
         return [_scrub(v) for v in value]
     return value
 
 
 def _scrub_processor(_logger: Any, _method: str, event_dict: dict[str, Any]) -> dict[str, Any]:
-    return _scrub(event_dict)  # type: ignore[no-any-return]
+    return _scrub_dict(event_dict)
 
 
 def _parse_labels(raw: str) -> dict[str, str]:

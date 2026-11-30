@@ -6,12 +6,12 @@ import json
 import os
 import re
 import sys
-import urllib.request
 from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
+import httpx
 import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -39,11 +39,21 @@ def _checked_url(raw: str) -> str:
     return raw
 
 
+def _download_at_most(url: str, limit: int) -> bytes:
+    data = b""
+    with httpx.stream("GET", url, timeout=30, follow_redirects=True) as resp:
+        resp.raise_for_status()
+        for chunk in resp.iter_bytes():
+            data += chunk
+            if len(data) > limit:
+                break
+    return data
+
+
 def load_spec_bytes(source: str) -> tuple[bytes, str]:
     if re.match(r"^https?://", source):
         url = _checked_url(source)
-        with urllib.request.urlopen(url, timeout=30) as resp:  # noqa: S310
-            data: bytes = resp.read(MAX_SPEC_BYTES + 1)
+        data = _download_at_most(url, MAX_SPEC_BYTES)
         if len(data) > MAX_SPEC_BYTES:
             sys.stderr.write("spec is unexpectedly large\n")
             sys.exit(1)
@@ -552,11 +562,11 @@ def check(spec_hash: str, internal_hash: str, tools: list[dict[str, Any]]) -> in
     from app._generated.tools import TOOLS as committed
 
     problems: list[str] = []
-    sentinel = dict(
-        line.split(": ", 1)  # type: ignore[misc]
-        for line in OUT_HASH.read_text().splitlines()
-        if ": " in line
-    )
+    sentinel = {
+        key: value
+        for key, sep, value in (line.partition(": ") for line in OUT_HASH.read_text().splitlines())
+        if sep
+    }
     if sentinel.get("openapi_spec_sha256") != spec_hash:
         problems.append(
             f"spec moved: committed {sentinel.get('openapi_spec_sha256', '?')[:12]}, "

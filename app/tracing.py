@@ -13,10 +13,10 @@ from opentelemetry.propagate import set_global_textmap
 from opentelemetry.propagators.composite import CompositePropagator
 from opentelemetry.propagators.textmap import (
     CarrierT,
-    DefaultGetter,
     Getter,
     Setter,
     TextMapPropagator,
+    default_getter,
     default_setter,
 )
 from opentelemetry.sdk.resources import Resource
@@ -36,7 +36,7 @@ class _RequestIdPropagator(TextMapPropagator):
         self,
         carrier: CarrierT,
         context: Context | None = None,
-        getter: Getter[CarrierT] = DefaultGetter(),  # type: ignore[assignment]  # noqa: B008
+        getter: Getter[CarrierT] = default_getter,
     ) -> Context:
         context = context if context is not None else Context()
         if trace.get_current_span(context).get_span_context().is_valid:

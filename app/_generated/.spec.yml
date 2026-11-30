@@ -2,5 +2,5 @@ openapi_spec: openapi.yaml
 openapi_spec_url: https://docs.omnidim.io/openapi.yaml
 openapi_spec_sha256: f4dc94e190d95483a9bc3c6a00c74c9e7724ce96eebd4c069e45eee3e466fa31
 internal_spec: internal-openapi.yaml
-internal_spec_sha256: 1b62c29c1293c4e2f9349a3f965defbd3e1c9372ebca3c15c689b75fe9107a1a
+internal_spec_sha256: 92a3e99a77835efd61971f27bc048f626451093a7b24d109eb2e1fadf7facadc
 tool_count: 108

@@ -36,7 +36,8 @@ async def client(app: FastAPI) -> AsyncIterator[AsyncClient]:
 
 @pytest.fixture
 def session_factory(app: FastAPI) -> async_sessionmaker[AsyncSession]:
-    return app.state.session_factory  # type: ignore[no-any-return]
+    factory: async_sessionmaker[AsyncSession] = app.state.session_factory
+    return factory
 
 
 @pytest.fixture
