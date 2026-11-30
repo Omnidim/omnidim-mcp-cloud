@@ -33,18 +33,19 @@ def reset_client_factory() -> None:
     _client_factory = _default_client_factory
 
 
-async def revoke_api_keys(api_key_ids: Iterable[int], *, grant_id: str) -> None:
+async def revoke_api_keys(api_key_ids: Iterable[int], *, grant_id: str) -> bool:
     settings = get_settings()
     url = f"{settings.odoo_internal_base_url.rstrip('/')}/api/internal/revoke-key"
     headers = {"X-Internal-Secret": settings.odoo_internal_shared_secret}
 
-    for api_key_id in dict.fromkeys(api_key_ids):
+    revoked = [
         await _revoke_one(url, headers, api_key_id, grant_id)
+        for api_key_id in dict.fromkeys(api_key_ids)
+    ]
+    return all(revoked)
 
 
-async def _revoke_one(
-    url: str, headers: dict[str, str], api_key_id: int, grant_id: str
-) -> None:
+async def _revoke_one(url: str, headers: dict[str, str], api_key_id: int, grant_id: str) -> bool:
     reason = "no_attempt"
     for attempt in range(ATTEMPTS):
         if attempt:
@@ -62,7 +63,7 @@ async def _revoke_one(
                 api_key_id=api_key_id,
                 status=res.status_code,
             )
-            return
+            return True
         reason = f"http_{res.status_code}"
         if res.status_code < 500:
             break
@@ -73,3 +74,4 @@ async def _revoke_one(
         api_key_id=api_key_id,
         reason=reason,
     )
+    return False
