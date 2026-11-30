@@ -43,6 +43,7 @@ def test_the_npm_export_carries_each_served_skill_byte_for_byte() -> None:
         "omnidim-build-agent",
         "omnidim-build-workflow",
         "omnidim-run-campaign",
+        "omnidim-test-agent",
         "omnidim-troubleshoot",
     }
     read_only = [n for n, s in skills.items() if s["readOnly"]]
