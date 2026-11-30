@@ -68,6 +68,7 @@ Your client asks you to confirm before a tool that places a call, sends a messag
 | Voices and providers | Pick voices, models and providers, and manage cloned voices | 8 |
 | Integrations | Connect agents to your APIs and apps | 4 |
 | WhatsApp | Numbers, templates, conversations and campaigns | 25 |
+| Test chats | Chat with an agent by text to test it: tools answer with results you script, and you get the transcript and extracted variables back | 4 |
 | Docs | Search and read [docs.omnidim.io](https://docs.omnidim.io) and the step-by-step playbooks, with no access to your account | 3 |
 | Account and demo | Check your balance, its history, payments, plan, referrals and support cases, start a web call session and book a demo | 11 |
 
@@ -89,6 +90,7 @@ Your client asks you to confirm before a tool that places a call, sends a messag
 | Account | `getAccountBalance`, `getBalanceHistory`, `listPayments`, `getPlanAndAddons`, `getReferrals` |
 | Support | `listSupportCases`, `getSupportCase` |
 | Sessions | `createSession` |
+| Test chats | `createChatSession`, `sendChatMessage`, `endChatSession`, `getChatSession` |
 | Demo | `getDemoQuestions`, `requestDemo`, `bookDemo` |
 | Docs | `searchDocs`, `readDoc`, `readGuide` |
 
