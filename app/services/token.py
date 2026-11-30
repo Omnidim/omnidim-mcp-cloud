@@ -184,22 +184,29 @@ async def _authenticate_client(
     return client
 
 
-async def exchange_refresh_token(
-    session: AsyncSession,
-    *,
-    client_id: str,
-    client_secret: str | None,
-    refresh_token: str,
-) -> IssuedTokens:
-    client = await _authenticate_client(session, client_id, client_secret)
+def _new_refresh_token(
+    *, client_id: str, odoo_user_id: int, grant_id: str, scope: str, now: datetime
+) -> tuple[str, RefreshToken]:
+    plain = _generate_token()
+    row = RefreshToken(
+        token_hash=hash_secret(plain),
+        client_id=client_id,
+        odoo_user_id=odoo_user_id,
+        grant_id=grant_id,
+        scope=scope,
+        expires_at=now + REFRESH_TOKEN_TTL,
+    )
+    return plain, row
 
-    now = datetime.now(UTC)
+
+async def _usable_refresh_token(
+    session: AsyncSession, client: OAuthClient, refresh_token: str, now: datetime
+) -> RefreshToken:
     presented = (
         await session.execute(
             select(RefreshToken).where(RefreshToken.token_hash == hash_secret(refresh_token))
         )
     ).scalar_one_or_none()
-
     if presented is None or presented.client_id != client.client_id:
         raise TokenError("invalid_grant", "refresh token not recognised")
     await lock_grant(session, presented.grant_id)
@@ -209,17 +216,34 @@ async def exchange_refresh_token(
     if presented.consumed_at is not None:
         await _revoke_grant(session, presented.grant_id, now)
         raise TokenError("invalid_grant", "refresh token already used (grant revoked)")
+    return presented
 
+
+async def _latest_access_row(session: AsyncSession, grant_id: str) -> AccessToken:
     access_row: AccessToken | None = (
         await session.execute(
             select(AccessToken)
-            .where(AccessToken.grant_id == presented.grant_id)
+            .where(AccessToken.grant_id == grant_id)
             .order_by(AccessToken.created_at.desc())
             .limit(1)
         )
     ).scalar_one_or_none()
     if access_row is None:
         raise TokenError("invalid_grant", "grant has no access token on file")
+    return access_row
+
+
+async def exchange_refresh_token(
+    session: AsyncSession,
+    *,
+    client_id: str,
+    client_secret: str | None,
+    refresh_token: str,
+) -> IssuedTokens:
+    client = await _authenticate_client(session, client_id, client_secret)
+    now = datetime.now(UTC)
+    presented = await _usable_refresh_token(session, client, refresh_token, now)
+    access_row = await _latest_access_row(session, presented.grant_id)
 
     new_access, new_access_row = _new_access_token(
         client_id=client.client_id,
@@ -229,19 +253,17 @@ async def exchange_refresh_token(
         grant_id=presented.grant_id,
         scope=presented.scope,
     )
-    new_refresh = _generate_token()
-    session.add(new_access_row)
-    new_refresh_row = RefreshToken(
-        token_hash=hash_secret(new_refresh),
+    new_refresh, new_refresh_row = _new_refresh_token(
         client_id=client.client_id,
         odoo_user_id=presented.odoo_user_id,
         grant_id=presented.grant_id,
         scope=presented.scope,
-        expires_at=now + REFRESH_TOKEN_TTL,
+        now=now,
     )
+    session.add(new_access_row)
     session.add(new_refresh_row)
     presented.consumed_at = now
-    presented.replaced_by_hash = hash_secret(new_refresh)
+    presented.replaced_by_hash = new_refresh_row.token_hash
 
     log.info(
         "tokens_refreshed",
@@ -292,18 +314,15 @@ async def revoke(
         log.info("token_revoked", client_id=authenticated_client_id, grant_id=grant_id)
 
 
-async def exchange_authorization_code(
+async def _usable_code(
     session: AsyncSession,
+    client: OAuthClient,
     *,
-    client_id: str,
-    client_secret: str | None,
     code: str,
     redirect_uri: str,
     code_verifier: str,
-) -> IssuedTokens:
-    client = await _authenticate_client(session, client_id, client_secret)
-
-    now = datetime.now(UTC)
+    now: datetime,
+) -> AuthorizationCode:
     auth_code: AuthorizationCode | None = (
         await session.execute(
             select(AuthorizationCode).where(AuthorizationCode.code_hash == hash_secret(code))
@@ -322,7 +341,23 @@ async def exchange_authorization_code(
         raise TokenError("invalid_grant", "redirect_uri mismatch")
     if not _verify_pkce(code_verifier, auth_code.code_challenge):
         raise TokenError("invalid_grant", "PKCE verifier does not match challenge")
+    return auth_code
 
+
+async def exchange_authorization_code(
+    session: AsyncSession,
+    *,
+    client_id: str,
+    client_secret: str | None,
+    code: str,
+    redirect_uri: str,
+    code_verifier: str,
+) -> IssuedTokens:
+    client = await _authenticate_client(session, client_id, client_secret)
+    now = datetime.now(UTC)
+    auth_code = await _usable_code(
+        session, client, code=code, redirect_uri=redirect_uri, code_verifier=code_verifier, now=now
+    )
     auth_code.consumed_at = now
 
     grant_id = _generate_grant_id()
@@ -335,18 +370,15 @@ async def exchange_authorization_code(
         browser_id_hash=auth_code.browser_id_hash,
         scope=auth_code.scope,
     )
-    refresh_plain = _generate_token()
-    session.add(access_row)
-    session.add(
-        RefreshToken(
-            token_hash=hash_secret(refresh_plain),
-            client_id=client.client_id,
-            odoo_user_id=auth_code.odoo_user_id,
-            grant_id=grant_id,
-            scope=auth_code.scope,
-            expires_at=now + REFRESH_TOKEN_TTL,
-        )
+    refresh_plain, refresh_row = _new_refresh_token(
+        client_id=client.client_id,
+        odoo_user_id=auth_code.odoo_user_id,
+        grant_id=grant_id,
+        scope=auth_code.scope,
+        now=now,
     )
+    session.add(access_row)
+    session.add(refresh_row)
 
     log.info(
         "tokens_issued",
