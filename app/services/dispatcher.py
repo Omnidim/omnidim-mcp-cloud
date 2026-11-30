@@ -5,7 +5,7 @@ import re
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any, Final
+from typing import Any, Final, Literal
 from urllib.parse import quote
 
 import httpx
@@ -324,6 +324,152 @@ def _pick_action(
     return action, route, kept
 
 
+Outcome = Literal[
+    "ok", "client_error", "server_error", "bad_response", "timeout", "network_error", "no_fields"
+]
+_FAILED_OUTCOMES: Final = frozenset({"server_error", "timeout", "network_error"})
+
+
+@dataclass(frozen=True)
+class _UpstreamCall:
+    action: str | None
+    method: str
+    path: str
+    url: str
+    headers: dict[str, str]
+    query: dict[str, Any]
+    body: dict[str, Any]
+    body_list_arg: str | None
+
+    @property
+    def request_kwargs(self) -> dict[str, Any]:
+        kwargs: dict[str, Any] = {"params": self.query} if self.query else {}
+        sent: Any = self.body.get(self.body_list_arg) if self.body_list_arg else self.body
+        if self.method != "GET" and sent:
+            kwargs["json"] = sent
+        return kwargs
+
+
+@dataclass
+class _Attempt:
+    outcome: Outcome = "network_error"
+    status: int | None = None
+
+
+def _build_call(
+    tool: dict[str, Any], arguments: dict[str, Any], token: ResolvedToken
+) -> _UpstreamCall:
+    action: str | None = None
+    route = tool
+    if "actions" in tool:
+        action, route, arguments = _pick_action(tool, arguments)
+    if "user_id" not in tool["input_schema"].get("properties", {}):
+        arguments = {k: v for k, v in arguments.items() if k != "user_id"}
+    arguments = _coerce_args(arguments, tool["input_schema"])
+    path = _substitute_path(route["path"], arguments, route["path_params"], tool["input_schema"])
+    query, spec_headers, body = _split_args(
+        arguments, route["path_params"], route["query_params"], route["header_params"]
+    )
+    headers = {
+        **spec_headers,
+        "Authorization": f"Bearer {token.odoo_api_key_value}",
+        "User-Agent": USER_AGENT,
+    }
+    if request_id := structlog.contextvars.get_contextvars().get("request_id"):
+        headers["X-Request-ID"] = request_id
+    return _UpstreamCall(
+        action=action,
+        method=route["method"],
+        path=path,
+        url=f"{get_settings().backend_base_url.rstrip('/')}{path}",
+        headers=headers,
+        query=query,
+        body=body,
+        body_list_arg=route.get("body_list_arg"),
+    )
+
+
+async def _send(call: _UpstreamCall, name: str, attempt: _Attempt) -> httpx.Response:
+    try:
+        async with _client_factory() as client:
+            return await client.request(
+                call.method, call.url, headers=call.headers, **call.request_kwargs
+            )
+    except httpx.TimeoutException as exc:
+        attempt.outcome = "timeout"
+        raise DispatchError(-32000, "upstream timeout", {"tool": name}) from exc
+    except httpx.HTTPError as exc:
+        raise DispatchError(-32000, "upstream network error", {"tool": name}) from exc
+
+
+def _json_payload(res: httpx.Response) -> Any:
+    if "application/json" not in res.headers.get("content-type", ""):
+        snippet = res.text[:200].strip().replace("\n", " ")
+        raise DispatchError(
+            -32000, f"upstream returned non-JSON ({res.status_code})", {"snippet": snippet}
+        )
+    try:
+        return res.json()
+    except ValueError as exc:
+        raise DispatchError(-32000, "upstream JSON parse error") from exc
+
+
+def _server_error_result(
+    tool: dict[str, Any], name: str, res: httpx.Response, payload: Any
+) -> ToolResult:
+    log.warning(
+        "tool_upstream_5xx", tool=name, status=res.status_code, body=json.dumps(payload)[:500]
+    )
+    envelope: dict[str, Any] = {
+        "error": "The OmniDimension API could not process this request.",
+        "status": res.status_code,
+        "hint": (
+            "Check that nested fields match the tool's input schema "
+            "and retry once. If the error persists, try a smaller request."
+        ),
+    }
+    if tool.get("relay_server_errors") and isinstance(payload, dict):
+        envelope = {
+            "error": str(payload.get("error_description") or envelope["error"]),
+            "code": payload.get("code") or payload.get("error"),
+            "status": res.status_code,
+        }
+    return ToolResult(text=json.dumps(envelope, indent=2, ensure_ascii=False), is_error=True)
+
+
+def _shape(tool: dict[str, Any], name: str, res: httpx.Response) -> ToolResult:
+    payload = _json_payload(res)
+    if res.status_code >= 500:
+        return _server_error_result(tool, name, res, payload)
+    if res.status_code >= 400:
+        return ToolResult(text=json.dumps(payload, indent=2, ensure_ascii=False), is_error=True)
+    return _trim(payload)
+
+
+def _status_outcome(status: int) -> Outcome:
+    if status >= 500:
+        return "server_error"
+    if status >= 400:
+        return "client_error"
+    return "ok"
+
+
+def _log_result(
+    name: str, action: str | None, attempt: _Attempt, duration_ms: int, token: ResolvedToken
+) -> None:
+    log.info(
+        "tool_result",
+        tool=name,
+        action=action,
+        outcome=attempt.outcome,
+        status=attempt.status,
+        duration_ms=duration_ms,
+        client_id=token.client_id,
+        client_name=token.client_name,
+        odoo_user_id=token.odoo_user_id,
+    )
+
+
 async def dispatch_tool(
     *,
     name: str,
@@ -333,138 +479,44 @@ async def dispatch_tool(
     tool = _TOOLS_BY_NAME.get(name)
     if tool is None:
         raise _unknown_tool(name)
-
     if not token.odoo_api_key_value:
         raise DispatchError(-32000, "missing upstream credential")
 
-    action: str | None = None
-    route = tool
-    if "actions" in tool:
-        action, route, arguments = _pick_action(tool, arguments)
-
-    if "user_id" not in tool["input_schema"].get("properties", {}):
-        arguments = {k: v for k, v in arguments.items() if k != "user_id"}
-    arguments = _coerce_args(arguments, tool["input_schema"])
-    path = _substitute_path(route["path"], arguments, route["path_params"], tool["input_schema"])
-    query, spec_headers, body = _split_args(
-        arguments, route["path_params"], route["query_params"], route["header_params"]
-    )
-
-    url = f"{get_settings().backend_base_url.rstrip('/')}{path}"
-    headers = {
-        **spec_headers,
-        "Authorization": f"Bearer {token.odoo_api_key_value}",
-        "User-Agent": USER_AGENT,
-    }
-    if request_id := structlog.contextvars.get_contextvars().get("request_id"):
-        headers["X-Request-ID"] = request_id
-    method = route["method"]
-    if method in ("PUT", "PATCH") and not body:
-        log.info(
-            "tool_result",
-            tool=name,
-            action=action,
-            outcome="no_fields",
-            status=None,
-            duration_ms=0,
-            client_id=token.client_id,
-            client_name=token.client_name,
-            odoo_user_id=token.odoo_user_id,
-        )
+    call = _build_call(tool, arguments, token)
+    if call.method in ("PUT", "PATCH") and not call.body:
+        _log_result(name, call.action, _Attempt(outcome="no_fields"), 0, token)
         error = {"error": f"{name} needs at least one field to change besides the ids."}
         return ToolResult(text=json.dumps(error), is_error=True)
-
-    request_kwargs: dict[str, Any] = {"params": query} if query else {}
-    sent: Any = body.get(list_arg) if (list_arg := route.get("body_list_arg")) else body
-    if method != "GET" and sent:
-        request_kwargs["json"] = sent
 
     log.info(
         "tool_call",
         tool=name,
-        action=action,
-        method=method,
-        path=path,
+        action=call.action,
+        method=call.method,
+        path=call.path,
         client_id=token.client_id,
         client_name=token.client_name,
         odoo_user_id=token.odoo_user_id,
     )
-
     started = time.monotonic()
-    outcome, status = "network_error", None
+    attempt = _Attempt()
     try:
-        try:
-            async with _client_factory() as client:
-                res = await client.request(method, url, headers=headers, **request_kwargs)
-        except httpx.TimeoutException as exc:
-            outcome = "timeout"
-            raise DispatchError(-32000, "upstream timeout", {"tool": name}) from exc
-        except httpx.HTTPError as exc:
-            raise DispatchError(-32000, "upstream network error", {"tool": name}) from exc
-
-        outcome, status = "bad_response", res.status_code
-        ctype = res.headers.get("content-type", "")
-        if "application/json" not in ctype:
-            snippet = res.text[:200].strip().replace("\n", " ")
-            raise DispatchError(
-                -32000,
-                f"upstream returned non-JSON ({res.status_code})",
-                {"snippet": snippet},
-            )
-
-        try:
-            payload = res.json()
-        except ValueError as exc:
-            raise DispatchError(-32000, "upstream JSON parse error") from exc
-
-        if res.status_code >= 500:
-            outcome = "server_error"
-            log.warning(
-                "tool_upstream_5xx",
-                tool=name,
-                status=res.status_code,
-                body=json.dumps(payload)[:500],
-            )
-            envelope: dict[str, Any] = {
-                "error": "The OmniDimension API could not process this request.",
-                "status": res.status_code,
-                "hint": (
-                    "Check that nested fields match the tool's input schema "
-                    "and retry once. If the error persists, try a smaller request."
-                ),
-            }
-            if tool.get("relay_server_errors") and isinstance(payload, dict):
-                envelope = {
-                    "error": str(payload.get("error_description") or envelope["error"]),
-                    "code": payload.get("code") or payload.get("error"),
-                    "status": res.status_code,
-                }
-            return ToolResult(
-                text=json.dumps(envelope, indent=2, ensure_ascii=False), is_error=True
-            )
-
-        if res.status_code >= 400:
-            outcome = "client_error"
-            text = json.dumps(payload, indent=2, ensure_ascii=False)
-            return ToolResult(text=text, is_error=True)
-
-        outcome = "ok"
-        return _trim(payload)
+        res = await _send(call, name, attempt)
+        attempt.outcome, attempt.status = "bad_response", res.status_code
+        result = _shape(tool, name, res)
+        attempt.outcome = _status_outcome(res.status_code)
+        return result
     finally:
         span = trace.get_current_span()
         span.set_attributes(
-            {"mcp.tool": name, "mcp.outcome": outcome, "omni.client_name": token.client_name or ""}
+            {
+                "mcp.tool": name,
+                "mcp.outcome": attempt.outcome,
+                "omni.client_name": token.client_name or "",
+            }
         )
-        if outcome in ("server_error", "timeout", "network_error"):
+        if attempt.outcome in _FAILED_OUTCOMES:
             span.set_status(StatusCode.ERROR)
-        log.info(
-            "tool_result",
-            tool=name,
-            action=action,
-            outcome=outcome,
-            status=status,
-            duration_ms=round((time.monotonic() - started) * 1000),
-            client_id=token.client_id,
-            client_name=token.client_name,
-            odoo_user_id=token.odoo_user_id,
+        _log_result(
+            name, call.action, attempt, round((time.monotonic() - started) * 1000), token
         )

@@ -5,8 +5,8 @@ import pytest
 import yaml
 
 from app._generated.tools import TOOLS
+from app.demo import DEMO_OFFER_RULE
 from app.procedures import (
-    DEMO_OFFER_RULE,
     EXTRA_TOOLS,
     GUIDE_NAMES,
     PLAYBOOK_NAMES,
