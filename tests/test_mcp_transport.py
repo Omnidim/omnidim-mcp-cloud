@@ -162,6 +162,20 @@ async def test_mcp_ping_answers_with_an_empty_result(client: AsyncClient) -> Non
     assert res.json() == {"jsonrpc": "2.0", "id": 7, "result": {}}
 
 
+@pytest.mark.parametrize("body", [b"{not json", b"\xff\xfe"])
+async def test_mcp_answers_a_body_that_is_not_json_with_a_parse_error(
+    client: AsyncClient, body: bytes
+) -> None:
+    token = await _mint_access_token(client)
+    res = await client.post(
+        "/mcp",
+        headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+        content=body,
+    )
+    assert res.status_code == 400
+    assert res.json()["error"]["code"] == -32700
+
+
 async def test_mcp_ping_requires_bearer(client: AsyncClient) -> None:
     res = await client.post("/mcp", json={"jsonrpc": "2.0", "id": 7, "method": "ping"})
     assert res.status_code == 401

@@ -394,7 +394,7 @@ async def _answer_modern(
 async def _answer(request: Request, token: ResolvedToken, *, read_only: bool) -> Response:
     try:
         body = await request.json()
-    except Exception:
+    except ValueError:
         return JSONResponse(
             status_code=400,
             content=_error(None, -32700, "parse error"),
