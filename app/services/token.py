@@ -199,7 +199,7 @@ def _new_refresh_token(
     return plain, row
 
 
-async def _usable_refresh_token(
+async def _lock_and_check_refresh_token(
     session: AsyncSession, client: OAuthClient, refresh_token: str, now: datetime
 ) -> RefreshToken:
     presented = (
@@ -242,7 +242,7 @@ async def exchange_refresh_token(
 ) -> IssuedTokens:
     client = await _authenticate_client(session, client_id, client_secret)
     now = datetime.now(UTC)
-    presented = await _usable_refresh_token(session, client, refresh_token, now)
+    presented = await _lock_and_check_refresh_token(session, client, refresh_token, now)
     access_row = await _latest_access_row(session, presented.grant_id)
 
     new_access, new_access_row = _new_access_token(

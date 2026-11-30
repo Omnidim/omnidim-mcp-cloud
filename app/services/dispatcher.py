@@ -437,17 +437,21 @@ def _server_error_result(
     return ToolResult(text=json.dumps(envelope, indent=2, ensure_ascii=False), is_error=True)
 
 
-def _shape(tool: dict[str, Any], name: str, res: httpx.Response, attempt: _Attempt) -> ToolResult:
-    attempt.outcome, attempt.status = "bad_response", res.status_code
+def _shape(tool: dict[str, Any], name: str, res: httpx.Response) -> ToolResult:
     payload = _json_payload(res)
     if res.status_code >= 500:
-        attempt.outcome = "server_error"
         return _server_error_result(tool, name, res, payload)
     if res.status_code >= 400:
-        attempt.outcome = "client_error"
         return ToolResult(text=json.dumps(payload, indent=2, ensure_ascii=False), is_error=True)
-    attempt.outcome = "ok"
     return _trim(payload)
+
+
+def _status_outcome(status: int) -> Outcome:
+    if status >= 500:
+        return "server_error"
+    if status >= 400:
+        return "client_error"
+    return "ok"
 
 
 def _log_result(
@@ -498,7 +502,10 @@ async def dispatch_tool(
     attempt = _Attempt()
     try:
         res = await _send(call, name, attempt)
-        return _shape(tool, name, res, attempt)
+        attempt.outcome, attempt.status = "bad_response", res.status_code
+        result = _shape(tool, name, res)
+        attempt.outcome = _status_outcome(res.status_code)
+        return result
     finally:
         span = trace.get_current_span()
         span.set_attributes(
