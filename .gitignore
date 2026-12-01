@@ -13,4 +13,5 @@ build/
 *.log
 .DS_Store
 *.local.md
-.claude/
+.claude/*
+!.claude/skills/
