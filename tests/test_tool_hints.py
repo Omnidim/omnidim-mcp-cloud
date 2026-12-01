@@ -4,7 +4,7 @@ from typing import Any
 from app.routes.mcp import _tools_for_listing
 from app.tool_hints import ALWAYS_LOADED, CALLER_TEXT_NOTE, CALLER_TEXT_TOOLS
 
-TOOL_LIST_BUDGET_CHARS = 180_000
+TOOL_LIST_BUDGET_CHARS = 190_000
 
 
 def _listed(read_only: bool = False) -> dict[str, dict[str, Any]]:
