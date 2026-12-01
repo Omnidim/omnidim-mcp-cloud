@@ -892,7 +892,7 @@ _TOOLS_JSON = r"""[
     },
     {
         "name": "bulkCallActions",
-        "description": "Start, cancel, pause, resume or reschedule a bulk-call campaign.\n\nSet `action` to pick what to do.\n\n`pause`, `resume`, `reschedule`: Bulk call actions. Pause, resume, or reschedule a running campaign.\n\n`cancel`: Cancel bulk call. Cancel a scheduled bulk-call campaign. A campaign that is already running, or is still a draft, is refused.\n\n`start`: Start a draft campaign. Start a campaign that was created with `save_as_draft: true`.\n\nDrafts let you build a campaign over several requests: create it, add\ncontacts in batches, set the number pool, set concurrency, then start\nwhen everything is in place. A campaign that is already running,\nscheduled, or finished cannot be started.",
+        "description": "Start, cancel, pause, resume or reschedule a bulk-call campaign, or cancel its scheduled retries.\n\nSet `action` to pick what to do.\n\n`pause`, `resume`, `reschedule`: Bulk call actions. Pause, resume, or reschedule a running campaign.\n\n`cancel`: Cancel bulk call. Cancel a scheduled bulk-call campaign. A campaign that is already running, or is still a draft, is refused.\n\n`start`: Start a draft campaign. Start a campaign that was created with `save_as_draft: true`.\n\nDrafts let you build a campaign over several requests: create it, add\ncontacts in batches, set the number pool, set concurrency, then start\nwhen everything is in place. A campaign that is already running,\nscheduled, or finished cannot be started.\n\n`cancel_retries`: Cancel scheduled retries. Cancel every retry waiting for its scheduled time. Due, queued retries still dial.",
         "input_schema": {
             "type": "object",
             "properties": {
@@ -903,9 +903,10 @@ _TOOLS_JSON = r"""[
                         "resume",
                         "reschedule",
                         "cancel",
-                        "start"
+                        "start",
+                        "cancel_retries"
                     ],
-                    "description": "What to do: pause, resume, reschedule, cancel, start."
+                    "description": "What to do: pause, resume, reschedule, cancel, start, cancel_retries."
                 },
                 "bulk_call_id": {
                     "type": "integer",
@@ -1014,6 +1015,23 @@ _TOOLS_JSON = r"""[
                 "operation": "startBulkCall",
                 "method": "POST",
                 "path": "/calls/bulk_call/{bulk_call_id}/start",
+                "path_params": [
+                    "bulk_call_id"
+                ],
+                "query_params": [],
+                "header_params": [],
+                "inputs": [
+                    "bulk_call_id"
+                ],
+                "required": [
+                    "bulk_call_id"
+                ],
+                "sends_field": false
+            },
+            "cancel_retries": {
+                "operation": "cancelBulkCallRetries",
+                "method": "POST",
+                "path": "/calls/bulk_call/{bulk_call_id}/cancel_retries",
                 "path_params": [
                     "bulk_call_id"
                 ],
@@ -1280,6 +1298,10 @@ _TOOLS_JSON = r"""[
                         "enabled": {
                             "type": "boolean"
                         },
+                        "custom_api_enabled": {
+                            "type": "boolean",
+                            "description": "Transfer through your Custom API integration."
+                        },
                         "transfer_options": {
                             "type": "array",
                             "description": "Where to transfer the call and under what condition. The first matching condition wins. In an agent update, sending this list replaces all saved options. Omit it to keep them unchanged, or send an empty array to clear them.",
@@ -1422,6 +1444,36 @@ _TOOLS_JSON = r"""[
                         "English (India)",
                         "Hindi"
                     ]
+                },
+                "language_switch_strategy": {
+                    "type": "string",
+                    "enum": [
+                        "follow_user",
+                        "ask_once_allow_request",
+                        "ask_once"
+                    ],
+                    "description": "With 2+ languages: `follow_user` (default) follows the caller, `ask_once_allow_request` asks once and switches on request, `ask_once` never switches."
+                },
+                "language_tone_selections": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "description": "Accent per language, `{\"<language id>\": <tone id or null>}`. Get Agent lists the tones."
+                },
+                "screening_detection_enabled": {
+                    "type": "boolean",
+                    "description": "Wait out a phone's call screener on outbound calls."
+                },
+                "memory_pool_id": {
+                    "type": [
+                        "integer",
+                        "null"
+                    ],
+                    "description": "Caller-memory pool id; `null` turns memory off."
                 }
             },
             "required": [
@@ -3107,6 +3159,11 @@ _TOOLS_JSON = r"""[
                 "bulk_call_id": {
                     "type": "integer",
                     "description": "Id of the bulk call campaign."
+                },
+                "include_history": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "`true` adds the 50 latest activity entries as `details.history`."
                 }
             },
             "required": [
@@ -3119,7 +3176,9 @@ _TOOLS_JSON = r"""[
         "path_params": [
             "bulk_call_id"
         ],
-        "query_params": [],
+        "query_params": [
+            "include_history"
+        ],
         "header_params": [],
         "annotations": {
             "title": "Get bulk campaign",
@@ -3523,6 +3582,78 @@ _TOOLS_JSON = r"""[
         "header_params": [],
         "annotations": {
             "title": "Get WhatsApp number",
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "openWorldHint": false
+        }
+    },
+    {
+        "name": "getWhatsappNumberInsights",
+        "description": "Get number insights. Analytics for one number over the last 7, 30 or 90 days, in the key\nuser's time zone: conversations, messages, reply, delivery, read and\nfailure rates, the same figures for the period before, a daily series,\nwhat needs attention, the agent's work, top templates and health.\n\nA rate the provider cannot report is `null`, never 0. `details.spend`\nis `null` unless the key's user can see billing.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "number_id": {
+                    "type": "integer",
+                    "description": "Id of a WhatsApp number in your workspace, from\n[listWhatsappNumbers](/docs/api-reference/whatsapp/listWhatsappNumbers).\nA number in another workspace answers `404`.\n"
+                },
+                "days": {
+                    "type": "integer",
+                    "enum": [
+                        7,
+                        30,
+                        90
+                    ],
+                    "default": 30,
+                    "description": "How many days, ending now."
+                }
+            },
+            "required": [
+                "number_id"
+            ],
+            "additionalProperties": true
+        },
+        "method": "GET",
+        "path": "/whatsapp/numbers/{number_id}/insights",
+        "path_params": [
+            "number_id"
+        ],
+        "query_params": [
+            "days"
+        ],
+        "header_params": [],
+        "annotations": {
+            "title": "Get WhatsApp number insights",
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "openWorldHint": false
+        }
+    },
+    {
+        "name": "getWhatsappNumberSettings",
+        "description": "Get number settings. A number's settings: its name, whether the agent replies, the reply\ntouches, the welcome prompts and commands, and the inbound workflow.\n\n`automation` is `null` on numbers that are not Meta Cloud, and when Meta\ncould not be read right now.\n\n`inbound_workflow` is the published workflow whose `whatsapp_inbound`\ntrigger names this number. It takes customers' images, videos, documents\nand audio; text still goes to the agent. To set or change it, create a\nworkflow with a `whatsapp_inbound` trigger node for this number and\npublish it.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "number_id": {
+                    "type": "integer",
+                    "description": "Id of a WhatsApp number in your workspace, from\n[listWhatsappNumbers](/docs/api-reference/whatsapp/listWhatsappNumbers).\nA number in another workspace answers `404`.\n"
+                }
+            },
+            "required": [
+                "number_id"
+            ],
+            "additionalProperties": true
+        },
+        "method": "GET",
+        "path": "/whatsapp/numbers/{number_id}/settings",
+        "path_params": [
+            "number_id"
+        ],
+        "query_params": [],
+        "header_params": [],
+        "annotations": {
+            "title": "Get WhatsApp number settings",
             "readOnlyHint": true,
             "destructiveHint": false,
             "openWorldHint": false
@@ -4198,6 +4329,37 @@ _TOOLS_JSON = r"""[
                     ],
                     "description": "Only inbound or only outbound calls."
                 },
+                "channel_type": {
+                    "type": "string",
+                    "enum": [
+                        "Call",
+                        "Chat",
+                        "Web Call",
+                        "Simulation Call",
+                        "Widget-Chat",
+                        "Widget-Call",
+                        "WhatsApp",
+                        "SMS",
+                        "Email",
+                        "MCP-Test",
+                        "API-Chat"
+                    ],
+                    "description": "One channel only."
+                },
+                "min_duration": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "At least this many seconds long."
+                },
+                "max_duration": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "At most this many seconds long."
+                },
+                "transferred": {
+                    "type": "boolean",
+                    "description": "Transferred calls only, or untransferred only."
+                },
                 "summary": {
                     "type": "string",
                     "enum": [
@@ -4227,6 +4389,10 @@ _TOOLS_JSON = r"""[
             "to_number",
             "from_number",
             "call_direction",
+            "channel_type",
+            "min_duration",
+            "max_duration",
+            "transferred",
             "summary",
             "include_details"
         ],
@@ -4648,6 +4814,36 @@ _TOOLS_JSON = r"""[
         "header_params": [],
         "annotations": {
             "title": "List voices",
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "openWorldHint": false
+        }
+    },
+    {
+        "name": "listWhatsappBlockedContacts",
+        "description": "List blocked contacts. Contacts blocked on WhatsApp for this number. A blocked contact cannot\nmessage the number, and the number cannot message them. Meta Cloud\nnumbers only.\n\nThis is WhatsApp's own block, not an opt-out. An opt-out\n(`listWhatsappOptOuts`) only stops messages you start.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "number_id": {
+                    "type": "integer",
+                    "description": "Id of a WhatsApp number in your workspace, from\n[listWhatsappNumbers](/docs/api-reference/whatsapp/listWhatsappNumbers).\nA number in another workspace answers `404`.\n"
+                }
+            },
+            "required": [
+                "number_id"
+            ],
+            "additionalProperties": true
+        },
+        "method": "GET",
+        "path": "/whatsapp/numbers/{number_id}/blocked",
+        "path_params": [
+            "number_id"
+        ],
+        "query_params": [],
+        "header_params": [],
+        "annotations": {
+            "title": "List blocked WhatsApp contacts",
             "readOnlyHint": true,
             "destructiveHint": false,
             "openWorldHint": false
@@ -5467,6 +5663,11 @@ _TOOLS_JSON = r"""[
                 "bulk_call_id": {
                     "type": "integer",
                     "description": "Id of the bulk call campaign."
+                },
+                "dry_run": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "`true` dials nothing and returns the counts (`total`, `failed`, `no_conversation`, `by_status`)."
                 },
                 "retry_strategy": {
                     "type": "string",
@@ -6313,6 +6514,10 @@ _TOOLS_JSON = r"""[
                         "enabled": {
                             "type": "boolean"
                         },
+                        "custom_api_enabled": {
+                            "type": "boolean",
+                            "description": "Transfer through your Custom API integration."
+                        },
                         "transfer_options": {
                             "type": "array",
                             "description": "Where to transfer the call and under what condition. The first matching condition wins. In an agent update, sending this list replaces all saved options. Omit it to keep them unchanged, or send an empty array to clear them.",
@@ -6455,6 +6660,36 @@ _TOOLS_JSON = r"""[
                         "English (India)",
                         "Hindi"
                     ]
+                },
+                "language_switch_strategy": {
+                    "type": "string",
+                    "enum": [
+                        "follow_user",
+                        "ask_once_allow_request",
+                        "ask_once"
+                    ],
+                    "description": "With 2+ languages: `follow_user` (default) follows the caller, `ask_once_allow_request` asks once and switches on request, `ask_once` never switches."
+                },
+                "language_tone_selections": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "description": "Accent per language, `{\"<language id>\": <tone id or null>}`. Get Agent lists the tones."
+                },
+                "screening_detection_enabled": {
+                    "type": "boolean",
+                    "description": "Wait out a phone's call screener on outbound calls."
+                },
+                "memory_pool_id": {
+                    "type": [
+                        "integer",
+                        "null"
+                    ],
+                    "description": "Caller-memory pool id; `null` turns memory off."
                 }
             },
             "required": [
@@ -7035,6 +7270,215 @@ _TOOLS_JSON = r"""[
                 ],
                 "required": [
                     "conversation_id"
+                ],
+                "sends_field": false
+            }
+        }
+    },
+    {
+        "name": "whatsappNumberActions",
+        "description": "Change a WhatsApp number's settings, register it with Meta, or block and unblock contacts on WhatsApp.\n\nSet `action` to pick what to do.\n\n`update_settings`: Update number settings. Change any of a number's name, agent replies, reply touches, and welcome\nprompts and commands. Only the fields you send change.\n\n`automation` replaces both lists at Meta: send the full lists you want,\nand empty lists to clear them. Meta Cloud numbers only. When Meta refuses\nit, nothing else changes either.\n\nTurning `voice` on is billed per second of audio: the first try returns\n`400 voice_charges_not_acknowledged` with the rate in `voice_billing`.\nShow the rate, then send again with `acknowledge_voice_charges: true`.\n\n`register`: Register number with Meta. Register a Meta Cloud number with the WhatsApp Cloud API using its\n6-digit two-step verification PIN. This fixes health error 141000 and\nsend error 133010.\n\nIf two-step verification was never turned on for this number, this PIN\nbecomes its PIN: tell the customer to keep it.\n\n`block`: Block contacts. Block up to 100 contacts on WhatsApp for this number, so they cannot\nmessage it and it cannot message them. Meta Cloud numbers only.\n`failed` lists the ones WhatsApp did not block.\n\n`unblock`: Unblock contacts. Unblock up to 100 contacts on WhatsApp for this number. Meta Cloud numbers only.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "action": {
+                    "type": "string",
+                    "enum": [
+                        "update_settings",
+                        "register",
+                        "block",
+                        "unblock"
+                    ],
+                    "description": "What to do: update_settings, register, block, unblock."
+                },
+                "number_id": {
+                    "type": "integer",
+                    "description": "Id of a WhatsApp number in your workspace, from\n[listWhatsappNumbers](/docs/api-reference/whatsapp/listWhatsappNumbers).\nA number in another workspace answers `404`.\n"
+                },
+                "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "description": "Only for `update_settings`. The number's name in your workspace. WhatsApp's display name does not change."
+                },
+                "agent_replies": {
+                    "type": "boolean",
+                    "description": "Only for `update_settings`. Whether the agent answers customers' messages on this number."
+                },
+                "touches": {
+                    "type": "object",
+                    "minProperties": 1,
+                    "description": "Only for `update_settings`. Reply touches to turn on or off; send only the ones to change. Meta\nCloud numbers only.",
+                    "properties": {
+                        "typing": {
+                            "type": "boolean",
+                            "description": "Mark the customer's message read and show typing while the agent writes."
+                        },
+                        "quote": {
+                            "type": "boolean",
+                            "description": "Send each reply as a reply to the message it answers."
+                        },
+                        "react": {
+                            "type": "boolean",
+                            "description": "Let the agent react to a message with an emoji."
+                        },
+                        "buttons": {
+                            "type": "boolean",
+                            "description": "Let the agent send a tap-to-call button, or ask for a location or a phone number."
+                        },
+                        "voice": {
+                            "type": "boolean",
+                            "description": "Let the agent reply with voice notes. Billed per second of audio; needs `acknowledge_voice_charges`."
+                        }
+                    }
+                },
+                "acknowledge_voice_charges": {
+                    "type": "boolean",
+                    "description": "Only for `update_settings`. `true` to accept the voice note rate when turning `voice` on."
+                },
+                "automation": {
+                    "type": "object",
+                    "description": "Only for `update_settings`. Welcome prompts and commands customers see when they open a chat (Meta Cloud numbers only).",
+                    "properties": {
+                        "prompts": {
+                            "type": "array",
+                            "maxItems": 4,
+                            "items": {
+                                "type": "string",
+                                "maxLength": 80
+                            },
+                            "description": "Up to 4 welcome prompts a customer can tap to start."
+                        },
+                        "commands": {
+                            "type": "array",
+                            "maxItems": 30,
+                            "items": {
+                                "type": "object",
+                                "required": [
+                                    "name",
+                                    "description"
+                                ],
+                                "properties": {
+                                    "name": {
+                                        "type": "string",
+                                        "maxLength": 32,
+                                        "description": "The command without `/`, no spaces."
+                                    },
+                                    "description": {
+                                        "type": "string",
+                                        "maxLength": 256
+                                    }
+                                }
+                            },
+                            "description": "Up to 30 commands a customer can type after `/`."
+                        }
+                    }
+                },
+                "pin": {
+                    "type": "string",
+                    "pattern": "^[0-9]{6}$",
+                    "description": "Only for `register`. The 6-digit two-step verification PIN, as text."
+                },
+                "customers": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 100,
+                    "items": {
+                        "type": "string"
+                    },
+                    "description": "Only for `block`, `unblock`. Customers' numbers in international format, such as `+15551234567`."
+                }
+            },
+            "required": [
+                "action",
+                "number_id"
+            ],
+            "additionalProperties": true
+        },
+        "annotations": {
+            "title": "Change WhatsApp number settings",
+            "readOnlyHint": false,
+            "destructiveHint": true,
+            "openWorldHint": true
+        },
+        "field": "action",
+        "actions": {
+            "update_settings": {
+                "operation": "updateWhatsappNumberSettings",
+                "method": "PATCH",
+                "path": "/whatsapp/numbers/{number_id}/settings",
+                "path_params": [
+                    "number_id"
+                ],
+                "query_params": [],
+                "header_params": [],
+                "inputs": [
+                    "number_id",
+                    "name",
+                    "agent_replies",
+                    "touches",
+                    "acknowledge_voice_charges",
+                    "automation"
+                ],
+                "required": [
+                    "number_id"
+                ],
+                "sends_field": false
+            },
+            "register": {
+                "operation": "registerWhatsappNumber",
+                "method": "POST",
+                "path": "/whatsapp/numbers/{number_id}/register",
+                "path_params": [
+                    "number_id"
+                ],
+                "query_params": [],
+                "header_params": [],
+                "inputs": [
+                    "number_id",
+                    "pin"
+                ],
+                "required": [
+                    "number_id",
+                    "pin"
+                ],
+                "sends_field": false
+            },
+            "block": {
+                "operation": "blockWhatsappContacts",
+                "method": "POST",
+                "path": "/whatsapp/numbers/{number_id}/blocked",
+                "path_params": [
+                    "number_id"
+                ],
+                "query_params": [],
+                "header_params": [],
+                "inputs": [
+                    "number_id",
+                    "customers"
+                ],
+                "required": [
+                    "customers",
+                    "number_id"
+                ],
+                "sends_field": false
+            },
+            "unblock": {
+                "operation": "unblockWhatsappContacts",
+                "method": "POST",
+                "path": "/whatsapp/numbers/{number_id}/blocked/remove",
+                "path_params": [
+                    "number_id"
+                ],
+                "query_params": [],
+                "header_params": [],
+                "inputs": [
+                    "number_id",
+                    "customers"
+                ],
+                "required": [
+                    "customers",
+                    "number_id"
                 ],
                 "sends_field": false
             }
