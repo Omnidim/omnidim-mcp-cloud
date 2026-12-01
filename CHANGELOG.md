@@ -2,6 +2,13 @@
 
 All notable changes to this project. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.34.0](https://github.com/Omnidim/omnidim-mcp-cloud/compare/v0.33.0...v0.34.0) (2026-12-01)
+
+
+### Added
+
+* regenerate tools (EXPOSURE CHANGE: +4 -0) ([#212](https://github.com/Omnidim/omnidim-mcp-cloud/issues/212)) ([0ce2d44](https://github.com/Omnidim/omnidim-mcp-cloud/commit/0ce2d44e66a7e37d12cb7bb0df8f462d26d2c6cc))
+
 ## [0.33.0](https://github.com/Omnidim/omnidim-mcp-cloud/compare/v0.32.0...v0.33.0) (2026-12-01)
 
 
