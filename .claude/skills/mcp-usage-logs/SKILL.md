@@ -1,0 +1,58 @@
+---
+name: mcp-usage-logs
+description: The structured log lines omnidim-mcp-cloud writes for every MCP request and tool call (mcp_request, tool_call, tool_result, mcp_error, OAuth events, npm telemetry) and how to read them in Grafana Loki. Use when asked what MCP users do, which tools or arguments they use, MCP usage, tracking, analytics, "arg_names", "which fields do users send", a failing tool, or when adding or changing a log field in app/services/dispatcher.py or app/routes/mcp.py.
+---
+
+# MCP usage logs
+
+Every line is JSON (structlog) and lands in Loki under `{service="omni-mcp-cloud"}`. Loki keeps 30 days and a
+query spans at most 31 days. The Grafana board is "MCP cloud" (`/d/mcp-overview`).
+
+## Events
+
+| event | written by | fields |
+|---|---|---|
+| `mcp_request` | `app/routes/mcp.py` | method, protocol_version, uri (resources/read, skills/get), read_only, client_id, client_name, odoo_user_id |
+| `tool_call` | `dispatch_tool` in `app/services/dispatcher.py`, before the upstream request | tool, action, method, path, **arg_names**, **unknown_arg_count**, client_id, client_name, odoo_user_id |
+| `tool_result` | `_log_result` (dispatcher) and `app/services/docs.py` | tool, action, outcome (ok, client_error, server_error, bad_response, timeout, network_error, no_fields, bad_arguments), status, duration_ms, ids |
+| `tool_upstream_5xx` | dispatcher | tool, status, body (first 500 chars of the API's error) |
+| `mcp_error` | `app/routes/mcp.py` | method, tool, code, message, read_only, ids |
+| `mcp_auth_failed`, `tool_call_denied` | `app/routes/mcp.py` | reason / tool |
+| OAuth: `oauth_client_registered`, `authorization_request_created`, `authorization_code_issued`, `tokens_issued`, `token_revoked`, `grant_replaced`, `authorization_request_denied` | `app/services/` | client_id, grant_id |
+| npm package telemetry: `install`, `session_start`, `session_end` (with `tools_called`), `session_crash`, `setup_*` | `app/routes/telemetry.py` | install_id, package_version, os, node |
+
+`tool_call` is not written for `readGuide` and the docs tools (`searchDocs`, `readDoc`); they write only `tool_result`.
+
+## arg_names: what users send, never the values
+
+- `arg_names` is the sorted list of top-level argument names the call sent that the tool's input schema declares
+  (e.g. `["language", "name", "voice"]`), at most 50. Values are never logged.
+- `unknown_arg_count` counts top-level keys the schema does not declare. They are counted, not named, because a key
+  the caller made up can itself carry customer data (a phone number, a name).
+- Nested objects contribute only their top-level key name.
+- Code: `_arg_names` in `app/services/dispatcher.py`; tests: `tests/test_tool_call_arg_names.py`.
+
+## Queries
+
+```logql
+# how often each tool is called with each argument
+sum by (tool, arg_names) (count_over_time({service="omni-mcp-cloud"} |= "\"tool_call\"" | json event, tool, arg_names | event="tool_call" [7d]))
+
+# calls of one tool that set one field
+{service="omni-mcp-cloud"} |= "\"tool_call\"" | json | event="tool_call" | tool="updateAgent" |= "\"voice\""
+
+# calls that sent keys the schema does not know
+{service="omni-mcp-cloud"} |= "\"tool_call\"" | json | event="tool_call" | unknown_arg_count > 0
+```
+
+`arg_names` arrives as a JSON array; Loki's `json` parser flattens it to `arg_names_0`, `arg_names_1`, so to count
+by single field use a line filter on the name (`|= "\"voice\""`) as above.
+
+## Operate
+
+- Verify in prod after a release: run the second query for the last hour and check a line has `arg_names` and
+  no values.
+- Revert: remove `**_arg_names(tool, arguments)` from the `tool_call` call in `dispatch_tool` and delete
+  `_arg_names` and its test file; release as a `fix:`.
+- Adding a field to any line: names and ids only, never tokens, API keys, prompts, phone numbers or request bodies
+  (security baseline). Add a test that the value is absent from the logged line.

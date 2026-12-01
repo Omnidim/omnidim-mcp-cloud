@@ -470,6 +470,12 @@ def _log_result(
     )
 
 
+def _arg_names(tool: dict[str, Any], arguments: dict[str, Any]) -> dict[str, Any]:
+    known = tool["input_schema"].get("properties", {})
+    names = sorted(k for k in arguments if isinstance(k, str) and k in known)
+    return {"arg_names": names[:50], "unknown_arg_count": len(arguments) - len(names)}
+
+
 async def dispatch_tool(
     *,
     name: str,
@@ -494,6 +500,7 @@ async def dispatch_tool(
         action=call.action,
         method=call.method,
         path=call.path,
+        **_arg_names(tool, arguments),
         client_id=token.client_id,
         client_name=token.client_name,
         odoo_user_id=token.odoo_user_id,
