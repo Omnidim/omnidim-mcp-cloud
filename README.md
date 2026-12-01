@@ -59,11 +59,11 @@ Your client asks you to confirm before a tool that places a call, sends a messag
 
 | Area | What your agent can do | Tools |
 |---|---|---|
-| Agents | Build, edit and version voice agents, and set what happens after each call | 13 |
+| Agents | Build, edit, version and publish voice agents, share demo links, read what they remember about callers, and set what happens after each call | 16 |
 | Calls | Place a call, read call logs, transcripts and call events | 4 |
 | Call campaigns | Create, start, pace and retry bulk call campaigns | 15 |
 | Phone numbers | Search, buy, attach and import numbers (Twilio, Exotel, SIP), and see released ones | 10 |
-| Workflows | Build, test and publish post-call workflows | 16 |
+| Workflows | Build, test and publish post-call workflows, and cancel their runs | 17 |
 | Knowledge base | Upload files and attach them to agents | 4 |
 | Voices and providers | Pick voices, models and providers, and manage cloned voices | 8 |
 | Integrations | Connect agents to your APIs and apps | 4 |
@@ -77,13 +77,13 @@ Your client asks you to confirm before a tool that places a call, sends a messag
 
 | Group | Tools |
 |---|---|
-| Agents | `listAgents`, `createAgent`, `getAgent`, `updateAgent`, `deleteAgent`, `listPostCallActions`, `addPostCallAction`, `deletePostCallAction`, `updatePostCallAction`, `listAgentVersions`, `createAgentVersion`, `diffAgentVersion`, `agentVersionActions` |
+| Agents | `listAgents`, `createAgent`, `getAgent`, `updateAgent`, `deleteAgent`, `listPostCallActions`, `addPostCallAction`, `deletePostCallAction`, `updatePostCallAction`, `listAgentVersions`, `createAgentVersion`, `diffAgentVersion`, `agentVersionActions`, `createAgentDemoLink`, `listMemoryCallers`, `getMemoryCaller` |
 | Calls | `dispatchCall`, `listCallLogs`, `getCallLog`, `getCallEvents` |
 | Bulk calls | `fetchBulkCalls`, `createBulkCall`, `addBulkCallContact`, `getBulkCall`, `bulkCallActions`, `listBulkCallLines`, `listBulkCallNumbers`, `addBulkCallNumber`, `setBulkCallNumberActive`, `addBulkCallContacts`, `setBulkCallConcurrency`, `setBulkCallRotation`, `retryBulkCall`, `setBulkCallDailyTimeControl`, `getBulkCallLiveStatus` |
 | Phone numbers | `listPhoneNumbers`, `searchPhoneNumbers`, `purchasePhoneNumber`, `releasePhoneNumber`, `setPhoneNumberAutoRenew`, `phoneNumberAgentActions`, `importTwilioNumber`, `importExotelNumber`, `importSipTrunk`, `listReleasedPhoneNumbers` |
 | WhatsApp | `listWhatsappNumbers`, `importWhatsappNumbers`, `previewWhatsappNumbers`, `getWhatsappNumber`, `getWhatsappNumberSettings`, `whatsappNumberActions`, `listWhatsappBlockedContacts`, `getWhatsappNumberInsights`, `listWhatsappTemplates`, `syncWhatsappTemplates`, `createWhatsappTemplate`, `deleteWhatsappTemplate`, `getWhatsappCalling`, `setWhatsappCalling`, `listWhatsappConversations`, `getWhatsappConversation`, `whatsappConversationActions`, `listWhatsappMessages`, `sendWhatsappMessage`, `getWhatsappMessage`, `listWhatsappOptOuts`, `addWhatsappOptOut`, `liftWhatsappOptOut`, `listWhatsappCampaigns`, `createWhatsappCampaign`, `getWhatsappCampaign`, `listWhatsappCampaignContacts`, `addWhatsappCampaignContacts`, `whatsappCampaignActions` |
 | Knowledge base | `listKnowledgeBaseFiles`, `uploadKnowledgeBaseFile`, `agentKnowledgeBaseActions`, `deleteKnowledgeBaseFile` |
-| Workflows | `listWorkflows`, `createWorkflow`, `getWorkflow`, `editWorkflow`, `validateWorkflow`, `publishWorkflow`, `activateWorkflow`, `deactivateWorkflow`, `testWorkflow`, `listWorkflowExecutions`, `getWorkflowExecution`, `listWorkflowNodeTypes`, `getWorkflowNodeType`, `listWorkflowFieldOptions`, `deleteWorkflow`, `showWorkflow` |
+| Workflows | `listWorkflows`, `createWorkflow`, `getWorkflow`, `editWorkflow`, `validateWorkflow`, `publishWorkflow`, `activateWorkflow`, `deactivateWorkflow`, `testWorkflow`, `listWorkflowExecutions`, `getWorkflowExecution`, `listWorkflowNodeTypes`, `getWorkflowNodeType`, `listWorkflowFieldOptions`, `deleteWorkflow`, `showWorkflow`, `cancelWorkflowExecutions` |
 | Voice cloning | `listClonedVoices`, `getClonedVoice`, `deleteClonedVoice`, `updateClonedVoice`, `regenerateClonedVoiceSample` |
 | Integrations | `listIntegrations`, `createCustomApiIntegration`, `listAgentIntegrations`, `agentIntegrationActions` |
 | Providers | `listProviders`, `listVoices`, `getVoice` |
