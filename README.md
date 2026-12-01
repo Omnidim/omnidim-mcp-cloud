@@ -45,7 +45,7 @@ Want a local server that runs with an API key instead? Use [`@omnidim-ai/mcp-ser
 ## Try these prompts
 
 - "What agents do I have, and which phone numbers are attached to them?"
-- "Build a receptionist agent for a dental clinic that books appointments, then give it a phone number."
+- "Build a receptionist agent for a plumbing company that books repair visits, then give it a phone number."
 - "Call +15550100 with my receptionist agent and show me the transcript when the call ends."
 - "Start a campaign that calls the contacts in this CSV, 5 calls at a time, between 10 AM and 6 PM."
 - "After each call, sort it into booked, callback or not interested, and post the booked ones to Slack."
