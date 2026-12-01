@@ -612,42 +612,211 @@ _TOOLS_JSON = r"""[
     },
     {
         "name": "agentIntegrationActions",
-        "description": "Attach an integration to an agent, or detach it.\n\nSet `action` to pick what to do.\n\n`attach`: Attach an integration to an agent. Attach an integration to an agent.\n\nThe agent can use it on its next call. Integrations already attached stay as\nthey are.\n\n`detach`: Detach an integration from an agent. Remove the integration from the agent. The integration itself is kept and stays available to attach again.",
+        "description": "Attach an integration to an agent, detach it, or edit a custom API integration.\n\nSet `action` to pick what to do.\n\n`update_custom_api`: Edit a custom API integration. Change a custom API integration. Only the fields you send change; agents it\nis attached to use the new settings on their next call. Header values come\nback hidden as `********` from listings: send the real value or leave\n`headers` out. Only the person who created the integration can edit it.\n\n`attach`: Attach an integration to an agent. Attach an integration to an agent.\n\nThe agent can use it on its next call. Integrations already attached stay as\nthey are.\n\n`detach`: Detach an integration from an agent. Remove the integration from the agent. The integration itself is kept and stays available to attach again.",
         "input_schema": {
             "type": "object",
             "properties": {
                 "action": {
                     "type": "string",
                     "enum": [
+                        "update_custom_api",
                         "attach",
                         "detach"
                     ],
-                    "description": "What to do: attach, detach."
-                },
-                "agent_id": {
-                    "type": "integer",
-                    "description": "The ID of the agent."
+                    "description": "What to do: update_custom_api, attach, detach."
                 },
                 "integration_id": {
                     "type": "integer",
-                    "description": "The integration's id, from `listIntegrations` or a create response."
+                    "description": "The ID of the custom API integration."
+                },
+                "name": {
+                    "type": "string",
+                    "description": "Only for `update_custom_api`. A name for the integration."
+                },
+                "description": {
+                    "type": "string",
+                    "description": "Only for `update_custom_api`. What the endpoint does. The agent reads this to decide when to call it."
+                },
+                "url": {
+                    "type": "string",
+                    "format": "uri",
+                    "description": "Only for `update_custom_api`."
+                },
+                "method": {
+                    "type": "string",
+                    "enum": [
+                        "GET",
+                        "POST",
+                        "PUT",
+                        "PATCH",
+                        "DELETE"
+                    ],
+                    "description": "Only for `update_custom_api`."
+                },
+                "headers": {
+                    "type": "array",
+                    "description": "Only for `update_custom_api`. Fixed headers sent on every request. Replaces the whole list.",
+                    "items": {
+                        "type": "object",
+                        "required": [
+                            "key",
+                            "value"
+                        ],
+                        "properties": {
+                            "key": {
+                                "type": "string"
+                            },
+                            "value": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                },
+                "query_params": {
+                    "type": "array",
+                    "description": "Only for `update_custom_api`. Query string parameters. Replaces the whole list.",
+                    "items": {
+                        "type": "object",
+                        "description": "One query or body parameter of a custom API. With `isLLMGenerated`\ntrue the agent fills the value from the conversation, guided by\n`description`. With it false, the text in `description` is sent as a\nfixed value.\n",
+                        "required": [
+                            "key"
+                        ],
+                        "properties": {
+                            "key": {
+                                "type": "string",
+                                "description": "The parameter name your endpoint expects."
+                            },
+                            "description": {
+                                "type": "string",
+                                "description": "What the agent should put here, or the fixed value when `isLLMGenerated` is false."
+                            },
+                            "type": {
+                                "type": "string",
+                                "enum": [
+                                    "string",
+                                    "number",
+                                    "boolean",
+                                    "object",
+                                    "array"
+                                ],
+                                "default": "string"
+                            },
+                            "required": {
+                                "type": "boolean",
+                                "description": "Whether the agent must supply this parameter."
+                            },
+                            "isLLMGenerated": {
+                                "type": "boolean",
+                                "default": true,
+                                "description": "Let the agent fill this value from the conversation."
+                            },
+                            "children": {
+                                "type": "array",
+                                "description": "Nested fields of an `object` or `array` body parameter. Query parameters have no children.",
+                                "items": {
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    }
+                },
+                "body_params": {
+                    "type": "array",
+                    "description": "Only for `update_custom_api`. Request body fields, sent as JSON. Replaces the whole list.",
+                    "items": {
+                        "type": "object",
+                        "description": "One query or body parameter of a custom API. With `isLLMGenerated`\ntrue the agent fills the value from the conversation, guided by\n`description`. With it false, the text in `description` is sent as a\nfixed value.\n",
+                        "required": [
+                            "key"
+                        ],
+                        "properties": {
+                            "key": {
+                                "type": "string",
+                                "description": "The parameter name your endpoint expects."
+                            },
+                            "description": {
+                                "type": "string",
+                                "description": "What the agent should put here, or the fixed value when `isLLMGenerated` is false."
+                            },
+                            "type": {
+                                "type": "string",
+                                "enum": [
+                                    "string",
+                                    "number",
+                                    "boolean",
+                                    "object",
+                                    "array"
+                                ],
+                                "default": "string"
+                            },
+                            "required": {
+                                "type": "boolean",
+                                "description": "Whether the agent must supply this parameter."
+                            },
+                            "isLLMGenerated": {
+                                "type": "boolean",
+                                "default": true,
+                                "description": "Let the agent fill this value from the conversation."
+                            },
+                            "children": {
+                                "type": "array",
+                                "description": "Nested fields of an `object` or `array` body parameter. Query parameters have no children.",
+                                "items": {
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    }
+                },
+                "request_timeout": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Only for `update_custom_api`. Seconds to wait for your endpoint before the agent moves on."
+                },
+                "agent_id": {
+                    "type": "integer",
+                    "description": "Only for `attach`, `detach`. The ID of the agent."
                 }
             },
             "required": [
                 "action",
-                "agent_id",
                 "integration_id"
             ],
             "additionalProperties": true
         },
         "annotations": {
-            "title": "Attach or detach integration",
+            "title": "Attach, detach or edit integration",
             "readOnlyHint": false,
             "destructiveHint": true,
             "openWorldHint": true
         },
         "field": "action",
         "actions": {
+            "update_custom_api": {
+                "operation": "updateCustomApiIntegration",
+                "method": "PATCH",
+                "path": "/integrations/custom-api/{integration_id}",
+                "path_params": [
+                    "integration_id"
+                ],
+                "query_params": [],
+                "header_params": [],
+                "inputs": [
+                    "integration_id",
+                    "name",
+                    "description",
+                    "url",
+                    "method",
+                    "headers",
+                    "query_params",
+                    "body_params",
+                    "request_timeout"
+                ],
+                "required": [
+                    "integration_id"
+                ],
+                "sends_field": false
+            },
             "attach": {
                 "operation": "attachAgentIntegration",
                 "method": "POST",
@@ -779,7 +948,7 @@ _TOOLS_JSON = r"""[
     },
     {
         "name": "agentVersionActions",
-        "description": "Rename, delete or restore one saved version of an agent.\n\nSet `action` to pick what to do.\n\n`rename`: Rename an agent version. Rename a saved version or edit its note. Version history is immutable otherwise; only the name and note can change.\n\n`delete`: Delete an agent version. Delete a saved version.\n\n`restore`: Restore an agent version. Restore a version onto the live agent.\n\nYour current setup is saved first as a backup version, so restoring is\nundoable. Configuration comes back. Knowledge files or integrations deleted\nsince this version was saved can't be re-linked. They are reported in\n`skipped`.",
+        "description": "Publish the agent or one saved version, unpublish it, or rename, delete or restore a saved version.\n\nSet `action` to pick what to do.\n\n`rename`: Rename an agent version. Rename a saved version or edit its note. Version history is immutable otherwise; only the name and note can change.\n\n`delete`: Delete an agent version. Delete a saved version.\n\n`publish_current`: Publish an agent. Publish the agent's current setup. It is saved as a version and callers\nhear exactly that version until the next publish; later edits wait for it.\nNeeds agent versioning on your plan.\n\n`unpublish`: Unpublish an agent. Stop serving a published version. Every edit is live again at once.\n\n`publish`: Publish an agent version. Put one saved version live. Callers hear it until the next publish. Your\nworking draft is not touched.\n\n`restore`: Restore an agent version. Restore a version onto the live agent.\n\nYour current setup is saved first as a backup version, so restoring is\nundoable. Configuration comes back. Knowledge files or integrations deleted\nsince this version was saved can't be re-linked. They are reported in\n`skipped`.",
         "input_schema": {
             "type": "object",
             "properties": {
@@ -788,9 +957,12 @@ _TOOLS_JSON = r"""[
                     "enum": [
                         "rename",
                         "delete",
+                        "publish_current",
+                        "unpublish",
+                        "publish",
                         "restore"
                     ],
-                    "description": "What to do: rename, delete, restore."
+                    "description": "What to do: rename, delete, publish_current, unpublish, publish, restore."
                 },
                 "agent_id": {
                     "type": "integer",
@@ -798,7 +970,7 @@ _TOOLS_JSON = r"""[
                 },
                 "version_number": {
                     "type": "integer",
-                    "description": "The version number, as returned in `version_number` from the list or save endpoints."
+                    "description": "Only for `rename`, `delete`, `publish`, `restore`. The version number, as returned in `version_number` from the list or save endpoints."
                 },
                 "name": {
                     "type": "string",
@@ -813,13 +985,12 @@ _TOOLS_JSON = r"""[
             },
             "required": [
                 "action",
-                "agent_id",
-                "version_number"
+                "agent_id"
             ],
             "additionalProperties": true
         },
         "annotations": {
-            "title": "Rename, delete or restore agent version",
+            "title": "Publish, restore or manage agent versions",
             "readOnlyHint": false,
             "destructiveHint": true,
             "openWorldHint": false
@@ -868,6 +1039,60 @@ _TOOLS_JSON = r"""[
                 ],
                 "sends_field": false
             },
+            "publish_current": {
+                "operation": "publishAgent",
+                "method": "POST",
+                "path": "/agents/{agent_id}/publish",
+                "path_params": [
+                    "agent_id"
+                ],
+                "query_params": [],
+                "header_params": [],
+                "inputs": [
+                    "agent_id"
+                ],
+                "required": [
+                    "agent_id"
+                ],
+                "sends_field": false
+            },
+            "unpublish": {
+                "operation": "unpublishAgent",
+                "method": "POST",
+                "path": "/agents/{agent_id}/unpublish",
+                "path_params": [
+                    "agent_id"
+                ],
+                "query_params": [],
+                "header_params": [],
+                "inputs": [
+                    "agent_id"
+                ],
+                "required": [
+                    "agent_id"
+                ],
+                "sends_field": false
+            },
+            "publish": {
+                "operation": "publishAgentVersion",
+                "method": "POST",
+                "path": "/agents/{agent_id}/versions/{version_number}/publish",
+                "path_params": [
+                    "agent_id",
+                    "version_number"
+                ],
+                "query_params": [],
+                "header_params": [],
+                "inputs": [
+                    "agent_id",
+                    "version_number"
+                ],
+                "required": [
+                    "agent_id",
+                    "version_number"
+                ],
+                "sends_field": false
+            },
             "restore": {
                 "operation": "restoreAgentVersion",
                 "method": "POST",
@@ -892,7 +1117,7 @@ _TOOLS_JSON = r"""[
     },
     {
         "name": "bulkCallActions",
-        "description": "Start, cancel, pause, resume or reschedule a bulk-call campaign, or cancel its scheduled retries.\n\nSet `action` to pick what to do.\n\n`pause`, `resume`, `reschedule`: Bulk call actions. Pause, resume, or reschedule a running campaign.\n\n`cancel`: Cancel bulk call. Cancel a scheduled bulk-call campaign. A campaign that is already running, or is still a draft, is refused.\n\n`start`: Start a draft campaign. Start a campaign that was created with `save_as_draft: true`.\n\nDrafts let you build a campaign over several requests: create it, add\ncontacts in batches, set the number pool, set concurrency, then start\nwhen everything is in place. A campaign that is already running,\nscheduled, or finished cannot be started.\n\n`cancel_retries`: Cancel scheduled retries. Cancel every retry waiting for its scheduled time. Due, queued retries still dial.",
+        "description": "Start, cancel, pause, resume or reschedule a bulk-call campaign, cancel its scheduled retries, or change its auto retry or report variables.\n\nSet `action` to pick what to do.\n\n`pause`, `resume`, `reschedule`: Bulk call actions. Pause, resume, or reschedule a running campaign.\n\n`cancel`: Cancel bulk call. Cancel a scheduled bulk-call campaign. A campaign that is already running, or is still a draft, is refused.\n\n`start`: Start a draft campaign. Start a campaign that was created with `save_as_draft: true`.\n\nDrafts let you build a campaign over several requests: create it, add\ncontacts in batches, set the number pool, set concurrency, then start\nwhen everything is in place. A campaign that is already running,\nscheduled, or finished cannot be started.\n\n`cancel_retries`: Cancel scheduled retries. Cancel every retry waiting for its scheduled time. Due, queued retries still dial.\n\n`update_auto_retry`: Change a campaign's auto retry. Change auto retry after the campaign was created, with the same rules as\n`createBulkCall`'s `retry_config`. Send either `retry_steps`, or\n`retry_limit` with `auto_retry_schedule`, `retry_schedule_days` and\n`retry_schedule_hours`. The change is logged in the campaign's history.\n\n`set_report_variables`: Set a campaign's report variables. Choose which extracted variables the campaign report counts, as free text\nor as a fixed set of values. Replaces the whole list; send `[]` to clear it.",
         "input_schema": {
             "type": "object",
             "properties": {
@@ -904,9 +1129,11 @@ _TOOLS_JSON = r"""[
                         "reschedule",
                         "cancel",
                         "start",
-                        "cancel_retries"
+                        "cancel_retries",
+                        "update_auto_retry",
+                        "set_report_variables"
                     ],
-                    "description": "What to do: pause, resume, reschedule, cancel, start, cancel_retries."
+                    "description": "What to do: pause, resume, reschedule, cancel, start, cancel_retries, update_auto_retry, set_report_variables."
                 },
                 "bulk_call_id": {
                     "type": "integer",
@@ -921,6 +1148,114 @@ _TOOLS_JSON = r"""[
                     "type": "string",
                     "description": "Only for `pause`, `resume`, `reschedule`. IANA timezone for `reschedule`.",
                     "example": "America/New_York"
+                },
+                "auto_retry": {
+                    "type": "boolean",
+                    "description": "Only for `update_auto_retry`. Turn auto retry on or off."
+                },
+                "retry_limit": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 10,
+                    "description": "Only for `update_auto_retry`. How many times to retry a contact. Needed without `retry_steps`."
+                },
+                "auto_retry_schedule": {
+                    "type": "string",
+                    "enum": [
+                        "immediately",
+                        "next_day",
+                        "scheduled_time"
+                    ],
+                    "description": "Only for `update_auto_retry`. When a retry dials. Needed without `retry_steps`."
+                },
+                "retry_schedule_days": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Only for `update_auto_retry`. With `scheduled_time`, days to wait. Needed without `retry_steps`."
+                },
+                "retry_schedule_hours": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Only for `update_auto_retry`. With `scheduled_time`, hours to wait. Needed without `retry_steps`."
+                },
+                "retry_steps": {
+                    "type": "array",
+                    "description": "Only for `update_auto_retry`. One entry per retry, each with its own wait. Replaces `retry_limit` and the schedule.",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "delay": {
+                                "type": "integer"
+                            },
+                            "unit": {
+                                "type": "string",
+                                "enum": [
+                                    "minutes",
+                                    "hours",
+                                    "days"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "retry_on": {
+                    "type": "array",
+                    "description": "Only for `update_auto_retry`. Which call outcomes auto retry calls again.",
+                    "items": {
+                        "type": "string",
+                        "enum": [
+                            "no-answer",
+                            "busy",
+                            "failed",
+                            "cancelled",
+                            "voicemail_detected"
+                        ]
+                    }
+                },
+                "retry_unanswered": {
+                    "type": "string",
+                    "enum": [
+                        "off",
+                        "no_reply",
+                        "no_reply_or_short",
+                        "model"
+                    ],
+                    "description": "Only for `update_auto_retry`. Which connected calls with no conversation are also retried. `off` retries none."
+                },
+                "retry_unanswered_max_seconds": {
+                    "type": "integer",
+                    "description": "Only for `update_auto_retry`. Under `no_reply_or_short`, a call this long or shorter (in seconds) counts as unanswered."
+                },
+                "variable_config": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "required": [
+                            "variable_name"
+                        ],
+                        "properties": {
+                            "variable_name": {
+                                "type": "string",
+                                "description": "The extracted variable's name, as set on the agent."
+                            },
+                            "variable_type": {
+                                "type": "string",
+                                "enum": [
+                                    "text",
+                                    "enum"
+                                ],
+                                "default": "text"
+                            },
+                            "enum_values": {
+                                "type": "array",
+                                "items": {
+                                    "type": "string"
+                                },
+                                "description": "With `enum`, the values to count."
+                            }
+                        }
+                    },
+                    "description": "Only for `set_report_variables`."
                 }
             },
             "required": [
@@ -1044,7 +1379,93 @@ _TOOLS_JSON = r"""[
                     "bulk_call_id"
                 ],
                 "sends_field": false
+            },
+            "update_auto_retry": {
+                "operation": "updateBulkCallAutoRetry",
+                "method": "PUT",
+                "path": "/calls/bulk_call/{bulk_call_id}/auto_retry",
+                "path_params": [
+                    "bulk_call_id"
+                ],
+                "query_params": [],
+                "header_params": [],
+                "inputs": [
+                    "bulk_call_id",
+                    "auto_retry",
+                    "retry_limit",
+                    "auto_retry_schedule",
+                    "retry_schedule_days",
+                    "retry_schedule_hours",
+                    "retry_steps",
+                    "retry_on",
+                    "retry_unanswered",
+                    "retry_unanswered_max_seconds"
+                ],
+                "required": [
+                    "auto_retry",
+                    "bulk_call_id"
+                ],
+                "sends_field": false
+            },
+            "set_report_variables": {
+                "operation": "updateBulkCallReportVariables",
+                "method": "PUT",
+                "path": "/calls/bulk_call/{bulk_call_id}/report_variables",
+                "path_params": [
+                    "bulk_call_id"
+                ],
+                "query_params": [],
+                "header_params": [],
+                "inputs": [
+                    "bulk_call_id",
+                    "variable_config"
+                ],
+                "required": [
+                    "bulk_call_id",
+                    "variable_config"
+                ],
+                "sends_field": false
             }
+        }
+    },
+    {
+        "name": "cancelWorkflowExecutions",
+        "description": "Cancel workflow runs. Stop runs of this workflow that are `running` or `waiting`, one or many.\nFinished runs are skipped. Steps that already ran are not undone: a sent\nmessage stays sent.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "workflow_id": {
+                    "type": "integer",
+                    "description": "Id of the workflow."
+                },
+                "execution_ids": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 100,
+                    "items": {
+                        "type": "integer"
+                    },
+                    "description": "Run ids from `listWorkflowExecutions`."
+                }
+            },
+            "required": [
+                "execution_ids",
+                "workflow_id"
+            ],
+            "additionalProperties": true
+        },
+        "method": "POST",
+        "path": "/workflows/{workflow_id}/executions/cancel",
+        "path_params": [
+            "workflow_id"
+        ],
+        "query_params": [],
+        "header_params": [],
+        "annotations": {
+            "title": "Cancel workflow runs",
+            "readOnlyHint": false,
+            "destructiveHint": true,
+            "openWorldHint": false
         }
     },
     {
@@ -1491,6 +1912,45 @@ _TOOLS_JSON = r"""[
         ],
         "annotations": {
             "title": "Create agent",
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "openWorldHint": false
+        }
+    },
+    {
+        "name": "createAgentDemoLink",
+        "description": "Create a demo link for an agent. Make a public page where anyone with the link can talk to the agent, the\ndashboard's Share Demo. Share `page_url`. Only for your organization's own agents.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "agent_id": {
+                    "type": "integer",
+                    "description": "The ID of the agent."
+                },
+                "name": {
+                    "type": "string",
+                    "description": "The page title visitors see."
+                },
+                "description": {
+                    "type": "string",
+                    "description": "A line under the title."
+                }
+            },
+            "required": [
+                "agent_id",
+                "name"
+            ],
+            "additionalProperties": true
+        },
+        "method": "POST",
+        "path": "/agents/{agent_id}/demo_links",
+        "path_params": [
+            "agent_id"
+        ],
+        "query_params": [],
+        "header_params": [],
+        "annotations": {
+            "title": "Create agent demo link",
             "readOnlyHint": false,
             "destructiveHint": false,
             "openWorldHint": false
@@ -3338,6 +3798,36 @@ _TOOLS_JSON = r"""[
         }
     },
     {
+        "name": "getMemoryCaller",
+        "description": "Get what is remembered about a caller. One caller and what each memory pool knows about them: the profile, the\nrecent conversations, and `block_preview`, the exact text agents on that\npool are given when this person next calls.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "caller_id": {
+                    "type": "integer",
+                    "description": "The caller's `id` from `listMemoryCallers`."
+                }
+            },
+            "required": [
+                "caller_id"
+            ],
+            "additionalProperties": true
+        },
+        "method": "GET",
+        "path": "/caller_memory/callers/{caller_id}",
+        "path_params": [
+            "caller_id"
+        ],
+        "query_params": [],
+        "header_params": [],
+        "annotations": {
+            "title": "Get caller memory",
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "openWorldHint": false
+        }
+    },
+    {
         "name": "getPlanAndAddons",
         "description": "Get plan and add-ons. Read your organization's plan: its status and renewal or expiry date,\nyour concurrency add-ons, your concurrency limit, which plan features\nyou have, and the phone numbers that renew in the next 14 days with\nwhether your balance covers each renewal. It also says when your\norganization was created, whether it is paid, and how many calls it\nmade in the last 7 and 30 days.\n\nYour balance and rates are on Get account balance.\n\nThe API key's user needs Billing access in your organization. If\nyou get a `403`, an administrator can grant it when Billing is\nenabled for your organization. When it is not, contact support.",
         "input_schema": {
@@ -4473,6 +4963,49 @@ _TOOLS_JSON = r"""[
         "header_params": [],
         "annotations": {
             "title": "List knowledge base files",
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "openWorldHint": false
+        }
+    },
+    {
+        "name": "listMemoryCallers",
+        "description": "List remembered callers. The people your agents remember, 50 at a time, with which memory pools\nremember each one. Read one with `getMemoryCaller`. Needs caller memory on\nyour plan and the Caller memory role.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "q": {
+                    "type": "string",
+                    "description": "Part of a phone number or email address."
+                },
+                "conflicts": {
+                    "type": "string",
+                    "enum": [
+                        "true"
+                    ],
+                    "description": "`true` lists only callers whose number and email point at different people."
+                },
+                "offset": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 10000,
+                    "default": 0,
+                    "description": "How many callers to skip."
+                }
+            },
+            "additionalProperties": true
+        },
+        "method": "GET",
+        "path": "/caller_memory/callers",
+        "path_params": [],
+        "query_params": [
+            "q",
+            "conflicts",
+            "offset"
+        ],
+        "header_params": [],
+        "annotations": {
+            "title": "List remembered callers",
             "readOnlyHint": true,
             "destructiveHint": false,
             "openWorldHint": false
