@@ -5,7 +5,7 @@ description: The structured log lines omnidim-mcp-cloud writes for every MCP req
 
 # MCP usage logs
 
-Every line is JSON (structlog) and lands in Loki under `{service="omni-mcp-cloud"}`. Loki keeps 30 days and a
+Every line is JSON (structlog) and lands in Loki under `{service="omni-mcp-cloud"}`. Loki keeps these lines 90 days (omni-observability PR #105; 30 days before it) and a
 query spans at most 31 days. The Grafana board is "MCP cloud" (`/d/mcp-overview`).
 
 ## Events
