@@ -29,16 +29,16 @@ async def test_connect_phone_number_is_listed_as_read_only(client: AsyncClient) 
 
 
 @pytest.mark.parametrize(
-    ("provider", "path"),
+    ("provider", "path", "list_tool"),
     [
-        ("twilio", "/phone-numbers?import=twilio"),
-        ("exotel", "/phone-numbers?import=exotel"),
-        ("sip_trunk", "/phone-numbers?import=sip_trunk"),
-        ("whatsapp", "/whatsapp/connect"),
+        ("twilio", "/phone-numbers?import=twilio", "listPhoneNumbers"),
+        ("exotel", "/phone-numbers?import=exotel", "listPhoneNumbers"),
+        ("sip_trunk", "/phone-numbers?import=sip_trunk", "listPhoneNumbers"),
+        ("whatsapp", "/whatsapp/connect", "listWhatsappNumbers"),
     ],
 )
 async def test_connect_phone_number_returns_the_dashboard_link(
-    client: AsyncClient, provider: str, path: str
+    client: AsyncClient, provider: str, path: str, list_tool: str
 ) -> None:
     body = await _rpc(
         client, "tools/call", {"name": "connectPhoneNumber", "arguments": {"provider": provider}}
@@ -47,6 +47,7 @@ async def test_connect_phone_number_returns_the_dashboard_link(
     text = body["result"]["content"][0]["text"]
     assert body["result"]["isError"] is False
     assert f"{get_settings().dashboard_base_url.rstrip('/')}{path}" in text
+    assert f"`{list_tool}`" in text
 
 
 async def test_connect_phone_number_refuses_an_unknown_provider(client: AsyncClient) -> None:
@@ -58,7 +59,7 @@ async def test_connect_phone_number_refuses_an_unknown_provider(client: AsyncCli
     assert "twilio" in body["error"]["message"]
 
 
-_SECRET_INPUT = re.compile(r"(password|secret|token|api_key)$", re.IGNORECASE)
+_SECRET_INPUT = re.compile(r"(password|secret|token|api_key|^pin|^headers)$", re.IGNORECASE)
 
 
 def _secret_inputs(node: Any, path: str) -> list[str]:

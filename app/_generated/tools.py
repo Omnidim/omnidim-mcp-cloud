@@ -653,25 +653,6 @@ _TOOLS_JSON = r"""[
                     ],
                     "description": "Only for `update_custom_api`."
                 },
-                "headers": {
-                    "type": "array",
-                    "description": "Only for `update_custom_api`. Fixed headers sent on every request. Replaces the whole list.",
-                    "items": {
-                        "type": "object",
-                        "required": [
-                            "key",
-                            "value"
-                        ],
-                        "properties": {
-                            "key": {
-                                "type": "string"
-                            },
-                            "value": {
-                                "type": "string"
-                            }
-                        }
-                    }
-                },
                 "query_params": {
                     "type": "array",
                     "description": "Only for `update_custom_api`. Query string parameters. Replaces the whole list.",
@@ -807,7 +788,6 @@ _TOOLS_JSON = r"""[
                     "description",
                     "url",
                     "method",
-                    "headers",
                     "query_params",
                     "body_params",
                     "request_timeout"
@@ -2413,25 +2393,6 @@ _TOOLS_JSON = r"""[
                         "PATCH",
                         "DELETE"
                     ]
-                },
-                "headers": {
-                    "type": "array",
-                    "description": "Fixed headers sent on every request.",
-                    "items": {
-                        "type": "object",
-                        "required": [
-                            "key",
-                            "value"
-                        ],
-                        "properties": {
-                            "key": {
-                                "type": "string"
-                            },
-                            "value": {
-                                "type": "string"
-                            }
-                        }
-                    }
                 },
                 "query_params": {
                     "type": "array",
@@ -7560,7 +7521,7 @@ _TOOLS_JSON = r"""[
     },
     {
         "name": "whatsappNumberActions",
-        "description": "Change a WhatsApp number's settings, register it with Meta, or block and unblock contacts on WhatsApp.\n\nSet `action` to pick what to do.\n\n`update_settings`: Update number settings. Change any of a number's name, agent replies, reply touches, and welcome\nprompts and commands. Only the fields you send change.\n\n`automation` replaces both lists at Meta: send the full lists you want,\nand empty lists to clear them. Meta Cloud numbers only. When Meta refuses\nit, nothing else changes either.\n\nTurning `voice` on is billed per second of audio: the first try returns\n`400 voice_charges_not_acknowledged` with the rate in `voice_billing`.\nShow the rate, then send again with `acknowledge_voice_charges: true`.\n\n`register`: Register number with Meta. Register a Meta Cloud number with the WhatsApp Cloud API using its\n6-digit two-step verification PIN. This fixes health error 141000 and\nsend error 133010.\n\nIf two-step verification was never turned on for this number, this PIN\nbecomes its PIN: tell the customer to keep it.\n\n`block`: Block contacts. Block up to 100 contacts on WhatsApp for this number, so they cannot\nmessage it and it cannot message them. Meta Cloud numbers only.\n`failed` lists the ones WhatsApp did not block.\n\n`unblock`: Unblock contacts. Unblock up to 100 contacts on WhatsApp for this number. Meta Cloud numbers only.",
+        "description": "Change a WhatsApp number's settings, or block and unblock contacts on WhatsApp.\n\nSet `action` to pick what to do.\n\n`update_settings`: Update number settings. Change any of a number's name, agent replies, reply touches, and welcome\nprompts and commands. Only the fields you send change.\n\n`automation` replaces both lists at Meta: send the full lists you want,\nand empty lists to clear them. Meta Cloud numbers only. When Meta refuses\nit, nothing else changes either.\n\nTurning `voice` on is billed per second of audio: the first try returns\n`400 voice_charges_not_acknowledged` with the rate in `voice_billing`.\nShow the rate, then send again with `acknowledge_voice_charges: true`.\n\n`block`: Block contacts. Block up to 100 contacts on WhatsApp for this number, so they cannot\nmessage it and it cannot message them. Meta Cloud numbers only.\n`failed` lists the ones WhatsApp did not block.\n\n`unblock`: Unblock contacts. Unblock up to 100 contacts on WhatsApp for this number. Meta Cloud numbers only.",
         "input_schema": {
             "type": "object",
             "properties": {
@@ -7568,11 +7529,10 @@ _TOOLS_JSON = r"""[
                     "type": "string",
                     "enum": [
                         "update_settings",
-                        "register",
                         "block",
                         "unblock"
                     ],
-                    "description": "What to do: update_settings, register, block, unblock."
+                    "description": "What to do: update_settings, block, unblock."
                 },
                 "number_id": {
                     "type": "integer",
@@ -7657,11 +7617,6 @@ _TOOLS_JSON = r"""[
                         }
                     }
                 },
-                "pin": {
-                    "type": "string",
-                    "pattern": "^[0-9]{6}$",
-                    "description": "Only for `register`. The 6-digit two-step verification PIN, as text."
-                },
                 "customers": {
                     "type": "array",
                     "minItems": 1,
@@ -7705,25 +7660,6 @@ _TOOLS_JSON = r"""[
                 ],
                 "required": [
                     "number_id"
-                ],
-                "sends_field": false
-            },
-            "register": {
-                "operation": "registerWhatsappNumber",
-                "method": "POST",
-                "path": "/whatsapp/numbers/{number_id}/register",
-                "path_params": [
-                    "number_id"
-                ],
-                "query_params": [],
-                "header_params": [],
-                "inputs": [
-                    "number_id",
-                    "pin"
-                ],
-                "required": [
-                    "number_id",
-                    "pin"
                 ],
                 "sends_field": false
             },

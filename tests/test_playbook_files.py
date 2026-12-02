@@ -20,7 +20,7 @@ from app.procedures import (
 
 SKILLS = Path(__file__).resolve().parents[1] / "app" / "vendor" / "omnidim-skills"
 SERVED_TOOLS = {t["name"] for t in (*TOOLS, *EXTRA_TOOLS)}
-NOT_TOOLS = {"requestBody"}
+NOT_TOOLS = {"requestBody", "eKYC", "fullConversation", "isLLMGenerated"}
 
 
 def _frontmatter(text: str) -> tuple[dict[str, str], str]:
@@ -110,7 +110,7 @@ def test_skill_frontmatter_follows_the_agent_skills_spec(skill: str) -> None:
 
 def test_every_tool_a_skill_names_is_served() -> None:
     text = "".join(p.read_text() for p in SKILLS.rglob("*.md"))
-    named = set(re.findall(r"`([a-z]+[A-Z][A-Za-z]*)`", text)) - NOT_TOOLS
+    named = set(re.findall(r"(?<![\w.\-/])([a-z]+[A-Z][A-Za-z]*)(?![\w\-])", text)) - NOT_TOOLS
     assert named
     assert named <= SERVED_TOOLS, f"unknown tools: {sorted(named - SERVED_TOOLS)}"
 
