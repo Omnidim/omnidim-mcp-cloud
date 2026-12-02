@@ -1682,8 +1682,8 @@ _TOOLS_JSON = r"""[
                         "speech_speed": {
                             "type": "number",
                             "minimum": 0.5,
-                            "maximum": 2,
-                            "default": 1,
+                            "maximum": 2.0,
+                            "default": 1.0,
                             "description": "Playback speed multiplier for the agent's voice. 1.0 is normal speed."
                         }
                     }
@@ -2108,7 +2108,7 @@ _TOOLS_JSON = r"""[
                         },
                         "health_threshold": {
                             "type": "number",
-                            "default": 30,
+                            "default": 30.0,
                             "description": "Health score below which a number is rotated away from.\nUsed by `cpr_threshold` and `both`.\n"
                         },
                         "fallback": {
@@ -4268,223 +4268,6 @@ _TOOLS_JSON = r"""[
         }
     },
     {
-        "name": "importExotelNumber",
-        "description": "Import Exotel number. Import an Exotel number by providing your Exotel credentials.",
-        "input_schema": {
-            "type": "object",
-            "properties": {
-                "exotel_phone_number": {
-                    "type": "string",
-                    "description": "Exotel phone number in E.164 format.",
-                    "example": "+919876543210"
-                },
-                "exotel_api_key": {
-                    "type": "string",
-                    "description": "Your Exotel API key."
-                },
-                "exotel_api_token": {
-                    "type": "string",
-                    "description": "Your Exotel API token."
-                },
-                "exotel_subdomain": {
-                    "type": "string",
-                    "description": "Your Exotel subdomain (e.g. `your-account.in.exotel.com`)."
-                },
-                "exotel_account_sid": {
-                    "type": "string",
-                    "description": "Your Exotel account SID."
-                },
-                "exotel_app_id": {
-                    "type": "string",
-                    "description": "The Exotel App ID configured for the bot."
-                },
-                "name": {
-                    "type": "string",
-                    "description": "Optional friendly name for the imported number."
-                }
-            },
-            "required": [
-                "exotel_account_sid",
-                "exotel_api_key",
-                "exotel_api_token",
-                "exotel_app_id",
-                "exotel_phone_number",
-                "exotel_subdomain"
-            ],
-            "additionalProperties": true
-        },
-        "method": "POST",
-        "path": "/phone_number/import/exotel",
-        "path_params": [],
-        "query_params": [],
-        "header_params": [],
-        "annotations": {
-            "title": "Import Exotel number",
-            "readOnlyHint": false,
-            "destructiveHint": false,
-            "openWorldHint": false
-        }
-    },
-    {
-        "name": "importSipTrunk",
-        "description": "Import SIP trunk. Import a phone number associated with a SIP trunk.",
-        "input_schema": {
-            "type": "object",
-            "properties": {
-                "phone_number": {
-                    "type": "string",
-                    "description": "Phone number in E.164 format (starting with `+`).",
-                    "example": "+12025550123"
-                },
-                "sip_host": {
-                    "type": "string",
-                    "description": "SIP server hostname or IP.",
-                    "example": "sip.yourprovider.com"
-                },
-                "sip_trunk_name": {
-                    "type": "string",
-                    "description": "Name for this SIP trunk (must be unique within your account)."
-                },
-                "name": {
-                    "type": "string",
-                    "description": "Optional friendly name for the imported number."
-                },
-                "sip_port": {
-                    "type": "integer",
-                    "default": 5060,
-                    "description": "SIP server port."
-                },
-                "sip_username": {
-                    "type": "string",
-                    "description": "SIP authentication username."
-                },
-                "sip_password": {
-                    "type": "string",
-                    "format": "password",
-                    "description": "SIP authentication password."
-                },
-                "sip_dial_prefix": {
-                    "type": "string",
-                    "description": "Digits added in front of every number dialed through this trunk. See `sip_strip_country_code` for how it combines with the country code."
-                },
-                "sip_strip_country_code": {
-                    "type": "boolean",
-                    "description": "When true, the country code is removed from every number dialed through this trunk. When omitted and `sip_dial_prefix` is set, the country code is removed, so send `false` to keep it."
-                },
-                "sip_strip_plus": {
-                    "type": "boolean",
-                    "description": "When true, strips the leading `+` from the dialed number."
-                }
-            },
-            "required": [
-                "phone_number",
-                "sip_host",
-                "sip_trunk_name"
-            ],
-            "additionalProperties": true
-        },
-        "method": "POST",
-        "path": "/phone_number/import/sip",
-        "path_params": [],
-        "query_params": [],
-        "header_params": [],
-        "annotations": {
-            "title": "Import SIP trunk",
-            "readOnlyHint": false,
-            "destructiveHint": false,
-            "openWorldHint": false
-        }
-    },
-    {
-        "name": "importTwilioNumber",
-        "description": "Import Twilio number. Import an existing Twilio number by providing your Twilio credentials.",
-        "input_schema": {
-            "type": "object",
-            "properties": {
-                "phone_number": {
-                    "type": "string",
-                    "description": "Phone number in E.164 format (starting with `+`).",
-                    "example": "+12025550123"
-                },
-                "account_sid": {
-                    "type": "string",
-                    "description": "Your Twilio account SID."
-                },
-                "account_token": {
-                    "type": "string",
-                    "description": "Your Twilio auth token."
-                },
-                "name": {
-                    "type": "string",
-                    "description": "Optional friendly name for the imported number."
-                }
-            },
-            "required": [
-                "account_sid",
-                "account_token",
-                "phone_number"
-            ],
-            "additionalProperties": true
-        },
-        "method": "POST",
-        "path": "/phone_number/import/twilio",
-        "path_params": [],
-        "query_params": [],
-        "header_params": [],
-        "annotations": {
-            "title": "Import Twilio number",
-            "readOnlyHint": false,
-            "destructiveHint": false,
-            "openWorldHint": false
-        }
-    },
-    {
-        "name": "importWhatsappNumbers",
-        "description": "Connect WhatsApp numbers. Connect numbers from your WhatsApp Business Account with your Meta access\ntoken.\n\nList the numbers first with [Preview\nnumbers](/docs/api-reference/whatsapp/previewWhatsappNumbers), then pass the\nids you want.\n\nThe token must never expire and must carry both\n`whatsapp_business_management` and `whatsapp_business_messaging`. A system\nuser token does. Add `app_secret` to receive replies. Without it the number\ncan send but not receive.\n\nConnecting a number again updates it. Send a new `access_token` or\n`app_secret` to change either. One number failing does not stop the others.\nIt is listed in `failed` with the reason.",
-        "input_schema": {
-            "type": "object",
-            "properties": {
-                "waba_id": {
-                    "type": "string",
-                    "description": "Your WhatsApp Business Account id, from WhatsApp Manager."
-                },
-                "access_token": {
-                    "type": "string",
-                    "description": "A Meta access token that never expires, with both WhatsApp permissions. Stored, never returned."
-                },
-                "phone_number_ids": {
-                    "type": "array",
-                    "minItems": 1,
-                    "items": {
-                        "type": "string"
-                    },
-                    "description": "Meta's ids for the numbers to connect, as Preview numbers lists them."
-                },
-                "app_secret": {
-                    "type": "string",
-                    "description": "Your Meta app's secret. Turns on replies. Stored, never returned."
-                }
-            },
-            "required": [
-                "access_token",
-                "phone_number_ids",
-                "waba_id"
-            ],
-            "additionalProperties": true
-        },
-        "method": "POST",
-        "path": "/whatsapp/numbers",
-        "path_params": [],
-        "query_params": [],
-        "header_params": [],
-        "annotations": {
-            "title": "Import WhatsApp numbers",
-            "readOnlyHint": false,
-            "destructiveHint": true,
-            "openWorldHint": true
-        }
-    },
-    {
         "name": "liftWhatsappOptOut",
         "description": "Lift a block. Lift a block you added, or a marketing block made in WhatsApp.\n\nThe entry stays in the list with `active: false`. You cannot lift a\ncustomer's own STOP over the API. The customer must lift it in WhatsApp or\nmessage you again.",
         "input_schema": {
@@ -6016,39 +5799,6 @@ _TOOLS_JSON = r"""[
         }
     },
     {
-        "name": "previewWhatsappNumbers",
-        "description": "Preview numbers to connect. List the numbers on your WhatsApp Business Account with their health.\nConnects nothing.\n\nThe access token is checked first, against the same rules as connecting, so\na preview that passes can connect.\n\nFix a number with `needs_migration` or `needs_registration` in WhatsApp\nManager before you connect it, or its sends fail.",
-        "input_schema": {
-            "type": "object",
-            "properties": {
-                "waba_id": {
-                    "type": "string",
-                    "description": "Your WhatsApp Business Account id, from WhatsApp Manager."
-                },
-                "access_token": {
-                    "type": "string",
-                    "description": "A Meta access token that never expires, with both WhatsApp permissions."
-                }
-            },
-            "required": [
-                "access_token",
-                "waba_id"
-            ],
-            "additionalProperties": true
-        },
-        "method": "POST",
-        "path": "/whatsapp/numbers/preview",
-        "path_params": [],
-        "query_params": [],
-        "header_params": [],
-        "annotations": {
-            "title": "Preview WhatsApp numbers to import",
-            "readOnlyHint": true,
-            "destructiveHint": false,
-            "openWorldHint": false
-        }
-    },
-    {
         "name": "publishWorkflow",
         "description": "Publish a workflow. Make the draft the live version.\n\nReal events then run it, unless the workflow is paused. Publish is refused\nwhile the draft has errors, so run `validateWorkflow` first. Ask the user\nbefore you publish.",
         "input_schema": {
@@ -7010,8 +6760,8 @@ _TOOLS_JSON = r"""[
                         "speech_speed": {
                             "type": "number",
                             "minimum": 0.5,
-                            "maximum": 2,
-                            "default": 1,
+                            "maximum": 2.0,
+                            "default": 1.0,
                             "description": "Playback speed multiplier for the agent's voice. 1.0 is normal speed."
                         }
                     }

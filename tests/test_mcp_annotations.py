@@ -104,7 +104,6 @@ def test_messaging_and_outside_url_tools_are_destructive_and_open_world() -> Non
         "sendWhatsappMessage",
         "whatsappCampaignActions",
         "addWhatsappCampaignContacts",
-        "importWhatsappNumbers",
         "agentIntegrationActions",
     ):
         a = tool_annotations(name, "POST")
@@ -120,10 +119,6 @@ def test_opt_out_lift_cancel_and_auto_renew_are_destructive() -> None:
         a = tool_annotations(name, "POST")
         assert a["destructiveHint"] is True, name
         assert a["openWorldHint"] is False, name
-
-
-def test_whatsapp_import_preview_is_read_only() -> None:
-    assert tool_annotations("previewWhatsappNumbers", "POST")["readOnlyHint"] is True
 
 
 def test_phone_number_search_is_read_only() -> None:
