@@ -3,7 +3,8 @@ from __future__ import annotations
 import base64
 import json
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from enum import Enum
 from typing import Annotated, Any
 
 import structlog
@@ -30,6 +31,7 @@ from app.services.docs import DOCS_TOOL_NAMES, call_docs_tool
 from app.services.guides import read_guide
 from app.skills import SKILLS_EXTENSION, read_skill_file, skill_entries, skill_entry
 from app.tool_hints import tool_description, tool_meta
+from app.tool_search import LITE_TOOL_NAMES, LITE_TOOLS, describe, search
 
 router = APIRouter(tags=["mcp"])
 log = structlog.get_logger()
@@ -52,6 +54,18 @@ INSTRUCTIONS = (
     "fits, read `omnidim://guide/routing` with `readGuide`. "
     + DEMO_OFFER_RULE
 )
+
+
+LITE_INSTRUCTIONS = (
+    "This endpoint shows three tools: searchTools, describeTool and runTool. Every tool "
+    "named below runs through runTool. "
+)
+
+
+class Surface(Enum):
+    FULL = "full"
+    READ_ONLY = "read_only"
+    LITE = "lite"
 
 
 def _result(req_id: object, result: Any) -> dict[str, Any]:
@@ -111,7 +125,7 @@ async def mcp_endpoint(
     factory: Annotated[async_sessionmaker[AsyncSession], Depends(get_session_factory)],
     authorization: Annotated[str | None, Header(alias="Authorization")] = None,
 ) -> Response:
-    return await _serve(request, factory, authorization, read_only=False)
+    return await _serve(request, factory, authorization, Surface.FULL)
 
 
 @router.post("/mcp/readonly")
@@ -120,15 +134,23 @@ async def mcp_readonly_endpoint(
     factory: Annotated[async_sessionmaker[AsyncSession], Depends(get_session_factory)],
     authorization: Annotated[str | None, Header(alias="Authorization")] = None,
 ) -> Response:
-    return await _serve(request, factory, authorization, read_only=True)
+    return await _serve(request, factory, authorization, Surface.READ_ONLY)
+
+
+@router.post("/mcp/lite")
+async def mcp_lite_endpoint(
+    request: Request,
+    factory: Annotated[async_sessionmaker[AsyncSession], Depends(get_session_factory)],
+    authorization: Annotated[str | None, Header(alias="Authorization")] = None,
+) -> Response:
+    return await _serve(request, factory, authorization, Surface.LITE)
 
 
 async def _serve(
     request: Request,
     factory: async_sessionmaker[AsyncSession],
     authorization: str | None,
-    *,
-    read_only: bool,
+    surface: Surface,
 ) -> Response:
     try:
         async with factory() as session:
@@ -137,13 +159,13 @@ async def _serve(
         log.info("mcp_auth_failed", reason=exc.description)
         return _bearer_challenge(exc)
 
-    response = await _answer(request, token, read_only=read_only)
-    await _log_error(request, response, token, read_only=read_only)
+    response = await _answer(request, token, surface)
+    await _log_error(request, response, token, surface)
     return response
 
 
 async def _log_error(
-    request: Request, response: Response, token: ResolvedToken, *, read_only: bool
+    request: Request, response: Response, token: ResolvedToken, surface: Surface
 ) -> None:
     if not response.body:
         return
@@ -165,7 +187,8 @@ async def _log_error(
         tool=str(params.get("name"))[:100] if method == "tools/call" else None,
         code=error.get("code"),
         message=str(error.get("message"))[:200],
-        read_only=read_only,
+        read_only=surface is Surface.READ_ONLY,
+        surface=surface.value,
         client_id=token.client_id,
         client_name=token.client_name,
         odoo_user_id=token.odoo_user_id,
@@ -247,8 +270,12 @@ def _header_mismatch(
 class Call:
     params: dict[str, Any]
     token: ResolvedToken
-    read_only: bool
+    surface: Surface
     modern: bool
+
+    @property
+    def read_only(self) -> bool:
+        return self.surface is Surface.READ_ONLY
 
     @property
     def operator(self) -> bool:
@@ -267,7 +294,7 @@ async def _initialize(call: Call) -> dict[str, Any]:
         "protocolVersion": PROTOCOL_VERSION,
         "serverInfo": SERVER_INFO,
         "capabilities": _CAPABILITIES,
-        "instructions": INSTRUCTIONS,
+        "instructions": _instructions(call),
     }
 
 
@@ -275,16 +302,44 @@ async def _discover(call: Call) -> dict[str, Any]:
     return {
         "supportedVersions": SUPPORTED_VERSIONS,
         "capabilities": {**_CAPABILITIES, "extensions": {SKILLS_EXTENSION: {}}},
-        "instructions": INSTRUCTIONS,
+        "instructions": _instructions(call),
     }
+
+
+def _instructions(call: Call) -> str:
+    return LITE_INSTRUCTIONS + INSTRUCTIONS if call.surface is Surface.LITE else INSTRUCTIONS
 
 
 async def _ping(call: Call) -> dict[str, Any]:
     return {}
 
 
+def _usable_tools(call: Call) -> list[dict[str, Any]]:
+    return _tools_for_listing(call.read_only or call.scope_read_only, call.operator)
+
+
 async def _list_tools(call: Call) -> dict[str, Any]:
-    return {"tools": _tools_for_listing(call.read_only or call.scope_read_only, call.operator)}
+    if call.surface is Surface.LITE:
+        return {"tools": LITE_TOOLS}
+    return {"tools": _usable_tools(call)}
+
+
+def _text_result(payload: dict[str, Any]) -> dict[str, Any]:
+    return {"content": [{"type": "text", "text": json.dumps(payload)}], "isError": False}
+
+
+async def _call_lite_tool(tool_name: str, arguments: dict[str, Any], call: Call) -> dict[str, Any]:
+    if tool_name == "searchTools":
+        query = arguments.get("query")
+        return _text_result(search(_usable_tools(call), query if isinstance(query, str) else ""))
+    name = arguments.get("name")
+    if tool_name == "describeTool":
+        found = describe(_usable_tools(call), name) if isinstance(name, str) else None
+        if found is None:
+            raise RpcError(-32602, f"unknown tool: {name}")
+        return _text_result(found)
+    inner = {"name": name, "arguments": arguments.get("arguments")}
+    return await _call_tool(replace(call, params=inner, surface=Surface.FULL))
 
 
 def _refuse_tool(tool_name: str, call: Call) -> None:
@@ -314,6 +369,8 @@ async def _call_tool(call: Call) -> dict[str, Any]:
     arguments = call.params.get("arguments") or {}
     if not isinstance(tool_name, str) or not isinstance(arguments, dict):
         raise RpcError(-32602, "tools/call requires name (str) + arguments (object)")
+    if call.surface is Surface.LITE and tool_name in LITE_TOOL_NAMES:
+        return await _call_lite_tool(tool_name, arguments, call)
     tool_name, arguments = unfold(tool_name, arguments)
     _refuse_tool(tool_name, call)
     try:
@@ -434,7 +491,7 @@ async def _answer_modern(
     return JSONResponse(content=_result(req_id, shaped))
 
 
-async def _answer(request: Request, token: ResolvedToken, *, read_only: bool) -> Response:
+async def _answer(request: Request, token: ResolvedToken, surface: Surface) -> Response:
     try:
         body = await request.json()
     except ValueError:
@@ -472,7 +529,8 @@ async def _answer(request: Request, token: ResolvedToken, *, read_only: bool) ->
         method=method,
         protocol_version=version,
         uri=str(uri)[:200] if uri is not None else None,
-        read_only=read_only,
+        read_only=surface is Surface.READ_ONLY,
+        surface=surface.value,
         client_id=token.client_id,
         client_name=token.client_name,
         odoo_user_id=token.odoo_user_id,
@@ -481,7 +539,7 @@ async def _answer(request: Request, token: ResolvedToken, *, read_only: bool) ->
     if is_notification:
         return Response(status_code=202)
 
-    call = Call(params=params, token=token, read_only=read_only, modern=version is not None)
+    call = Call(params=params, token=token, surface=surface, modern=version is not None)
     if version is None:
         return await _answer_legacy(str(method), req_id, call)
     return await _answer_modern(request, str(method), req_id, version, call)
