@@ -328,11 +328,34 @@ def _text_result(payload: dict[str, Any]) -> dict[str, Any]:
     return {"content": [{"type": "text", "text": json.dumps(payload)}], "isError": False}
 
 
+def _log_lite(
+    call: Call,
+    tool: str,
+    *,
+    query: str | None = None,
+    found: int | None = None,
+    target: object = None,
+) -> None:
+    log.info(
+        "mcp_lite_tool",
+        tool=tool,
+        query=query[:200] if query is not None else None,
+        found=found,
+        target=str(target)[:100] if target is not None else None,
+        client_id=call.token.client_id,
+    )
+
+
 async def _call_lite_tool(tool_name: str, arguments: dict[str, Any], call: Call) -> dict[str, Any]:
     if tool_name == "searchTools":
-        query = arguments.get("query")
-        return _text_result(search(_usable_tools(call), query if isinstance(query, str) else ""))
+        raw = arguments.get("query")
+        query = raw if isinstance(raw, str) else ""
+        result = search(_usable_tools(call), query)
+        matches = result.get("tools", result.get("names", []))
+        _log_lite(call, tool_name, query=query, found=len(matches))
+        return _text_result(result)
     name = arguments.get("name")
+    _log_lite(call, tool_name, target=name)
     if tool_name == "describeTool":
         found = describe(_usable_tools(call), name) if isinstance(name, str) else None
         if found is None:
