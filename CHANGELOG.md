@@ -2,6 +2,23 @@
 
 All notable changes to this project. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.36.0](https://github.com/Omnidim/omnidim-mcp-cloud/compare/v0.35.0...v0.36.0) (2026-12-03)
+
+
+### ⚠ BREAKING CHANGES
+
+* connect your own number through a dashboard link ([#219](https://github.com/Omnidim/omnidim-mcp-cloud/issues/219))
+
+### Added
+
+* connect your own number through a dashboard link ([#219](https://github.com/Omnidim/omnidim-mcp-cloud/issues/219)) ([82c394f](https://github.com/Omnidim/omnidim-mcp-cloud/commit/82c394f56b2f34cba1b93c5fc16123562939f69d))
+* **mcp:** add /mcp/lite with searchTools, describeTool and runTool ([#216](https://github.com/Omnidim/omnidim-mcp-cloud/issues/216)) ([5d8dcd9](https://github.com/Omnidim/omnidim-mcp-cloud/commit/5d8dcd92ea8dd47781c8cddfb726ebb3ed7ff2a2))
+
+
+### Changed
+
+* remove /mcp/lite ([#218](https://github.com/Omnidim/omnidim-mcp-cloud/issues/218)) ([d713335](https://github.com/Omnidim/omnidim-mcp-cloud/commit/d713335caebf72ad76f29beb83bf2728769eff3e))
+
 ## [0.35.0](https://github.com/Omnidim/omnidim-mcp-cloud/compare/v0.34.0...v0.35.0) (2026-12-01)
 
 
