@@ -25,6 +25,7 @@ from app.procedures import (
 )
 from app.scopes import DEFAULT_SCOPE, can_write
 from app.services.bearer import BearerError, ResolvedToken, resolve_bearer
+from app.services.connect import connect_phone_number
 from app.services.dispatcher import DispatchError, ToolResult, dispatch_tool, unfold
 from app.services.docs import DOCS_TOOL_NAMES, call_docs_tool
 from app.services.guides import read_guide
@@ -304,6 +305,8 @@ def _refuse_tool(tool_name: str, call: Call) -> None:
 async def _run_tool(tool_name: str, arguments: dict[str, Any], token: ResolvedToken) -> ToolResult:
     if tool_name == "readGuide":
         return read_guide(arguments, token)
+    if tool_name == "connectPhoneNumber":
+        return connect_phone_number(arguments, token)
     if tool_name in DOCS_TOOL_NAMES:
         return await call_docs_tool(tool_name, arguments, token)
     return await dispatch_tool(name=tool_name, arguments=arguments, token=token)

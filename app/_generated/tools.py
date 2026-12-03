@@ -653,25 +653,6 @@ _TOOLS_JSON = r"""[
                     ],
                     "description": "Only for `update_custom_api`."
                 },
-                "headers": {
-                    "type": "array",
-                    "description": "Only for `update_custom_api`. Fixed headers sent on every request. Replaces the whole list.",
-                    "items": {
-                        "type": "object",
-                        "required": [
-                            "key",
-                            "value"
-                        ],
-                        "properties": {
-                            "key": {
-                                "type": "string"
-                            },
-                            "value": {
-                                "type": "string"
-                            }
-                        }
-                    }
-                },
                 "query_params": {
                     "type": "array",
                     "description": "Only for `update_custom_api`. Query string parameters. Replaces the whole list.",
@@ -807,7 +788,6 @@ _TOOLS_JSON = r"""[
                     "description",
                     "url",
                     "method",
-                    "headers",
                     "query_params",
                     "body_params",
                     "request_timeout"
@@ -2413,25 +2393,6 @@ _TOOLS_JSON = r"""[
                         "PATCH",
                         "DELETE"
                     ]
-                },
-                "headers": {
-                    "type": "array",
-                    "description": "Fixed headers sent on every request.",
-                    "items": {
-                        "type": "object",
-                        "required": [
-                            "key",
-                            "value"
-                        ],
-                        "properties": {
-                            "key": {
-                                "type": "string"
-                            },
-                            "value": {
-                                "type": "string"
-                            }
-                        }
-                    }
                 },
                 "query_params": {
                     "type": "array",
@@ -4268,223 +4229,6 @@ _TOOLS_JSON = r"""[
         }
     },
     {
-        "name": "importExotelNumber",
-        "description": "Import Exotel number. Import an Exotel number by providing your Exotel credentials.",
-        "input_schema": {
-            "type": "object",
-            "properties": {
-                "exotel_phone_number": {
-                    "type": "string",
-                    "description": "Exotel phone number in E.164 format.",
-                    "example": "+919876543210"
-                },
-                "exotel_api_key": {
-                    "type": "string",
-                    "description": "Your Exotel API key."
-                },
-                "exotel_api_token": {
-                    "type": "string",
-                    "description": "Your Exotel API token."
-                },
-                "exotel_subdomain": {
-                    "type": "string",
-                    "description": "Your Exotel subdomain (e.g. `your-account.in.exotel.com`)."
-                },
-                "exotel_account_sid": {
-                    "type": "string",
-                    "description": "Your Exotel account SID."
-                },
-                "exotel_app_id": {
-                    "type": "string",
-                    "description": "The Exotel App ID configured for the bot."
-                },
-                "name": {
-                    "type": "string",
-                    "description": "Optional friendly name for the imported number."
-                }
-            },
-            "required": [
-                "exotel_account_sid",
-                "exotel_api_key",
-                "exotel_api_token",
-                "exotel_app_id",
-                "exotel_phone_number",
-                "exotel_subdomain"
-            ],
-            "additionalProperties": true
-        },
-        "method": "POST",
-        "path": "/phone_number/import/exotel",
-        "path_params": [],
-        "query_params": [],
-        "header_params": [],
-        "annotations": {
-            "title": "Import Exotel number",
-            "readOnlyHint": false,
-            "destructiveHint": false,
-            "openWorldHint": false
-        }
-    },
-    {
-        "name": "importSipTrunk",
-        "description": "Import SIP trunk. Import a phone number associated with a SIP trunk.",
-        "input_schema": {
-            "type": "object",
-            "properties": {
-                "phone_number": {
-                    "type": "string",
-                    "description": "Phone number in E.164 format (starting with `+`).",
-                    "example": "+12025550123"
-                },
-                "sip_host": {
-                    "type": "string",
-                    "description": "SIP server hostname or IP.",
-                    "example": "sip.yourprovider.com"
-                },
-                "sip_trunk_name": {
-                    "type": "string",
-                    "description": "Name for this SIP trunk (must be unique within your account)."
-                },
-                "name": {
-                    "type": "string",
-                    "description": "Optional friendly name for the imported number."
-                },
-                "sip_port": {
-                    "type": "integer",
-                    "default": 5060,
-                    "description": "SIP server port."
-                },
-                "sip_username": {
-                    "type": "string",
-                    "description": "SIP authentication username."
-                },
-                "sip_password": {
-                    "type": "string",
-                    "format": "password",
-                    "description": "SIP authentication password."
-                },
-                "sip_dial_prefix": {
-                    "type": "string",
-                    "description": "Digits added in front of every number dialed through this trunk. See `sip_strip_country_code` for how it combines with the country code."
-                },
-                "sip_strip_country_code": {
-                    "type": "boolean",
-                    "description": "When true, the country code is removed from every number dialed through this trunk. When omitted and `sip_dial_prefix` is set, the country code is removed, so send `false` to keep it."
-                },
-                "sip_strip_plus": {
-                    "type": "boolean",
-                    "description": "When true, strips the leading `+` from the dialed number."
-                }
-            },
-            "required": [
-                "phone_number",
-                "sip_host",
-                "sip_trunk_name"
-            ],
-            "additionalProperties": true
-        },
-        "method": "POST",
-        "path": "/phone_number/import/sip",
-        "path_params": [],
-        "query_params": [],
-        "header_params": [],
-        "annotations": {
-            "title": "Import SIP trunk",
-            "readOnlyHint": false,
-            "destructiveHint": false,
-            "openWorldHint": false
-        }
-    },
-    {
-        "name": "importTwilioNumber",
-        "description": "Import Twilio number. Import an existing Twilio number by providing your Twilio credentials.",
-        "input_schema": {
-            "type": "object",
-            "properties": {
-                "phone_number": {
-                    "type": "string",
-                    "description": "Phone number in E.164 format (starting with `+`).",
-                    "example": "+12025550123"
-                },
-                "account_sid": {
-                    "type": "string",
-                    "description": "Your Twilio account SID."
-                },
-                "account_token": {
-                    "type": "string",
-                    "description": "Your Twilio auth token."
-                },
-                "name": {
-                    "type": "string",
-                    "description": "Optional friendly name for the imported number."
-                }
-            },
-            "required": [
-                "account_sid",
-                "account_token",
-                "phone_number"
-            ],
-            "additionalProperties": true
-        },
-        "method": "POST",
-        "path": "/phone_number/import/twilio",
-        "path_params": [],
-        "query_params": [],
-        "header_params": [],
-        "annotations": {
-            "title": "Import Twilio number",
-            "readOnlyHint": false,
-            "destructiveHint": false,
-            "openWorldHint": false
-        }
-    },
-    {
-        "name": "importWhatsappNumbers",
-        "description": "Connect WhatsApp numbers. Connect numbers from your WhatsApp Business Account with your Meta access\ntoken.\n\nList the numbers first with [Preview\nnumbers](/docs/api-reference/whatsapp/previewWhatsappNumbers), then pass the\nids you want.\n\nThe token must never expire and must carry both\n`whatsapp_business_management` and `whatsapp_business_messaging`. A system\nuser token does. Add `app_secret` to receive replies. Without it the number\ncan send but not receive.\n\nConnecting a number again updates it. Send a new `access_token` or\n`app_secret` to change either. One number failing does not stop the others.\nIt is listed in `failed` with the reason.",
-        "input_schema": {
-            "type": "object",
-            "properties": {
-                "waba_id": {
-                    "type": "string",
-                    "description": "Your WhatsApp Business Account id, from WhatsApp Manager."
-                },
-                "access_token": {
-                    "type": "string",
-                    "description": "A Meta access token that never expires, with both WhatsApp permissions. Stored, never returned."
-                },
-                "phone_number_ids": {
-                    "type": "array",
-                    "minItems": 1,
-                    "items": {
-                        "type": "string"
-                    },
-                    "description": "Meta's ids for the numbers to connect, as Preview numbers lists them."
-                },
-                "app_secret": {
-                    "type": "string",
-                    "description": "Your Meta app's secret. Turns on replies. Stored, never returned."
-                }
-            },
-            "required": [
-                "access_token",
-                "phone_number_ids",
-                "waba_id"
-            ],
-            "additionalProperties": true
-        },
-        "method": "POST",
-        "path": "/whatsapp/numbers",
-        "path_params": [],
-        "query_params": [],
-        "header_params": [],
-        "annotations": {
-            "title": "Import WhatsApp numbers",
-            "readOnlyHint": false,
-            "destructiveHint": true,
-            "openWorldHint": true
-        }
-    },
-    {
         "name": "liftWhatsappOptOut",
         "description": "Lift a block. Lift a block you added, or a marketing block made in WhatsApp.\n\nThe entry stays in the list with `active: false`. You cannot lift a\ncustomer's own STOP over the API. The customer must lift it in WhatsApp or\nmessage you again.",
         "input_schema": {
@@ -6013,39 +5757,6 @@ _TOOLS_JSON = r"""[
                 ],
                 "sends_field": false
             }
-        }
-    },
-    {
-        "name": "previewWhatsappNumbers",
-        "description": "Preview numbers to connect. List the numbers on your WhatsApp Business Account with their health.\nConnects nothing.\n\nThe access token is checked first, against the same rules as connecting, so\na preview that passes can connect.\n\nFix a number with `needs_migration` or `needs_registration` in WhatsApp\nManager before you connect it, or its sends fail.",
-        "input_schema": {
-            "type": "object",
-            "properties": {
-                "waba_id": {
-                    "type": "string",
-                    "description": "Your WhatsApp Business Account id, from WhatsApp Manager."
-                },
-                "access_token": {
-                    "type": "string",
-                    "description": "A Meta access token that never expires, with both WhatsApp permissions."
-                }
-            },
-            "required": [
-                "access_token",
-                "waba_id"
-            ],
-            "additionalProperties": true
-        },
-        "method": "POST",
-        "path": "/whatsapp/numbers/preview",
-        "path_params": [],
-        "query_params": [],
-        "header_params": [],
-        "annotations": {
-            "title": "Preview WhatsApp numbers to import",
-            "readOnlyHint": true,
-            "destructiveHint": false,
-            "openWorldHint": false
         }
     },
     {
@@ -7810,7 +7521,7 @@ _TOOLS_JSON = r"""[
     },
     {
         "name": "whatsappNumberActions",
-        "description": "Change a WhatsApp number's settings, register it with Meta, or block and unblock contacts on WhatsApp.\n\nSet `action` to pick what to do.\n\n`update_settings`: Update number settings. Change any of a number's name, agent replies, reply touches, and welcome\nprompts and commands. Only the fields you send change.\n\n`automation` replaces both lists at Meta: send the full lists you want,\nand empty lists to clear them. Meta Cloud numbers only. When Meta refuses\nit, nothing else changes either.\n\nTurning `voice` on is billed per second of audio: the first try returns\n`400 voice_charges_not_acknowledged` with the rate in `voice_billing`.\nShow the rate, then send again with `acknowledge_voice_charges: true`.\n\n`register`: Register number with Meta. Register a Meta Cloud number with the WhatsApp Cloud API using its\n6-digit two-step verification PIN. This fixes health error 141000 and\nsend error 133010.\n\nIf two-step verification was never turned on for this number, this PIN\nbecomes its PIN: tell the customer to keep it.\n\n`block`: Block contacts. Block up to 100 contacts on WhatsApp for this number, so they cannot\nmessage it and it cannot message them. Meta Cloud numbers only.\n`failed` lists the ones WhatsApp did not block.\n\n`unblock`: Unblock contacts. Unblock up to 100 contacts on WhatsApp for this number. Meta Cloud numbers only.",
+        "description": "Change a WhatsApp number's settings, or block and unblock contacts on WhatsApp.\n\nSet `action` to pick what to do.\n\n`update_settings`: Update number settings. Change any of a number's name, agent replies, reply touches, and welcome\nprompts and commands. Only the fields you send change.\n\n`automation` replaces both lists at Meta: send the full lists you want,\nand empty lists to clear them. Meta Cloud numbers only. When Meta refuses\nit, nothing else changes either.\n\nTurning `voice` on is billed per second of audio: the first try returns\n`400 voice_charges_not_acknowledged` with the rate in `voice_billing`.\nShow the rate, then send again with `acknowledge_voice_charges: true`.\n\n`block`: Block contacts. Block up to 100 contacts on WhatsApp for this number, so they cannot\nmessage it and it cannot message them. Meta Cloud numbers only.\n`failed` lists the ones WhatsApp did not block.\n\n`unblock`: Unblock contacts. Unblock up to 100 contacts on WhatsApp for this number. Meta Cloud numbers only.",
         "input_schema": {
             "type": "object",
             "properties": {
@@ -7818,11 +7529,10 @@ _TOOLS_JSON = r"""[
                     "type": "string",
                     "enum": [
                         "update_settings",
-                        "register",
                         "block",
                         "unblock"
                     ],
-                    "description": "What to do: update_settings, register, block, unblock."
+                    "description": "What to do: update_settings, block, unblock."
                 },
                 "number_id": {
                     "type": "integer",
@@ -7907,11 +7617,6 @@ _TOOLS_JSON = r"""[
                         }
                     }
                 },
-                "pin": {
-                    "type": "string",
-                    "pattern": "^[0-9]{6}$",
-                    "description": "Only for `register`. The 6-digit two-step verification PIN, as text."
-                },
                 "customers": {
                     "type": "array",
                     "minItems": 1,
@@ -7955,25 +7660,6 @@ _TOOLS_JSON = r"""[
                 ],
                 "required": [
                     "number_id"
-                ],
-                "sends_field": false
-            },
-            "register": {
-                "operation": "registerWhatsappNumber",
-                "method": "POST",
-                "path": "/whatsapp/numbers/{number_id}/register",
-                "path_params": [
-                    "number_id"
-                ],
-                "query_params": [],
-                "header_params": [],
-                "inputs": [
-                    "number_id",
-                    "pin"
-                ],
-                "required": [
-                    "number_id",
-                    "pin"
                 ],
                 "sends_field": false
             },

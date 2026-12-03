@@ -2,7 +2,7 @@
 name: provision_agent
 arguments:
   - name: purpose
-    description: "What the agent should do, in plain language (e.g. 'book dental appointments and answer FAQs')."
+    description: "What the agent should do, in plain language (e.g. 'book repair visits and answer FAQs')."
     required: true
   - name: voice_id
     description: "Optional voice name from listVoices. If omitted, an OmniDimension voice for the agent's language is used."
@@ -67,8 +67,11 @@ Follow these steps in order. Write tools take flat top-level arguments (no `requ
    import one they own. To buy: ask for the region and for landline or mobile,
    take the `carrier` from the `omnidim://reference/carriers` resource, run
    `searchPhoneNumbers` { region, carrier }, and confirm the exact number and
-   price before `purchasePhoneNumber`, which charges the account. To import:
-   importTwilioNumber / importExotelNumber / importSipTrunk.
+   price before `purchasePhoneNumber`, which charges the account. To use a
+   number they own on Twilio, Exotel or a SIP trunk: `connectPhoneNumber`
+   { provider } gives a link where the user enters that provider's
+   credentials. Never ask for a password, token or API key in the chat.
+   When the user says it is done, find the number with `listPhoneNumbers`.
 11. If `getAgent` showed `can_publish: true`, save this as version "V1" with `createAgentVersion`. A 409 `no_changes` means a saved version already holds this state: rename that newest version to "V1" with `agentVersionActions` (`action: "rename"`).
 12. If the user gave a test number, call it. Otherwise ask the user whether to call their phone now to test the agent. With their number, place the call with `dispatchCall`. Pass `call_context` with a value for every [variable] the welcome and prompt use, and the number from step 10 as `from_number_id` (omit it only if the account has no numbers). A **book** agent writes a real booking on the test call: tell the user before the call, so they can cancel it after.
 13. Check `listCallLogs` { agentid, pagesize: 1 } at most 5 times, 30 seconds apart; if no new row appears, tell the user and stop. Then `getCallLog` on its id. The call is verified ONLY if `call_conversation` is non-empty (the agent actually spoke). A successful dispatch response alone is not proof. Tell the user what happened on the call and propose fixes with the `update_agent` playbook.
