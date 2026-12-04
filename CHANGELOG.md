@@ -2,6 +2,13 @@
 
 All notable changes to this project. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.38.0](https://github.com/Omnidim/omnidim-mcp-cloud/compare/v0.37.0...v0.38.0) (2026-12-04)
+
+
+### Added
+
+* connectIntegration links to an app's connect dialog ([#226](https://github.com/Omnidim/omnidim-mcp-cloud/issues/226)) ([2621bb8](https://github.com/Omnidim/omnidim-mcp-cloud/commit/2621bb8836f4dc38e092b67044133efdf0f0fcfd))
+
 ## [0.37.0](https://github.com/Omnidim/omnidim-mcp-cloud/compare/v0.36.1...v0.37.0) (2026-12-04)
 
 
