@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Any
 
 from app.canvas import CANVAS_RESOURCE, canvas_contents, show_workflow_tool
-from app.connect_tools import CONNECT_PHONE_NUMBER_TOOL
+from app.connect_tools import CONNECT_INTEGRATION_TOOL, CONNECT_PHONE_NUMBER_TOOL
 from app.demo import BOOK_DEMO_STEPS, DEMO_OFFER_RULE, DEMO_TOOLS
 from app.docs_tools import DOCS_TOOLS
 from app.skills import VENDOR_DIR, split_frontmatter
@@ -121,6 +121,7 @@ EXTRA_TOOLS: list[dict[str, Any]] = [
     *DOCS_TOOLS,
     _READ_GUIDE_TOOL,
     CONNECT_PHONE_NUMBER_TOOL,
+    CONNECT_INTEGRATION_TOOL,
 ]
 
 

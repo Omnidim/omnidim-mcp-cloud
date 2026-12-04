@@ -66,7 +66,7 @@ Your client asks you to confirm before a tool that places a call, sends a messag
 | Workflows | Build, test and publish post-call workflows, and cancel their runs | 17 |
 | Knowledge base | Upload files and attach them to agents | 4 |
 | Voices and providers | Pick voices, models and providers, and manage cloned voices | 8 |
-| Integrations | Connect agents to your APIs and apps | 5 |
+| Integrations | Connect agents to your APIs and apps, and link you to sign in to Calendly, Google Sheets and other apps | 6 |
 | WhatsApp | Numbers and their settings, templates, conversations, campaigns and insights | 27 |
 | Test chats | Chat with an agent by text to test it: tools answer with results you script, and you get the transcript and extracted variables back | 4 |
 | Docs | Search and read [docs.omnidim.io](https://docs.omnidim.io) and the step-by-step playbooks, with no access to your account | 3 |
@@ -85,7 +85,7 @@ Your client asks you to confirm before a tool that places a call, sends a messag
 | Knowledge base | `listKnowledgeBaseFiles`, `uploadKnowledgeBaseFile`, `agentKnowledgeBaseActions`, `deleteKnowledgeBaseFile` |
 | Workflows | `listWorkflows`, `createWorkflow`, `getWorkflow`, `editWorkflow`, `validateWorkflow`, `publishWorkflow`, `activateWorkflow`, `deactivateWorkflow`, `testWorkflow`, `listWorkflowExecutions`, `getWorkflowExecution`, `listWorkflowNodeTypes`, `getWorkflowNodeType`, `listWorkflowFieldOptions`, `deleteWorkflow`, `showWorkflow`, `cancelWorkflowExecutions` |
 | Voice cloning | `listClonedVoices`, `getClonedVoice`, `deleteClonedVoice`, `updateClonedVoice`, `regenerateClonedVoiceSample` |
-| Integrations | `listIntegrations`, `getIntegration`, `createCustomApiIntegration`, `listAgentIntegrations`, `agentIntegrationActions` |
+| Integrations | `listIntegrations`, `getIntegration`, `createCustomApiIntegration`, `listAgentIntegrations`, `agentIntegrationActions`, `connectIntegration` |
 | Providers | `listProviders`, `listVoices`, `getVoice` |
 | Account | `getAccountBalance`, `getBalanceHistory`, `listPayments`, `getPlanAndAddons`, `getReferrals` |
 | Support | `listSupportCases`, `getSupportCase` |
