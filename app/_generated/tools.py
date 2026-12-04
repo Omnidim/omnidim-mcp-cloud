@@ -5036,8 +5036,7 @@ _TOOLS_JSON = r"""[
                         "hume",
                         "inworld",
                         "sarvam",
-                        "smallest",
-                        "vartaloop"
+                        "smallest"
                     ],
                     "example": "featured",
                     "description": "Provider to list voices from. Omit to list every voice your organization can use.\n`featured` lists OmniDimension voices. A provider your organization cannot use\nreturns a 400; `listTTSProviders` shows the enabled ones.\n"
