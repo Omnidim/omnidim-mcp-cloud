@@ -100,3 +100,16 @@ def test_instructions_send_every_session_to_the_playbooks() -> None:
     ):
         assert name in INSTRUCTIONS
         assert name in GUIDE_NAMES
+
+
+def test_instructions_explain_money_and_the_first_call_to_a_newcomer() -> None:
+    for phrase in (
+        "getAccountBalance",
+        "how many minutes",
+        "https://omnidim.io/billing",
+        "provision_agent",
+        "numbers_kyc",
+        "no number and no KYC to start calling India or the US",
+    ):
+        assert phrase in INSTRUCTIONS
+    assert "numbers_kyc" in GUIDE_NAMES
