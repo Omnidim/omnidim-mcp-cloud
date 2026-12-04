@@ -3759,6 +3759,36 @@ _TOOLS_JSON = r"""[
         }
     },
     {
+        "name": "getIntegration",
+        "description": "Get an integration. Read one of your integrations by id, with all its fields. Stored\ncredentials read `********`, as in List integrations.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "integration_id": {
+                    "type": "integer",
+                    "description": "The integration's id, from List integrations."
+                }
+            },
+            "required": [
+                "integration_id"
+            ],
+            "additionalProperties": true
+        },
+        "method": "GET",
+        "path": "/integrations/{integration_id}",
+        "path_params": [
+            "integration_id"
+        ],
+        "query_params": [],
+        "header_params": [],
+        "annotations": {
+            "title": "Get an integration",
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "openWorldHint": false
+        }
+    },
+    {
         "name": "getMemoryCaller",
         "description": "Get what is remembered about a caller. One caller and what each memory pool knows about them: the profile, the\nrecent conversations, and `block_preview`, the exact text agents on that\npool are given when this person next calls.",
         "input_schema": {
@@ -4674,16 +4704,61 @@ _TOOLS_JSON = r"""[
     },
     {
         "name": "listIntegrations",
-        "description": "List integrations. List your workspace integrations, with each one's `id` and\n`integration_type`.\n\nStored credentials (tokens, secrets, passwords, API keys, and the values of\na custom API's headers and parameters) are never returned. They read\n`********`. When you create an integration, send the real values: `********`\nis refused. Accounts that sign in with OAuth (Google Sheets, Slack, HubSpot,\nSalesforce, Zoho Bigin) are connected in the dashboard.",
+        "description": "List integrations. List your workspace integrations, with each one's `id` and\n`integration_type`.\n\nStored credentials (tokens, secrets, passwords, API keys, and the values of\na custom API's headers and parameters) are never returned. They read\n`********`. When you create an integration, send the real values: `********`\nis refused. Accounts that sign in with OAuth (Google Sheets, Slack, HubSpot,\nSalesforce, Zoho Bigin) are connected in the dashboard.\n\nWithout parameters it returns every integration, oldest first, with all\nfields. To find one in a long list, filter by `integration_type` or\n`name`, pass `order=newest` to see the latest connected first, page with\n`pageno` and `pagesize`, and pass `response_format=concise` to get only\n`id`, `name`, `integration_type`, `user_name` and `organization_id`. Then\nread the one you picked with Get an integration.",
         "input_schema": {
             "type": "object",
-            "properties": {},
+            "properties": {
+                "integration_type": {
+                    "type": "string",
+                    "description": "Only integrations of this type, such as `calendly`, `google_sheets` or `custom_api`."
+                },
+                "name": {
+                    "type": "string",
+                    "description": "Only integrations whose name contains this text, in any case."
+                },
+                "order": {
+                    "type": "string",
+                    "enum": [
+                        "oldest",
+                        "newest"
+                    ],
+                    "default": "oldest",
+                    "description": "`oldest` (the default) or `newest` first."
+                },
+                "pageno": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Page number, from 1. Without `pageno` or `pagesize`, every match is returned."
+                },
+                "pagesize": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 150,
+                    "description": "Rows per page, 1 to 150. 50 when only `pageno` is sent."
+                },
+                "response_format": {
+                    "type": "string",
+                    "enum": [
+                        "detailed",
+                        "concise"
+                    ],
+                    "default": "detailed",
+                    "description": "`detailed` (the default) returns every field; `concise` returns only `id`, `name`, `integration_type`, `user_name` and `organization_id`."
+                }
+            },
             "additionalProperties": true
         },
         "method": "GET",
         "path": "/integrations",
         "path_params": [],
-        "query_params": [],
+        "query_params": [
+            "integration_type",
+            "name",
+            "order",
+            "pageno",
+            "pagesize",
+            "response_format"
+        ],
         "header_params": [],
         "annotations": {
             "title": "List integrations",
@@ -4795,7 +4870,7 @@ _TOOLS_JSON = r"""[
     },
     {
         "name": "listPhoneNumbers",
-        "description": "List phone numbers. Retrieve the phone numbers on your account, whether you bought them\nfrom the OmniDimension number shop or imported your own.",
+        "description": "List phone numbers. Retrieve the phone numbers on your account, whether you bought them\nfrom the OmniDimension number shop or imported your own.\n\nEach number has `channels`: `voice`, `whatsapp` or both. Numbers\nconnected only for WhatsApp are left out unless you pass\n`include_whatsapp_only=true`. Ids are shared with List WhatsApp\nnumbers: the same number has the same id in both lists.",
         "input_schema": {
             "type": "object",
             "properties": {
@@ -4809,6 +4884,11 @@ _TOOLS_JSON = r"""[
                     "default": 30,
                     "maximum": 150,
                     "description": "Items per page (max 150)."
+                },
+                "include_whatsapp_only": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "`true` also lists numbers connected only for WhatsApp. Default `false`."
                 }
             },
             "additionalProperties": true
@@ -4818,7 +4898,8 @@ _TOOLS_JSON = r"""[
         "path_params": [],
         "query_params": [
             "pageno",
-            "pagesize"
+            "pagesize",
+            "include_whatsapp_only"
         ],
         "header_params": [],
         "annotations": {
