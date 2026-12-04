@@ -109,7 +109,7 @@ def test_instructions_explain_money_and_the_first_call_to_a_newcomer() -> None:
         "https://omnidim.io/billing",
         "provision_agent",
         "numbers_kyc",
-        "no number and no KYC to start calling",
+        "no number and no KYC to start calling India or the US",
     ):
         assert phrase in INSTRUCTIONS
     assert "numbers_kyc" in GUIDE_NAMES
