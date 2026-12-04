@@ -4529,6 +4529,36 @@ _TOOLS_JSON = r"""[
         }
     },
     {
+        "name": "listCalendlyEventTypes",
+        "description": "List Calendly event types. The active event types of a Calendly integration's account, read live from\nCalendly: name, length, booking link and the questions Calendly asks the\ninvitee. `current_event_type_uri` is the one the agent books today. To book\nanother, pass its `uri` to Update Calendly integration.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "integration_id": {
+                    "type": "integer",
+                    "description": "The Calendly integration's id, from List integrations."
+                }
+            },
+            "required": [
+                "integration_id"
+            ],
+            "additionalProperties": true
+        },
+        "method": "GET",
+        "path": "/integrations/{integration_id}/calendly-event-types",
+        "path_params": [
+            "integration_id"
+        ],
+        "query_params": [],
+        "header_params": [],
+        "annotations": {
+            "title": "List Calendly event types",
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "openWorldHint": false
+        }
+    },
+    {
         "name": "listCallLogs",
         "description": "List call logs. Retrieve call logs with pagination and optional filtering.\n\nWith `summary=day`, returns per-day counts for one agent instead of\ncall rows: how calls were started, how many were dialed with their own\npost-call actions, and what each delivery channel did. Use it to\ncompare a good day with a bad day before reading single calls.\n`agentid`, `date_from` and `date_to` are required, for at most 31 days\nand 20,000 calls. A range that is too large or too slow returns `400`\nasking for fewer days.",
         "input_schema": {
@@ -7032,6 +7062,41 @@ _TOOLS_JSON = r"""[
             "title": "Update agent",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "openWorldHint": false
+        }
+    },
+    {
+        "name": "updateCalendlyIntegration",
+        "description": "Update Calendly integration. Choose which Calendly event type the agent books, by its `uri` from List\nCalendly event types. Only the person who connected the integration can\nchange it.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "integration_id": {
+                    "type": "integer",
+                    "description": "The Calendly integration's id, from List integrations."
+                },
+                "event_type_uri": {
+                    "type": "string",
+                    "description": "One of the account's active event types, from List Calendly event types."
+                }
+            },
+            "required": [
+                "event_type_uri",
+                "integration_id"
+            ],
+            "additionalProperties": true
+        },
+        "method": "PATCH",
+        "path": "/integrations/calendly/{integration_id}",
+        "path_params": [
+            "integration_id"
+        ],
+        "query_params": [],
+        "header_params": [],
+        "annotations": {
+            "title": "Update Calendly integration",
+            "readOnlyHint": false,
+            "destructiveHint": false,
             "openWorldHint": false
         }
     },
