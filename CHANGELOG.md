@@ -2,6 +2,14 @@
 
 All notable changes to this project. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.37.0](https://github.com/Omnidim/omnidim-mcp-cloud/compare/v0.36.1...v0.37.0) (2026-12-04)
+
+
+### Added
+
+* explain OmniDimension, cost and the first call to a newcomer's AI ([#224](https://github.com/Omnidim/omnidim-mcp-cloud/issues/224)) ([617445f](https://github.com/Omnidim/omnidim-mcp-cloud/commit/617445fd396b5c50b681e7319e4c954c266cfcac))
+* regenerate tools (EXPOSURE CHANGE: +1 -0) ([#223](https://github.com/Omnidim/omnidim-mcp-cloud/issues/223)) ([8be5414](https://github.com/Omnidim/omnidim-mcp-cloud/commit/8be54142cc7353d3348b8123834a5a81d390fed5))
+
 ## [0.36.1](https://github.com/Omnidim/omnidim-mcp-cloud/compare/v0.36.0...v0.36.1) (2026-12-04)
 
 
