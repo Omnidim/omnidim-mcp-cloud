@@ -2,6 +2,13 @@
 
 All notable changes to this project. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.36.1](https://github.com/Omnidim/omnidim-mcp-cloud/compare/v0.36.0...v0.36.1) (2026-12-04)
+
+
+### Fixed
+
+* drop vartaloop from the listVoices provider enum ([#221](https://github.com/Omnidim/omnidim-mcp-cloud/issues/221)) ([089287f](https://github.com/Omnidim/omnidim-mcp-cloud/commit/089287f8784851339cfcd604970ed44884c43b5f))
+
 ## [0.36.0](https://github.com/Omnidim/omnidim-mcp-cloud/compare/v0.35.0...v0.36.0) (2026-12-03)
 
 
