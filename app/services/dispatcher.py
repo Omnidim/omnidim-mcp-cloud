@@ -64,6 +64,7 @@ def _default_client_factory() -> httpx.AsyncClient:
 
 
 _client_factory: Callable[[], httpx.AsyncClient] = _default_client_factory
+_worker_client: httpx.AsyncClient | None = None
 
 
 def set_client_factory(factory: Callable[[], httpx.AsyncClient]) -> None:
@@ -74,6 +75,19 @@ def set_client_factory(factory: Callable[[], httpx.AsyncClient]) -> None:
 def reset_client_factory() -> None:
     global _client_factory
     _client_factory = _default_client_factory
+
+
+async def start_worker_client() -> None:
+    global _worker_client
+    _worker_client = _default_client_factory()
+
+
+async def close_worker_client() -> None:
+    global _worker_client
+    client = _worker_client
+    _worker_client = None
+    if client is not None:
+        await client.aclose()
 
 
 class DispatchError(Exception):
@@ -391,6 +405,10 @@ def _build_call(
 
 async def _send(call: _UpstreamCall, name: str, attempt: _Attempt) -> httpx.Response:
     try:
+        if _client_factory is _default_client_factory and _worker_client is not None:
+            return await _worker_client.request(
+                call.method, call.url, headers=call.headers, **call.request_kwargs
+            )
         async with _client_factory() as client:
             return await client.request(
                 call.method, call.url, headers=call.headers, **call.request_kwargs
