@@ -52,7 +52,15 @@ Follow these steps in order. Write tools take flat top-level arguments (no `requ
    - Attach each tool the user confirms with `agentIntegrationActions` { action: "attach", agent_id, integration_id }, and check that section 6 of the prompt has its one line.
    - Reference material over about a page (price lists, menus, policies), mostly for **answer** agents: the user uploads it at https://omnidim.io/files (`uploadKnowledgeBaseFile` only for a small file). Attach it with `agentKnowledgeBaseActions` { action: "attach", file_ids, agent_id, `when_to_use` }, where `when_to_use` says which questions the file answers.
    - If a tool the design needs cannot be connected now, build with the follow-up line ("the team will confirm your slot"), and list the missing tool in the final reply.
-9. Results after each call: `addPostCallAction` { agent_id, type: "omni_crm" (or where the design sends them; ask the user if unsure), include: ["summary", "sentiment", "fullConversation", "extracted_variables"], extracted_variables: [ { key, prompt } ] }. Variables for every kind: call_status (the design's outcomes), callback_time, do_not_call, language_used, asked_if_ai, and one per question the agent asks. Then by kind:
+9. Results after each call. Each call's summary and variables are saved on its call log, and a post-call action also sends them where the design says. The variables come only from the agent's post-call actions, so always add at least one. Pick the type from the design's destination. If the design names none, ask the user; if they have nowhere to send them, use `email` to their own address.
+   - An inbox: `email` with `recipients`.
+   - The user's own system or script: `webhook` with a public `url`.
+   - A Google Sheet: `google_sheets` with `integration_id`, `spreadsheet_id` (the part of the sheet's URL after `/d/`) and `worksheet_name`.
+   - A Slack channel: `slack` with `integration_id` and `channel_id` or `channel_name`.
+   - A follow-up after the call (a WhatsApp message, a callback, an update in another system): `workflow` with `workflow_id` of a published workflow. Build it first with the `build_workflow` playbook.
+   - Salesforce, HubSpot or Zoho Bigin: `salesforce`, `hubspot` or `zoho_bigin` with `integration_id`. Salesforce and HubSpot send a fixed set of fields and take no `extracted_variables`, so put the variables on a second action (`email` or `webhook`).
+   Sheets, Slack, Salesforce, HubSpot and Zoho Bigin deliver through an account connected at https://omnidim.io/integration: find its id with `listIntegrations`, and if there is none, send the user there, then list again.
+   Then `addPostCallAction` { agent_id, type, that type's fields, include: ["summary", "sentiment", "fullConversation", "extracted_variables"], extracted_variables: [ { key, prompt } ] }. Variables for every kind: call_status (the design's outcomes), callback_time, do_not_call, language_used, asked_if_ai, and one per question the agent asks. Then by kind:
    - **persuade**: goal_confirmed (yes only on explicit agreement), hot_lead, objection_raised (the design's objection list), not_interested_reason.
    - **book**: booking_status (booked, rescheduled, cancelled or not booked, from the tool's answer only), booking_time.
    - **answer**: resolved (yes or no), topic, transferred.
