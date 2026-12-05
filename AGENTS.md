@@ -4,7 +4,7 @@ Rules for anyone changing this repo, people and coding agents alike.
 
 ## What this repo is
 
-The hosted FastAPI service behind `mcp.omnidim.io`. It is an OAuth 2.1 authorization server for MCP clients (Claude, ChatGPT, Cursor and others) plus a Streamable HTTP MCP transport.
+The hosted FastAPI service behind `mcp.omnidim.io`. It is an OAuth 2.1 authorization server for MCP clients (Claude, ChatGPT, Grok Build and others) plus a Streamable HTTP MCP transport.
 
 [omnidim-mcp-server](https://github.com/Omnidim/omnidim-mcp-server) is the npm stdio variant. The two serve the same tools from the same spec, so a tool rule changed here changes there too.
 
