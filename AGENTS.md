@@ -2,6 +2,23 @@
 
 Rules for anyone changing this repo, people and coding agents alike.
 
+## Guides: check them first
+
+How-it-works guides for this repo are plain Markdown files in `docs/agents/guides/`, one per
+area, each named for what it covers. They are not Claude Code skills, so they load only when a task
+needs them, and anyone on the team can read them.
+
+**Before you change code or answer a question about this repo, open
+`docs/agents/guides/README.md` and read every guide whose "Read it when" matches the task.** For
+this repo a guide outranks any workspace or personal skill with a similar name.
+
+A change in an area keeps its guide true in the same PR. A new area gets a new guide:
+`docs/agents/guides/<what-it-covers-in-plain-words>.md`: a `# Title`, a
+`> **Read this when:**` line saying what it covers and when to read it, then the body. Add its
+row to `docs/agents/guides/README.md`. Longer references and scripts go in a folder of the same
+name next to it.
+Do not add `.claude/skills/` to this repo.
+
 ## What this repo is
 
 The hosted FastAPI service behind `mcp.omnidim.io`. It is an OAuth 2.1 authorization server for MCP clients (Claude, ChatGPT, Grok Build and others) plus a Streamable HTTP MCP transport.
