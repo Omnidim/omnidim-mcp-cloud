@@ -1,9 +1,8 @@
----
-name: mcp-usage-logs
-description: The structured log lines omnidim-mcp-cloud writes for every MCP request and tool call (mcp_request, tool_call, tool_result, mcp_error, OAuth events, npm telemetry) and how to read them in Grafana Loki. Use when asked what MCP users do, which tools or arguments they use, MCP usage, tracking, analytics, "arg_names", "which fields do users send", a failing tool, or when adding or changing a log field in app/services/dispatcher.py or app/routes/mcp.py.
----
-
 # MCP usage logs
+
+> **Read this when:** The structured log lines omnidim-mcp-cloud writes for every MCP request and tool call (mcp_request, tool_call, tool_result, mcp_error, OAuth events, npm telemetry) and how to read them in Grafana Loki. Use when asked what MCP users do, which tools or arguments they use, MCP usage, tracking, analytics, "arg_names", "which fields do users send", a failing tool, or when adding or changing a log field in app/services/dispatcher.py or app/routes/mcp.py.
+>
+> Was the Claude Code skill: `mcp-usage-logs`. All guides: [README.md](README.md).
 
 Every line is JSON (structlog) and lands in Loki under `{service="omni-mcp-cloud"}`. Loki keeps these lines 90 days (omni-observability PR #105; 30 days before it) and a
 query spans at most 31 days. The Grafana board is "MCP cloud" (`/d/mcp-overview`).

@@ -2,6 +2,37 @@
 
 Rules for anyone changing this repo, people and coding agents alike.
 
+## Guides: how this repo works, and where its decisions live
+
+`docs/agents/guides/` holds one Markdown guide per area of this repo, each named for what it
+covers and indexed in `docs/agents/guides/README.md`. They are plain docs, so they load only when
+a task needs them, and every agent (Claude Code, OpenCode, Codex) and every person reads the same
+thing. For this repo a guide outranks any workspace or personal skill with a similar name.
+
+1. **Read first.** Before you change code or answer a question about this repo, open
+   `docs/agents/guides/README.md` and read every guide whose "Read it when" matches the task.
+2. **Keep it true in the same change.** When you change code a guide covers, update that guide in
+   the same PR: what the code now does, its settings and defaults, how to verify it in prod and
+   how to revert it. If the guide and the code disagree, the code wins: fix the guide and say so in
+   the PR. Someone reading only the guide should predict the behaviour.
+3. **Decisions go in the guide, not in code comments.** When you make or change a decision (a
+   default, a limit, a trade-off, why this and not that), add it to the guide's `## Decisions`
+   section: one line each, with the date and the reason, newest first. Code here carries no
+   comments (Rules), so the why lives in the guide. When you touch code that carries a
+   why-comment, move the why into the guide and delete the comment. A decision big
+   enough for an ADR still gets one in `docs/adr/`, and the guide links it.
+4. **A new area gets a new guide.** If no guide fits, add to the closest one first. If the area is
+   new and will change again, create `docs/agents/guides/<what-it-covers-in-plain-words>.md`: a
+   `# Title`, a `> **Read this when:**` line (what it covers, when to read it), the body, and a
+   `## Decisions` section. Add its row to the README. Longer references and scripts go in a
+   folder of the same name next to it. A one-off fix gets no guide of its own: its decision goes
+   in the closest guide.
+5. **Say what you did.** Before you call a change done, name the guide you updated or created, or
+   say why none needed it. A refactor with no behaviour change, a typo fix or a dependency bump
+   needs no guide edit.
+
+Do not add `.claude/skills/` to this repo.
+
 ## What this repo is
 
 The hosted FastAPI service behind `mcp.omnidim.io`. It is an OAuth 2.1 authorization server for MCP clients (Claude, ChatGPT, Grok Build and others) plus a Streamable HTTP MCP transport.
@@ -48,7 +79,7 @@ These change only by an explicit decision, recorded in `docs/adr/`.
 - Type hints everywhere. `mypy --strict` runs in CI.
 - Parse request bodies and upstream responses into typed models where they enter. Code inside trusts them.
 - Queries use SQLAlchemy. `session.execute(text("SELECT ..."))` is fine when the SQL reads better.
-- No comments. Put the why in a name, a test, an ADR or the commit message.
+- No comments. Put the why in a name, a test, the area's guide (`## Decisions`), an ADR or the commit message.
 - User-facing strings (errors, discovery documents, README) carry no marketing words and no em dashes. Every URL in them must exist: API keys are at `https://omnidim.io/api-management`, authentication docs at `https://docs.omnidim.io/docs/get-started/authentication`.
 
 ## Pull requests and releases
