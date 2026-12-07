@@ -40,6 +40,7 @@ _TOOLS_JSON = r"""[
             "title": "Turn workflow on",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
@@ -99,6 +100,7 @@ _TOOLS_JSON = r"""[
             "title": "Add contact to campaign",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": true
         }
     },
@@ -166,6 +168,7 @@ _TOOLS_JSON = r"""[
             "title": "Add contacts to campaign in bulk",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": true
         }
     },
@@ -202,6 +205,7 @@ _TOOLS_JSON = r"""[
             "title": "Add number to rotation pool",
             "readOnlyHint": false,
             "destructiveHint": false,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
@@ -237,6 +241,7 @@ _TOOLS_JSON = r"""[
             "title": "Add case message",
             "readOnlyHint": false,
             "destructiveHint": false,
+            "idempotentHint": false,
             "openWorldHint": false
         },
         "operator_only": true
@@ -512,6 +517,7 @@ _TOOLS_JSON = r"""[
             "title": "Add a post-call action",
             "readOnlyHint": false,
             "destructiveHint": false,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
@@ -567,6 +573,7 @@ _TOOLS_JSON = r"""[
             "title": "Add contacts to WhatsApp campaign",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": true
         }
     },
@@ -607,6 +614,7 @@ _TOOLS_JSON = r"""[
             "title": "Add WhatsApp opt-out",
             "readOnlyHint": false,
             "destructiveHint": false,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
@@ -769,6 +777,7 @@ _TOOLS_JSON = r"""[
             "title": "Attach, detach or edit integration",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": true
         },
         "field": "action",
@@ -885,6 +894,7 @@ _TOOLS_JSON = r"""[
             "title": "Attach or detach knowledge base files",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": false
         },
         "field": "action",
@@ -973,6 +983,7 @@ _TOOLS_JSON = r"""[
             "title": "Publish, restore or manage agent versions",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": false
         },
         "field": "action",
@@ -1248,6 +1259,7 @@ _TOOLS_JSON = r"""[
             "title": "Control bulk campaign",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": true
         },
         "field": "action",
@@ -1445,6 +1457,7 @@ _TOOLS_JSON = r"""[
             "title": "Cancel workflow runs",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
@@ -1894,6 +1907,7 @@ _TOOLS_JSON = r"""[
             "title": "Create agent",
             "readOnlyHint": false,
             "destructiveHint": false,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
@@ -1933,6 +1947,7 @@ _TOOLS_JSON = r"""[
             "title": "Create agent demo link",
             "readOnlyHint": false,
             "destructiveHint": false,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
@@ -1974,6 +1989,7 @@ _TOOLS_JSON = r"""[
             "title": "Save agent version",
             "readOnlyHint": false,
             "destructiveHint": false,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
@@ -2300,6 +2316,7 @@ _TOOLS_JSON = r"""[
             "title": "Create bulk campaign",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": true
         }
     },
@@ -2363,6 +2380,7 @@ _TOOLS_JSON = r"""[
             "title": "Start a chat with an agent",
             "readOnlyHint": false,
             "destructiveHint": false,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
@@ -2512,6 +2530,7 @@ _TOOLS_JSON = r"""[
             "title": "Create custom API integration",
             "readOnlyHint": false,
             "destructiveHint": false,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
@@ -2594,6 +2613,7 @@ _TOOLS_JSON = r"""[
             "title": "Create voice session",
             "readOnlyHint": false,
             "destructiveHint": false,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
@@ -2661,6 +2681,7 @@ _TOOLS_JSON = r"""[
             "title": "Create support case",
             "readOnlyHint": false,
             "destructiveHint": false,
+            "idempotentHint": false,
             "openWorldHint": false
         },
         "operator_only": true
@@ -2729,6 +2750,7 @@ _TOOLS_JSON = r"""[
             "title": "Create WhatsApp campaign",
             "readOnlyHint": false,
             "destructiveHint": false,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
@@ -2838,6 +2860,7 @@ _TOOLS_JSON = r"""[
             "title": "Create WhatsApp template",
             "readOnlyHint": false,
             "destructiveHint": false,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
@@ -2939,6 +2962,7 @@ _TOOLS_JSON = r"""[
             "title": "Create workflow",
             "readOnlyHint": false,
             "destructiveHint": false,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
@@ -2969,6 +2993,7 @@ _TOOLS_JSON = r"""[
             "title": "Turn workflow off",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
@@ -2999,6 +3024,7 @@ _TOOLS_JSON = r"""[
             "title": "Delete agent",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
@@ -3029,6 +3055,7 @@ _TOOLS_JSON = r"""[
             "title": "Delete cloned voice",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
@@ -3058,6 +3085,7 @@ _TOOLS_JSON = r"""[
             "title": "Delete knowledge base file",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
@@ -3094,6 +3122,7 @@ _TOOLS_JSON = r"""[
             "title": "Delete a post-call action",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
@@ -3130,6 +3159,7 @@ _TOOLS_JSON = r"""[
             "title": "Delete WhatsApp template",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
@@ -3160,6 +3190,7 @@ _TOOLS_JSON = r"""[
             "title": "Delete workflow",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
@@ -3202,6 +3233,7 @@ _TOOLS_JSON = r"""[
             "title": "Diff agent version",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -3288,6 +3320,7 @@ _TOOLS_JSON = r"""[
             "title": "Dispatch call",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": true
         }
     },
@@ -3396,6 +3429,7 @@ _TOOLS_JSON = r"""[
             "title": "Edit workflow draft",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
@@ -3426,6 +3460,7 @@ _TOOLS_JSON = r"""[
             "title": "End a chat",
             "readOnlyHint": false,
             "destructiveHint": false,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
@@ -3466,6 +3501,7 @@ _TOOLS_JSON = r"""[
             "title": "List bulk campaigns",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -3486,6 +3522,7 @@ _TOOLS_JSON = r"""[
             "title": "Get account balance",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -3516,6 +3553,7 @@ _TOOLS_JSON = r"""[
             "title": "Get agent",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -3568,6 +3606,7 @@ _TOOLS_JSON = r"""[
             "title": "Get balance history",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -3605,6 +3644,7 @@ _TOOLS_JSON = r"""[
             "title": "Get bulk campaign",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -3635,6 +3675,7 @@ _TOOLS_JSON = r"""[
             "title": "Get campaign live status",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -3665,6 +3706,7 @@ _TOOLS_JSON = r"""[
             "title": "Get call events",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -3695,6 +3737,7 @@ _TOOLS_JSON = r"""[
             "title": "Get call log",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -3725,6 +3768,7 @@ _TOOLS_JSON = r"""[
             "title": "Get a chat's record",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -3755,6 +3799,7 @@ _TOOLS_JSON = r"""[
             "title": "Get cloned voice",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -3785,6 +3830,7 @@ _TOOLS_JSON = r"""[
             "title": "Get an integration",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -3815,6 +3861,7 @@ _TOOLS_JSON = r"""[
             "title": "Get caller memory",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -3835,6 +3882,7 @@ _TOOLS_JSON = r"""[
             "title": "Get plan and add-ons",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -3855,6 +3903,7 @@ _TOOLS_JSON = r"""[
             "title": "Get referrals",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -3885,6 +3934,7 @@ _TOOLS_JSON = r"""[
             "title": "Get support case",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -3915,6 +3965,7 @@ _TOOLS_JSON = r"""[
             "title": "Get voice",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -3945,6 +3996,7 @@ _TOOLS_JSON = r"""[
             "title": "Get WhatsApp calling setting",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -3975,6 +4027,7 @@ _TOOLS_JSON = r"""[
             "title": "Get WhatsApp campaign",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -4005,6 +4058,7 @@ _TOOLS_JSON = r"""[
             "title": "Get WhatsApp conversation",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -4035,6 +4089,7 @@ _TOOLS_JSON = r"""[
             "title": "Get WhatsApp message",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -4065,6 +4120,7 @@ _TOOLS_JSON = r"""[
             "title": "Get WhatsApp number",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -4107,6 +4163,7 @@ _TOOLS_JSON = r"""[
             "title": "Get WhatsApp number insights",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -4137,6 +4194,7 @@ _TOOLS_JSON = r"""[
             "title": "Get WhatsApp number settings",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -4178,6 +4236,7 @@ _TOOLS_JSON = r"""[
             "title": "Get workflow",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -4214,6 +4273,7 @@ _TOOLS_JSON = r"""[
             "title": "Get workflow run",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -4255,6 +4315,7 @@ _TOOLS_JSON = r"""[
             "title": "Get workflow node type",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -4291,6 +4352,7 @@ _TOOLS_JSON = r"""[
             "title": "Lift WhatsApp opt-out",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
@@ -4321,6 +4383,7 @@ _TOOLS_JSON = r"""[
             "title": "List agent integrations",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -4379,6 +4442,7 @@ _TOOLS_JSON = r"""[
             "title": "List agent versions",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -4419,6 +4483,7 @@ _TOOLS_JSON = r"""[
             "title": "List agents",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -4495,6 +4560,7 @@ _TOOLS_JSON = r"""[
             "title": "List campaign call results",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -4525,6 +4591,7 @@ _TOOLS_JSON = r"""[
             "title": "List campaign rotation pool",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -4555,6 +4622,7 @@ _TOOLS_JSON = r"""[
             "title": "List Calendly event types",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -4695,6 +4763,7 @@ _TOOLS_JSON = r"""[
             "title": "List call logs",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -4729,6 +4798,7 @@ _TOOLS_JSON = r"""[
             "title": "List cloned voices",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -4794,6 +4864,7 @@ _TOOLS_JSON = r"""[
             "title": "List integrations",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -4814,6 +4885,7 @@ _TOOLS_JSON = r"""[
             "title": "List knowledge base files",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -4857,6 +4929,7 @@ _TOOLS_JSON = r"""[
             "title": "List remembered callers",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -4895,6 +4968,7 @@ _TOOLS_JSON = r"""[
             "title": "List payments",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -4936,6 +5010,7 @@ _TOOLS_JSON = r"""[
             "title": "List phone numbers",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -4966,6 +5041,7 @@ _TOOLS_JSON = r"""[
             "title": "List post-call actions",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -4995,6 +5071,7 @@ _TOOLS_JSON = r"""[
             "title": "List providers",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         },
         "field": "type",
@@ -5088,6 +5165,7 @@ _TOOLS_JSON = r"""[
             "title": "List released phone numbers",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -5126,6 +5204,7 @@ _TOOLS_JSON = r"""[
             "title": "List support cases",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -5203,6 +5282,7 @@ _TOOLS_JSON = r"""[
             "title": "List voices",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -5233,6 +5313,7 @@ _TOOLS_JSON = r"""[
             "title": "List blocked WhatsApp contacts",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -5292,6 +5373,7 @@ _TOOLS_JSON = r"""[
             "title": "List WhatsApp campaign contacts",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -5346,6 +5428,7 @@ _TOOLS_JSON = r"""[
             "title": "List WhatsApp campaigns",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -5416,6 +5499,7 @@ _TOOLS_JSON = r"""[
             "title": "List WhatsApp conversations",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -5464,6 +5548,7 @@ _TOOLS_JSON = r"""[
             "title": "List WhatsApp messages",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -5499,6 +5584,7 @@ _TOOLS_JSON = r"""[
             "title": "List WhatsApp numbers",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -5559,6 +5645,7 @@ _TOOLS_JSON = r"""[
             "title": "List WhatsApp opt-outs",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -5608,6 +5695,7 @@ _TOOLS_JSON = r"""[
             "title": "List WhatsApp templates",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -5664,6 +5752,7 @@ _TOOLS_JSON = r"""[
             "title": "List workflow runs",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -5706,6 +5795,7 @@ _TOOLS_JSON = r"""[
             "title": "List choices for a workflow field",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -5747,6 +5837,7 @@ _TOOLS_JSON = r"""[
             "title": "List workflow node types",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -5782,6 +5873,7 @@ _TOOLS_JSON = r"""[
             "title": "List workflows",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -5830,6 +5922,7 @@ _TOOLS_JSON = r"""[
             "title": "Attach or detach phone number",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": false
         },
         "field": "action",
@@ -5896,6 +5989,7 @@ _TOOLS_JSON = r"""[
             "title": "Publish workflow",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
@@ -5946,6 +6040,7 @@ _TOOLS_JSON = r"""[
             "title": "Buy phone number",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": true
         }
     },
@@ -5976,6 +6071,7 @@ _TOOLS_JSON = r"""[
             "title": "Regenerate cloned voice sample",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
@@ -6005,6 +6101,7 @@ _TOOLS_JSON = r"""[
             "title": "Release phone number",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": true
         }
     },
@@ -6063,6 +6160,7 @@ _TOOLS_JSON = r"""[
             "title": "Retry unconnected contacts",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": true
         }
     },
@@ -6122,6 +6220,7 @@ _TOOLS_JSON = r"""[
             "title": "Search available phone numbers",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -6175,6 +6274,7 @@ _TOOLS_JSON = r"""[
             "title": "Send a message in a chat",
             "readOnlyHint": false,
             "destructiveHint": false,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
@@ -6275,6 +6375,7 @@ _TOOLS_JSON = r"""[
             "title": "Send WhatsApp message",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": true
         }
     },
@@ -6312,6 +6413,7 @@ _TOOLS_JSON = r"""[
             "title": "Set campaign concurrency",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
@@ -6374,6 +6476,7 @@ _TOOLS_JSON = r"""[
             "title": "Set campaign calling hours",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
@@ -6416,6 +6519,7 @@ _TOOLS_JSON = r"""[
             "title": "Pause or resume pool number",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
@@ -6480,6 +6584,7 @@ _TOOLS_JSON = r"""[
             "title": "Set campaign number rotation",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
@@ -6515,6 +6620,7 @@ _TOOLS_JSON = r"""[
             "title": "Set phone number auto-renew",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
@@ -6550,6 +6656,7 @@ _TOOLS_JSON = r"""[
             "title": "Turn WhatsApp calling on or off",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": true
         }
     },
@@ -6580,6 +6687,7 @@ _TOOLS_JSON = r"""[
             "title": "Sync WhatsApp templates",
             "readOnlyHint": false,
             "destructiveHint": false,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
@@ -6615,6 +6723,7 @@ _TOOLS_JSON = r"""[
             "title": "Test workflow (runs for real)",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": true
         }
     },
@@ -7062,6 +7171,7 @@ _TOOLS_JSON = r"""[
             "title": "Update agent",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
@@ -7097,6 +7207,7 @@ _TOOLS_JSON = r"""[
             "title": "Update Calendly integration",
             "readOnlyHint": false,
             "destructiveHint": false,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
@@ -7141,6 +7252,7 @@ _TOOLS_JSON = r"""[
             "title": "Update cloned voice",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
@@ -7414,6 +7526,7 @@ _TOOLS_JSON = r"""[
             "title": "Update a post-call action",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
@@ -7448,6 +7561,7 @@ _TOOLS_JSON = r"""[
             "title": "Upload knowledge base file",
             "readOnlyHint": false,
             "destructiveHint": false,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
@@ -7478,6 +7592,7 @@ _TOOLS_JSON = r"""[
             "title": "Validate workflow",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -7517,6 +7632,7 @@ _TOOLS_JSON = r"""[
             "title": "Control WhatsApp campaign",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": true
         },
         "field": "action",
@@ -7624,6 +7740,7 @@ _TOOLS_JSON = r"""[
             "title": "Take over or hand back WhatsApp conversation",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": false
         },
         "field": "action",
@@ -7782,6 +7899,7 @@ _TOOLS_JSON = r"""[
             "title": "Change WhatsApp number settings",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": true
         },
         "field": "action",
