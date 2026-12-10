@@ -59,7 +59,7 @@ async def test_read_part_refuses_a_tool_that_changes_data(
     )
 
     assert body["error"]["code"] == -32602
-    assert "reads only" in body["error"]["message"]
+    assert "fetch with GET" in body["error"]["message"]
     assert captured == []
 
 
@@ -105,3 +105,21 @@ async def test_read_part_requires_bearer(client: AsyncClient) -> None:
     body = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "readPart"}}
     res = await client.post("/mcp", json=body)
     assert res.status_code == 401
+
+
+async def test_read_part_refuses_a_tool_that_is_not_an_api_tool(
+    client: AsyncClient, mock_backend: MockBackend
+) -> None:
+    token = await mint_access_token(client)
+    captured = mock_backend(lambda req: httpx.Response(200, json={"ok": True}))
+
+    body = await _rpc(
+        client,
+        token,
+        "/mcp",
+        {"name": "readPart", "arguments": {"tool": "readGuide", "arguments": {}, "part": ""}},
+    )
+
+    assert body["error"]["code"] == -32602
+    assert "API tools only" in body["error"]["message"]
+    assert captured == []

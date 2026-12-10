@@ -137,19 +137,21 @@ def _find_list(data: Any) -> tuple[list[Any], str | None] | None:
     return None
 
 
-def _without_turn_detail(data: Any) -> tuple[Any, bool]:
+def _without_turn_detail(data: Any) -> tuple[Any, str | None]:
     found = _find_list(data)
     rows = found[0] if found else [data]
     if not any(isinstance(r, dict) and "interactions" in r for r in rows):
-        return data, False
+        return data, None
     slim = [
         {k: v for k, v in r.items() if k != "interactions"} if isinstance(r, dict) else r
         for r in rows
     ]
     if found is None:
-        return slim[0], True
+        return slim[0], "/interactions"
     key = found[1]
-    return ({**data, key: slim} if key is not None else slim), True
+    if key is None:
+        return slim, "/<row>/interactions"
+    return {**data, key: slim}, f"{_pointer('', key)}/<row>/interactions"
 
 
 def _pointer(parent: str, key: str | int) -> str:
@@ -201,8 +203,9 @@ def _placeholder(value: Any, part: str) -> str:
 
 
 _PLACEHOLDER_RE: Final = re.compile(
-    r"\[left out: [\d,]+ (?:chars|items|keys)\. Read it with readPart, part \""
-    r"|\.\.\.\[truncated \d+ (?:chars|more items)\]"
+    r"\[left out: [\d,]+ (?:chars|items|keys)\. Read it with readPart, part \\?\""
+    r"|\.\.\.\[truncated \d+ chars\]$"
+    r"|^\.\.\.\[truncated \d+ more items\]$"
 )
 _FOLD_MIN_CHARS: Final = 200
 
@@ -257,8 +260,12 @@ def _with_note(data: Any, note: str) -> str:
     return json.dumps({"items": data, "_note": note}, indent=2, ensure_ascii=False)
 
 
+def _tool_ref(tool: str | None) -> str:
+    return f"tool {tool}" if tool else "the same tool"
+
+
 def _parts_note(tool: str | None, full_chars: int, extra: str = "") -> str:
-    via = f"tool {tool}" if tool else "the same tool"
+    via = _tool_ref(tool)
     return (
         f"Long values were left out whole to fit (full reply: {full_chars:,} chars).{extra} "
         f"Each placeholder names its part: read it with readPart ({via}, the same "
@@ -273,12 +280,12 @@ def _trim(data: Any, tool: str | None = None) -> ToolResult:
         return ToolResult(text=full)
 
     full_chars = len(full)
-    slim, dropped = _without_turn_detail(redacted)
-    if dropped:
+    slim, turns = _without_turn_detail(redacted)
+    if turns is not None:
         if len(json.dumps(slim, indent=2, ensure_ascii=False)) <= MAX_LIST_CHARS:
             note = (
                 "Left out per-turn detail (interactions) to fit. call_conversation "
-                "has the transcript, and readPart reads the turns."
+                f"has the transcript, and readPart reads the turns, part {turns}."
             )
             return ToolResult(
                 text=_with_note(slim, note), trimmed="turn_detail", full_chars=full_chars
@@ -286,8 +293,8 @@ def _trim(data: Any, tool: str | None = None) -> ToolResult:
         redacted = slim
     drop_note = (
         " Left out per-turn detail (interactions): read a call's turns with readPart, "
-        "part /call_log_data/<row>/interactions."
-        if dropped
+        f"part {turns}."
+        if turns is not None
         else ""
     )
     return _fit_rows(redacted, drop_note, full_chars) or _fit_parts(
@@ -338,7 +345,11 @@ def _fit_parts(data: Any, tool: str | None, drop_note: str, full_chars: int) -> 
     if text is not None:
         return ToolResult(text=text, trimmed="parts_left_out", full_chars=full_chars)
     return ToolResult(
-        text=_with_note({}, f"Result too large to return ({full_chars} chars). Fetch by ID."),
+        text=_with_note(
+            {},
+            f"Result too large to return whole ({full_chars:,} chars). Read it in parts with "
+            f'readPart ({_tool_ref(tool)}, the same arguments, part "").',
+        ),
         trimmed="too_large",
         full_chars=full_chars,
     )
@@ -360,28 +371,48 @@ def _text_range(part: str, value: str, offset: int) -> str:
         end = offset + max(1, int((end - offset) * MAX_LIST_CHARS / len(text) * 0.95))
 
 
-def _item_range(part: str, value: list[Any], offset: int) -> str:
+def _entries(value: list[Any] | dict[str, Any]) -> list[tuple[Any, Any]]:
+    return list(enumerate(value)) if isinstance(value, list) else list(value.items())
+
+
+def _shaped(value: list[Any] | dict[str, Any], pairs: list[tuple[Any, Any]]) -> Any:
+    return [v for _, v in pairs] if isinstance(value, list) else dict(pairs)
+
+
+def _range_extra(offset: int, end: int, total: int) -> dict[str, Any]:
+    extra: dict[str, Any] = {"range": {"from": offset, "to": end, "total": total}}
+    if end < total:
+        extra["next_offset"] = end
+    return extra
+
+
+def _entry_range(part: str, value: list[Any] | dict[str, Any], offset: int) -> str:
+    pairs = _entries(value)
     end, used = offset, 0
-    while end < len(value) and used + _size(value[end]) <= MAX_LIST_CHARS:
-        used += _size(value[end])
+    while end < len(pairs) and used + _size(pairs[end][1]) <= MAX_LIST_CHARS:
+        used += _size(pairs[end][1])
         end += 1
     end = max(end, offset + 1)
     while True:
-        extra: dict[str, Any] = {"range": {"from": offset, "to": end, "total": len(value)}}
-        if end < len(value):
-            extra["next_offset"] = end
-        text = _part_reply(part, value[offset:end], **extra)
+        extra = _range_extra(offset, end, len(pairs))
+        text = _part_reply(part, _shaped(value, pairs[offset:end]), **extra)
         if len(text) <= MAX_LIST_CHARS:
             return text
         if end - offset == 1:
             break
         end = offset + max(1, int((end - offset) * MAX_LIST_CHARS / len(text) * 0.95))
-    folded = _fold(
-        value[offset],
-        lambda work: _part_reply(part, [work], **extra, _note=_INSIDE_NOTE),
-        base=_pointer(part, offset),
-    )
-    return folded or _part_reply(part, [], **extra, _note=_INSIDE_NOTE)
+    key, item = pairs[offset]
+    item_ptr = _pointer(part, key)
+    extra["_note"] = _INSIDE_NOTE
+    folded = None
+    if isinstance(item, (dict, list)):
+        folded = _fold(
+            item,
+            lambda work: _part_reply(part, _shaped(value, [(key, work)]), **extra),
+            base=item_ptr,
+        )
+    marker = [(key, _placeholder(item, item_ptr))]
+    return folded or _part_reply(part, _shaped(value, marker), **extra)
 
 
 _INSIDE_NOTE: Final = (
@@ -395,26 +426,27 @@ def read_part(data: Any, part: str, offset: int = 0) -> ToolResult:
         value = _resolve(redacted, part)
     except (KeyError, IndexError, ValueError):
         keys = ", ".join(list(redacted)[:40]) if isinstance(redacted, dict) else "a list"
-        return ToolResult(
-            text=json.dumps(
-                {"error": f"No part {json.dumps(part)} in this reply. Its top level holds: {keys}."}
-            ),
-            is_error=True,
-        )
-    if offset < 0 or (offset and not isinstance(value, (str, list))):
-        return ToolResult(
-            text=json.dumps({"error": "offset applies only to text and lists, from 0."}),
-            is_error=True,
-        )
+        missing = f"No part {json.dumps(part)} in this reply. Its top level holds: {keys}."
+        return _part_error(missing)
+    ranged = isinstance(value, (str, list, dict))
+    if offset < 0 or (offset and not ranged):
+        return _part_error("offset applies only to text, lists and objects, from 0.")
+    if offset and offset >= len(value):
+        return _part_error(f"offset {offset} is past the end: this part holds {len(value)}.")
     whole = _part_reply(part, value)
     if offset == 0 and len(whole) <= MAX_LIST_CHARS:
         return ToolResult(text=whole)
     if isinstance(value, str):
         return ToolResult(text=_text_range(part, value, offset))
-    if isinstance(value, list):
-        return ToolResult(text=_item_range(part, value, offset))
-    folded = _fold(value, lambda work: _part_reply(part, work, _note=_INSIDE_NOTE), base=part)
-    return ToolResult(text=folded or _part_reply(part, {}, _note=_INSIDE_NOTE))
+    if isinstance(value, dict) and offset == 0:
+        folded = _fold(value, lambda work: _part_reply(part, work, _note=_INSIDE_NOTE), base=part)
+        if folded is not None:
+            return ToolResult(text=folded)
+    return ToolResult(text=_entry_range(part, value, offset))
+
+
+def _part_error(message: str) -> ToolResult:
+    return ToolResult(text=json.dumps({"error": message}), is_error=True)
 
 
 def _path_value(name: str, value: Any, declared: Any) -> str:
@@ -708,6 +740,23 @@ def _arg_names(tool: dict[str, Any], arguments: dict[str, Any]) -> dict[str, Any
     return {"arg_names": names[:50], "unknown_arg_count": len(arguments) - len(names)}
 
 
+def _refuse_before_sending(
+    name: str, call: _UpstreamCall, token: ResolvedToken, part: str | None
+) -> ToolResult | None:
+    if part is not None and call.method != "GET":
+        raise DispatchError(
+            -32602, f"readPart runs only tools that fetch with GET, and {name} sends {call.method}."
+        )
+    if call.method != "GET" and (where := _placeholder_at({**call.query, **call.body})) is not None:
+        _log_result(name, call.action, _Attempt(outcome="placeholder_refused"), 0, token)
+        return _refused_placeholder(name, where or "an argument")
+    if call.method in ("PUT", "PATCH") and not call.body:
+        _log_result(name, call.action, _Attempt(outcome="no_fields"), 0, token)
+        error = {"error": f"{name} needs at least one field to change besides the ids."}
+        return ToolResult(text=json.dumps(error), is_error=True)
+    return None
+
+
 async def dispatch_tool(
     *,
     name: str,
@@ -723,15 +772,8 @@ async def dispatch_tool(
         raise DispatchError(-32000, "missing upstream credential")
 
     call = _build_call(tool, arguments, token)
-    if part is not None and call.method != "GET":
-        raise DispatchError(-32602, f"readPart reads only: {name} changes data.")
-    if call.method != "GET" and (where := _placeholder_at(arguments)) is not None:
-        _log_result(name, call.action, _Attempt(outcome="placeholder_refused"), 0, token)
-        return _refused_placeholder(name, where or "an argument")
-    if call.method in ("PUT", "PATCH") and not call.body:
-        _log_result(name, call.action, _Attempt(outcome="no_fields"), 0, token)
-        error = {"error": f"{name} needs at least one field to change besides the ids."}
-        return ToolResult(text=json.dumps(error), is_error=True)
+    if (refused := _refuse_before_sending(name, call, token, part)) is not None:
+        return refused
 
     log.info(
         "tool_call",

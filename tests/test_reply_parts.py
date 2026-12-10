@@ -78,19 +78,23 @@ def _read_whole(data: Any, part: str) -> Any:
         assert not result.is_error
         assert len(result.text) <= MAX_LIST_CHARS
         reply = json.loads(result.text)
-        pieces.append(reply["value"])
+        pieces.append(_restore(data, reply["value"]))
         offset = reply.get("next_offset")
     if len(pieces) == 1:
-        value = pieces[0]
-        for ptr, s in list(_strings(value)):
-            match = PLACEHOLDER.match(s)
-            if match:
-                inner = _read_whole(data, match["part"])
-                value = _replace(value, ptr, inner)
-        return value
+        return pieces[0]
     if isinstance(pieces[0], str):
         return "".join(pieces)
+    if isinstance(pieces[0], dict):
+        return {k: v for piece in pieces for k, v in piece.items()}
     return [item for piece in pieces for item in piece]
+
+
+def _restore(data: Any, value: Any) -> Any:
+    for ptr, s in list(_strings(value)):
+        match = PLACEHOLDER.match(s)
+        if match:
+            value = _replace(value, ptr, _read_whole(data, match["part"]))
+    return value
 
 
 def _replace(value: Any, ptr: str, new: Any) -> Any:
@@ -197,7 +201,10 @@ async def test_a_write_holding_a_placeholder_is_refused(
 async def test_text_that_only_mentions_truncation_is_still_sent(
     sent: list[httpx.Request],
 ) -> None:
-    body = "If the caller says the line was [truncated], ask them to repeat it."
+    body = (
+        "If the caller says the line was [truncated], ask them to repeat it. "
+        "Old notes said ...[truncated 5 chars] in the docs, so check the docs."
+    )
     result = await dispatcher.dispatch_tool(
         name="updateAgent",
         arguments={"agent_id": 291893, "context_breakdown": [{"title": "1", "body": body}]},
@@ -226,7 +233,7 @@ async def test_read_part_fetches_one_section_through_the_read_tool(
 async def test_read_part_never_runs_a_tool_that_changes_data(
     sent: list[httpx.Request],
 ) -> None:
-    with pytest.raises(dispatcher.DispatchError, match="reads only"):
+    with pytest.raises(dispatcher.DispatchError, match="fetch with GET"):
         await dispatcher.dispatch_tool(
             name="updateAgent",
             arguments={"agent_id": 291893, "name": "x"},
@@ -249,3 +256,72 @@ async def test_a_shortened_reply_is_logged_with_its_full_size(
     [line] = [x for x in lines if x["event"] == "tool_result"]
     assert line["trimmed"] == "parts_left_out"
     assert line["full_chars"] > MAX_LIST_CHARS
+
+
+async def test_a_placeholder_inside_json_encoded_text_is_refused(sent: list[httpx.Request]) -> None:
+    sections = json.dumps(
+        [
+            {
+                "title": "Main",
+                "body": '[left out: 80,000 chars. Read it with readPart, part "/context"]',
+            }
+        ]
+    )
+    result = await dispatcher.dispatch_tool(
+        name="updateAgent",
+        arguments={"agent_id": 291893, "context_breakdown": sections},
+        token=TOKEN,
+    )
+    assert result.is_error
+    assert sent == []
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        {"values": ["x" * 80_000, "second"]},
+        {"values": {f"k{i}": "x" * 100 for i in range(400)}},
+        {"values": [{f"k{i}": "x" * 100 for i in range(400)}]},
+    ],
+    ids=["long_text_item", "object_of_many_small_values", "item_of_many_small_values"],
+)
+def test_a_part_too_big_for_one_reply_still_reads_back_whole(data: dict[str, Any]) -> None:
+    assert _read_whole(data, "/values") == data["values"]
+
+
+def test_a_reply_of_many_small_values_points_to_readpart() -> None:
+    data = {f"setting_{i}": "x" * 100 for i in range(400)}
+    reply = dispatcher._trim(data, "getAgent")
+    assert len(reply.text) <= MAX_LIST_CHARS
+    assert "readPart" in reply.text
+    assert _read_whole(data, "") == data
+
+
+def test_read_part_never_shows_a_secret() -> None:
+    data = {"integrations": [{"name": "crm", "api_key": "sk_live_123"}]}
+    result = dispatcher.read_part(data, "/integrations/0")
+    assert "sk_live_123" not in result.text
+
+
+def test_a_key_with_a_slash_or_tilde_reads_back() -> None:
+    data = {"vars": {"a/b": "x" * 30_000, "c~d": "y" * 30_000}}
+    reply = json.loads(_trim(data).text)
+    parts = [m["part"] for _, s in _strings(reply) if (m := PLACEHOLDER.match(s))]
+    assert set(parts) == {"/vars/a~1b", "/vars/c~0d"}
+    for part in parts:
+        assert _read_whole(data, part) == _resolve(data, part)
+
+
+def test_an_offset_past_the_end_is_an_error() -> None:
+    assert dispatcher.read_part({"context": "short"}, "/context", 99).is_error
+
+
+@pytest.mark.parametrize(
+    ("data", "part"),
+    [
+        ({"records": [{"id": 1, "interactions": ["t" * 30_000]}]}, "/records/<row>/interactions"),
+        ({"id": 1, "interactions": ["t" * 30_000]}, "/interactions"),
+    ],
+)
+def test_the_turn_detail_hint_names_the_real_part(data: dict[str, Any], part: str) -> None:
+    assert f"part {part}" in _trim(data).text

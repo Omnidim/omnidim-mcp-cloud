@@ -10,7 +10,7 @@ A tool reply goes back whole when its JSON is at most `MAX_LIST_CHARS` (25,000 c
 
 A reply over the limit is fitted in this order, in `_trim` (`app/services/dispatcher.py`):
 
-1. **Turn detail.** Call logs drop `interactions` first. The note says `call_conversation` holds the transcript and that `readPart` reads the turns.
+1. **Turn detail.** Call logs drop `interactions` first. The note says `call_conversation` holds the transcript and names the part `readPart` reads the turns from (`/call_log_data/<row>/interactions`, `/records/<row>/interactions` or `/interactions`).
 2. **Rows.** A list reply keeps fewer rows and says which `pagesize` reads every row. It drops the `next_cursor`, so the next page cannot skip the cut rows.
 3. **Values left out whole.** When one record (or one row) is still too big, the longest text values are swapped, one at a time, for a placeholder until the reply fits. Then, if needed, the largest lists and objects. A placeholder looks like this:
 
@@ -18,7 +18,7 @@ A reply over the limit is fitted in this order, in `_trim` (`app/services/dispat
    [left out: 4,815 chars. Read it with readPart, part "/context_breakdown/4/context_body"]
    ```
 
-   No text is ever cut inside. Each value is either whole or left out with its JSON Pointer.
+   No text is ever cut inside. Each value is either whole or left out with its JSON Pointer. A reply made of many small values that still does not fit says so and points to `readPart` with part `""`.
 
 ## readPart
 
@@ -26,14 +26,15 @@ A reply over the limit is fitted in this order, in `_trim` (`app/services/dispat
 
 - A value that fits comes back whole: `{"part", "value"}`.
 - Long text comes in ranges: `{"part", "value", "range": {"from", "to", "total"}, "next_offset"}`. Call again with `next_offset` until it is absent.
-- A long list comes in whole items, the same way.
-- A large object comes back with its own long values left out, each with its full pointer.
+- A long list comes in whole items, the same way. An item too big for a reply on its own comes back with its long values left out, or as one placeholder.
+- A large object comes back with its own long values left out, each with its full pointer. If that still does not fit (many small values), it comes in key ranges.
+- An offset past the end is an error, not an empty value.
 
-It runs read tools only: the router refuses a tool without `readOnlyHint`, the read-only endpoint applies its own rules to the inner tool, and the dispatcher refuses any method other than GET.
+It runs API read tools only: the router refuses a tool that is not generated from the spec (`readGuide`, `readDoc`, the connect tools, `readPart` itself), the read-only endpoint applies its own rules to the inner tool, and the dispatcher refuses any method other than GET. `validateWorkflow` is read-only but sends POST, so `readPart` does not run it.
 
 ## Writes that carry a placeholder are refused
 
-Every non-GET tool call is scanned before it is sent. If any argument holds a placeholder (`[left out: ...`) or the old cut marker (`...[truncated N chars]`), the call is not sent, and the agent is told to read the full value with `readPart` first. This stops an agent from saving a shortened copy over a real prompt. Plain text such as "the line was [truncated]" still goes through.
+Every non-GET tool call is scanned after its arguments are decoded (a JSON string for an object or list field is decoded first), just before it is sent. If any value holds a placeholder (`[left out: ...`), ends with the old cut marker (`...[truncated N chars]`), or is the old list marker, the call is not sent, and the agent is told to read the full value with `readPart` first. This stops an agent from saving a shortened copy over a real prompt. Plain text such as "the line was [truncated]", or the old marker in the middle of a sentence, still goes through.
 
 ## Logs
 
@@ -49,6 +50,8 @@ Revert: roll back the release. Clients then get cut text again, and the write ch
 
 ## Decisions
 
+- 2026-12-10: The old cut marker is refused only at the end of a value, where the old code put it, so a prompt that quotes it mid-sentence still saves. The new placeholder is refused anywhere, because no real prompt holds that exact text.
+- 2026-12-10: When even leaving values out cannot fit a part, it comes in ranges (characters, items or keys) instead of an empty value, so every byte stays reachable.
 - 2026-12-10: Values are left out whole with a pointer, never cut inside. A cut prompt section was saved back over a real agent (omni-odoo #3027), and a value that is either whole or clearly absent cannot be mistaken for the real text.
 - 2026-12-10: One `readPart` tool reads any part of any read tool's reply, instead of a new argument on every read tool. It keeps the tool list short (#54) and works for agents, call logs and every future read tool with no per-tool code.
 - 2026-12-10: Text values are left out before lists and objects, largest first, so a reply keeps as many whole small values (ids, settings, short sections) as it can.

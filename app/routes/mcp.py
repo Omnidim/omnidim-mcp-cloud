@@ -4,7 +4,7 @@ import base64
 import json
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from typing import Annotated, Any
+from typing import Annotated, Any, Final
 
 import structlog
 from fastapi import APIRouter, Depends, Header, Request
@@ -86,6 +86,7 @@ def _error(req_id: object, code: int, message: str, data: Any = None) -> dict[st
     return {"jsonrpc": "2.0", "id": req_id, "error": err}
 
 
+_API_TOOL_NAMES: Final = frozenset(t["name"] for t in TOOLS)
 _READ_ONLY_TOOLS = frozenset(
     t["name"] for t in (*TOOLS, *EXTRA_TOOLS) if t["annotations"].get("readOnlyHint")
 )
@@ -357,8 +358,8 @@ async def _read_part(call: Call, arguments: dict[str, Any]) -> dict[str, Any]:
         raise RpcError(-32602, str(exc)) from exc
     inner, inner_args = unfold(request.tool, request.arguments)
     _refuse_tool(inner, call)
-    if inner not in _READ_ONLY_TOOLS:
-        raise RpcError(-32602, f"readPart reads only: {inner} changes data.")
+    if inner not in _API_TOOL_NAMES:
+        raise RpcError(-32602, f"readPart reads API tools only, and {inner} is not one.")
     try:
         result = await dispatch_tool(
             name=inner,
