@@ -140,7 +140,19 @@ def test_the_create_example_sends_only_fields_createagent_accepts() -> None:
 def test_the_post_call_step_sends_only_fields_addpostcallaction_accepts() -> None:
     text = _playbook("provision_agent")
     props = _schema("addPostCallAction")["properties"]
-    assert '"omni_crm"' in text and "omni_crm" in props["type"]["enum"]
+    step = re.search(r"^9\. Results after each call.*?(?=^10\. )", text, flags=re.M | re.S)
+    assert step is not None
+    step_text = step.group(0)
+    # Omni CRM was removed from the backend (omni-odoo #2698): the type is refused.
+    assert "omni_crm" not in text
+    for kind in ("email", "webhook", "google_sheets", "slack", "workflow"):
+        assert f"`{kind}`" in step_text
+    for kind in re.findall(r"`([a-z_]+)` with", step_text):
+        assert kind in props["type"]["enum"], kind
+    fields = ("recipients", "url", "integration_id", "spreadsheet_id", "channel_id", "workflow_id")
+    for field in fields:
+        assert f"`{field}`" in step_text and field in props, field
+    assert "at least one" in step_text
     for section in re.findall(r'"(summary|sentiment|fullConversation|extracted_variables)"', text):
         assert section in props["include"]["items"]["enum"]
     for key in ("goal_confirmed", "hot_lead", "objection_raised", "not_interested_reason"):
