@@ -325,3 +325,34 @@ def test_an_offset_past_the_end_is_an_error() -> None:
 )
 def test_the_turn_detail_hint_names_the_real_part(data: dict[str, Any], part: str) -> None:
     assert f"part {part}" in _trim(data).text
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        json.dumps(
+            json.dumps({"k": '[left out: 80,000 chars. Read it with readPart, part "/context"]'})
+        ),
+        "Greet the caller warmly...[truncated 2044 chars]\n",
+    ],
+    ids=["json_encoded_twice", "old_marker_then_newline"],
+)
+async def test_a_hidden_placeholder_is_still_refused(body: str, sent: list[httpx.Request]) -> None:
+    result = await dispatcher.dispatch_tool(
+        name="updateAgent",
+        arguments={"agent_id": 291893, "context_breakdown": [{"title": "1", "body": body}]},
+        token=TOKEN,
+    )
+    assert result.is_error
+    assert sent == []
+
+
+async def test_a_read_whose_arguments_mention_a_placeholder_still_runs(
+    sent: list[httpx.Request],
+) -> None:
+    name = '[left out: 9 chars. Read it with readPart, part "/name"]'
+    result = await dispatcher.dispatch_tool(
+        name="listAgents", arguments={"name": name}, token=TOKEN
+    )
+    assert not result.is_error
+    assert [r.method for r in sent] == ["GET"]

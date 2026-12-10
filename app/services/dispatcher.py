@@ -203,9 +203,9 @@ def _placeholder(value: Any, part: str) -> str:
 
 
 _PLACEHOLDER_RE: Final = re.compile(
-    r"\[left out: [\d,]+ (?:chars|items|keys)\. Read it with readPart, part \\?\""
-    r"|\.\.\.\[truncated \d+ chars\]$"
-    r"|^\.\.\.\[truncated \d+ more items\]$"
+    r"\[left out: [\d,]+ (?:chars|items|keys)\. Read it with readPart, part \\*\""
+    r"|\.\.\.\[truncated \d+ chars\]\s*\Z"
+    r"|\A\s*\.\.\.\[truncated \d+ more items\]\s*\Z"
 )
 _FOLD_MIN_CHARS: Final = 200
 
@@ -703,7 +703,8 @@ def _refused_placeholder(name: str, where: str) -> ToolResult:
     error = (
         f"{name} was not sent: {where} holds a placeholder from a shortened reply, not the "
         "real text. Read the full value with readPart, put it in place of the placeholder, "
-        "then send again."
+        "then send again. If the saved text itself ends with ...[truncated N chars], an "
+        "earlier edit cut it: rewrite that part in full."
     )
     return ToolResult(text=json.dumps({"error": error}), is_error=True)
 
