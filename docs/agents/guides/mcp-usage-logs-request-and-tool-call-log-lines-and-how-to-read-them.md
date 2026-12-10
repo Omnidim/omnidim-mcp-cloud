@@ -12,8 +12,8 @@ query spans at most 31 days. The Grafana board is "MCP cloud" (`/d/mcp-overview`
 | event | written by | fields |
 |---|---|---|
 | `mcp_request` | `app/routes/mcp.py` | method, protocol_version, uri (resources/read, skills/get), read_only, client_id, client_name, odoo_user_id |
-| `tool_call` | `dispatch_tool` in `app/services/dispatcher.py`, before the upstream request | tool, action, method, path, **arg_names**, **unknown_arg_count**, client_id, client_name, odoo_user_id |
-| `tool_result` | `_log_result` (dispatcher) and `app/services/docs.py` | tool, action, outcome (ok, client_error, server_error, bad_response, timeout, network_error, no_fields, bad_arguments), status, duration_ms, ids |
+| `tool_call` | `dispatch_tool` in `app/services/dispatcher.py`, before the upstream request | tool, action, method, path, **arg_names**, **unknown_arg_count**, read_part (true when the call came through `readPart`), client_id, client_name, odoo_user_id |
+| `tool_result` | `_log_result` (dispatcher) and `app/services/docs.py` | tool, action, outcome (ok, client_error, server_error, bad_response, timeout, network_error, no_fields, placeholder_refused, bad_arguments), status, **trimmed** (turn_detail, rows, parts_left_out, too_large or null: how a reply over 25,000 chars was fitted, see [long replies](long-replies-left-out-parts-and-readpart.md)), **full_chars**, duration_ms, ids |
 | `tool_upstream_5xx` | dispatcher | tool, status, body (first 500 chars of the API's error) |
 | `mcp_error` | `app/routes/mcp.py` | method, tool, code, message, read_only, ids |
 | `mcp_auth_failed`, `tool_call_denied` | `app/routes/mcp.py` | reason / tool |

@@ -23,6 +23,7 @@ from app.procedures import (
     read_resource,
     resources_for_listing,
 )
+from app.read_part_tool import parse_read_part
 from app.scopes import DEFAULT_SCOPE, can_write
 from app.services.bearer import BearerError, ResolvedToken, resolve_bearer
 from app.services.connect import connect_integration, connect_phone_number
@@ -340,8 +341,32 @@ async def _call_tool(call: Call) -> dict[str, Any]:
         raise RpcError(-32602, "tools/call requires name (str) + arguments (object)")
     tool_name, arguments = unfold(tool_name, arguments)
     _refuse_tool(tool_name, call)
+    if tool_name == "readPart":
+        return await _read_part(call, arguments)
     try:
         result = await _run_tool(tool_name, arguments, call.token)
+    except DispatchError as exc:
+        raise RpcError(exc.code, exc.message, exc.data) from exc
+    return {"content": [{"type": "text", "text": result.text}], "isError": result.is_error}
+
+
+async def _read_part(call: Call, arguments: dict[str, Any]) -> dict[str, Any]:
+    try:
+        request = parse_read_part(arguments)
+    except ValueError as exc:
+        raise RpcError(-32602, str(exc)) from exc
+    inner, inner_args = unfold(request.tool, request.arguments)
+    _refuse_tool(inner, call)
+    if inner not in _READ_ONLY_TOOLS:
+        raise RpcError(-32602, f"readPart reads only: {inner} changes data.")
+    try:
+        result = await dispatch_tool(
+            name=inner,
+            arguments=inner_args,
+            token=call.token,
+            part=request.part,
+            offset=request.offset,
+        )
     except DispatchError as exc:
         raise RpcError(exc.code, exc.message, exc.data) from exc
     return {"content": [{"type": "text", "text": result.text}], "isError": result.is_error}
