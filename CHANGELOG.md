@@ -2,6 +2,13 @@
 
 All notable changes to this project. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.41.0](https://github.com/Omnidim/omnidim-mcp-cloud/compare/v0.40.0...v0.41.0) (2026-12-10)
+
+
+### Added
+
+* **dispatcher:** long replies leave values out whole, and readPart reads any of them ([#252](https://github.com/Omnidim/omnidim-mcp-cloud/issues/252)) ([6bc0fb1](https://github.com/Omnidim/omnidim-mcp-cloud/commit/6bc0fb18f1f74a780f02fe693dfcdbf8bf59aaed))
+
 ## [0.40.0](https://github.com/Omnidim/omnidim-mcp-cloud/compare/v0.39.0...v0.40.0) (2026-12-07)
 
 
