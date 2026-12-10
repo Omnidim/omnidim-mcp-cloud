@@ -34,7 +34,7 @@ It runs API read tools only: the router refuses a tool that is not generated fro
 
 ## Writes that carry a placeholder are refused
 
-Every non-GET tool call is scanned after its arguments are decoded (a JSON string for an object or list field is decoded first), just before it is sent. A placeholder still inside JSON-encoded text, at any depth, is caught too. If any value holds a placeholder (`[left out: ...`), ends with the old cut marker (`...[truncated N chars]`), or is the old list marker, the call is not sent, and the agent is told to read the full value with `readPart` first. This stops an agent from saving a shortened copy over a real prompt. Plain text such as "the line was [truncated]", or the old marker in the middle of a sentence, still goes through.
+Every non-GET tool call is scanned after its arguments are decoded (a JSON string for an object or list field is decoded first), just before it is sent. Text that is itself JSON is decoded and scanned too, at any depth, so an escaped bracket or a marker inside encoded text is caught. If any value holds a placeholder (`[left out: ...`), ends with the old cut marker (`...[truncated N chars]`), or is the old list marker, the call is not sent, and the agent is told to read the full value with `readPart` first. This stops an agent from saving a shortened copy over a real prompt. Plain text such as "the line was [truncated]", or the old marker in the middle of a sentence, still goes through.
 
 ## Logs
 

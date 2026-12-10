@@ -356,3 +356,35 @@ async def test_a_read_whose_arguments_mention_a_placeholder_still_runs(
     )
     assert not result.is_error
     assert [r.method for r in sent] == ["GET"]
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        json.dumps({"body": "hello...[truncated 23 chars]"}),
+        json.dumps(
+            {"body": '[left out: 80,000 chars. Read it with readPart, part "/context"]'}
+        ).replace("[", "\\u005b"),
+    ],
+    ids=["old_marker_inside_json_text", "placeholder_with_escaped_bracket"],
+)
+async def test_a_placeholder_in_json_text_is_found_after_decoding(
+    body: str, sent: list[httpx.Request]
+) -> None:
+    result = await dispatcher.dispatch_tool(
+        name="updateAgent",
+        arguments={"agent_id": 291893, "context_breakdown": [{"title": "1", "body": body}]},
+        token=TOKEN,
+    )
+    assert result.is_error
+    assert sent == []
+
+
+def test_a_call_with_its_turns_left_out_still_fits() -> None:
+    reply = _trim({"id": 1, "call_conversation": "x" * 24_811, "interactions": ["y" * 3000]})
+    assert len(reply.text) <= MAX_LIST_CHARS
+
+
+def test_an_entry_with_a_huge_key_still_fits() -> None:
+    result = dispatcher.read_part({"vars": {"k" * 13_000: "v" * 13_000}}, "/vars")
+    assert len(result.text) <= MAX_LIST_CHARS

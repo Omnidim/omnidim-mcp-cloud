@@ -282,14 +282,12 @@ def _trim(data: Any, tool: str | None = None) -> ToolResult:
     full_chars = len(full)
     slim, turns = _without_turn_detail(redacted)
     if turns is not None:
-        if len(json.dumps(slim, indent=2, ensure_ascii=False)) <= MAX_LIST_CHARS:
-            note = (
-                "Left out per-turn detail (interactions) to fit. call_conversation "
-                f"has the transcript, and readPart reads the turns, part {turns}."
-            )
-            return ToolResult(
-                text=_with_note(slim, note), trimmed="turn_detail", full_chars=full_chars
-            )
+        note = (
+            "Left out per-turn detail (interactions) to fit. call_conversation "
+            f"has the transcript, and readPart reads the turns, part {turns}."
+        )
+        if len(slim_text := _with_note(slim, note)) <= MAX_LIST_CHARS:
+            return ToolResult(text=slim_text, trimmed="turn_detail", full_chars=full_chars)
         redacted = slim
     drop_note = (
         " Left out per-turn detail (interactions): read a call's turns with readPart, "
@@ -411,8 +409,13 @@ def _entry_range(part: str, value: list[Any] | dict[str, Any], offset: int) -> s
             lambda work: _part_reply(part, _shaped(value, [(key, work)]), **extra),
             base=item_ptr,
         )
-    marker = [(key, _placeholder(item, item_ptr))]
-    return folded or _part_reply(part, _shaped(value, marker), **extra)
+    if folded is not None:
+        return folded
+    marked = _part_reply(part, _shaped(value, [(key, _placeholder(item, item_ptr))]), **extra)
+    if len(marked) <= MAX_LIST_CHARS:
+        return marked
+    extra["_note"] = f"Entry {offset} has a key of {len(str(key)):,} chars, too long to show."
+    return _part_reply(part, _shaped(value, []), **extra)
 
 
 _INSIDE_NOTE: Final = (
@@ -685,9 +688,21 @@ def _shape(
     return _trim(payload, name)
 
 
+def _decoded(text: str) -> Any:
+    if not text.lstrip().startswith(("{", "[", '"')):
+        return None
+    try:
+        return json.loads(text)
+    except ValueError:
+        return None
+
+
 def _placeholder_at(value: Any, ptr: str = "") -> str | None:
     if isinstance(value, str):
-        return ptr if _PLACEHOLDER_RE.search(value) else None
+        if _PLACEHOLDER_RE.search(value):
+            return ptr
+        inner = _decoded(value)
+        return None if inner is None else _placeholder_at(inner, ptr)
     children: Any = ()
     if isinstance(value, dict):
         children = value.items()
