@@ -8,6 +8,7 @@ from app.canvas import CANVAS_RESOURCE, canvas_contents, show_workflow_tool
 from app.connect_tools import CONNECT_INTEGRATION_TOOL, CONNECT_PHONE_NUMBER_TOOL
 from app.demo import BOOK_DEMO_STEPS, DEMO_OFFER_RULE, DEMO_TOOLS
 from app.docs_tools import DOCS_TOOLS
+from app.read_part_tool import READ_PART_TOOL
 from app.skills import VENDOR_DIR, split_frontmatter
 
 
@@ -116,6 +117,7 @@ _READ_GUIDE_TOOL: dict[str, Any] = {
 }
 
 EXTRA_TOOLS: list[dict[str, Any]] = [
+    READ_PART_TOOL,
     show_workflow_tool(),
     *DEMO_TOOLS,
     *DOCS_TOOLS,
