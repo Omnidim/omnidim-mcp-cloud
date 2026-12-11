@@ -1,6 +1,6 @@
 ---
 name: omnidim-build-workflow
-description: "Build an OmniDimension automation workflow from a plain-language goal: pick the trigger and nodes, wire them, validate, test with consent, then publish. Use when the user wants something to happen automatically after a call or another event."
+description: "Build an OmniDimension automation workflow from a plain-language goal: pick the trigger and nodes, wire them, validate, test with consent, then publish. Use when the user wants an OmniDimension workflow to act after a call or another OmniDimension event."
 ---
 
 # Build an OmniDimension workflow

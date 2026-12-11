@@ -1,6 +1,6 @@
 ---
 name: omnidim-test-agent
-description: "Test an OmniDimension agent by text chat before it takes calls: plan scenarios from the agent's own tools, play the caller, make tools succeed or fail on purpose, judge each chat on what the agent did, and fix the agent only with the user's approval. Use when the user asks to test, QA, check or stress-test an agent, its guardrails, its tone, or how it handles a failing tool."
+description: "Test an OmniDimension agent by text chat before it takes calls: plan scenarios from the agent's own tools, play the caller, make tools succeed or fail on purpose, judge each chat on what the agent did, and fix the agent only with the user's approval. Use when the user asks to test, QA, check or stress-test an OmniDimension agent, its guardrails, its tone, or how it handles a failing tool."
 ---
 
 # Test an OmniDimension agent by chat
