@@ -29,7 +29,10 @@ A campaign dials real people and spends real money: confirm the plan with the us
 2. Number and agent: If the user named a dialing number, use its phone_number_id. Otherwise call `listPhoneNumbers` and pick the dialing number WITH the user; never pick silently. If the user named an agent, pass its id as `bot_id` so it runs the calls even if the number has a different or no agent attached. Otherwise, if the number has an agent attached it runs the calls; if not, pass a `bot_id`.
 3. Ask once, in the same message as the plan questions: did these people agree to hear from
    the business, and has anyone asked not to be called? Leave out every number the user names.
-   For a dynamic campaign, ask it about the lead source. Then create it as a draft with `createBulkCall`
+   For a dynamic campaign, ask it about the lead source. If the user says they did not agree, or
+   does not know, stop: create nothing. Say in one line that calling people without their agreement
+   can break telemarketing rules, and offer to run it with only the contacts who agreed (ask which).
+   Once the user says they agreed, create it as a draft with `createBulkCall`
    { name, phone_number_id, save_as_draft: true, concurrent_call_limit: <sized below>,
      contact_list: [{ "phone_number": "+1...", ... }] }.
    A normal campaign needs its first rows in `contact_list` (flat shape); add the rest in step 5.

@@ -211,3 +211,14 @@ def test_the_prompt_guide_covers_what_a_live_call_got_wrong() -> None:
     assert "is not a yes" in text
     assert "done or cancelled" in text
     assert "services, prices" in text
+
+
+def test_the_campaign_creates_nothing_until_the_contacts_agreed() -> None:
+    text = _playbook("build_outbound_campaign", {"goal": "call renewal leads"})
+    ask = text.index("did these people agree")
+    stop = text.find("create nothing", ask)
+    assert stop != -1
+    assert stop < text.index("`createBulkCall`", ask)
+    assert "only the contacts who agreed" in text
+    guide = _guide("omnidim://guide/bulk-campaigns")
+    assert "create nothing" in guide
