@@ -1,4 +1,4 @@
-# omnidim-mcp-cloud
+# OmniDimension hosted MCP server
 
 [![Release](https://img.shields.io/github/v/release/Omnidim/omnidim-mcp-cloud)](https://github.com/Omnidim/omnidim-mcp-cloud/releases)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache_2.0-blue)](./LICENSE)
