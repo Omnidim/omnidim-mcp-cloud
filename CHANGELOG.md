@@ -2,6 +2,13 @@
 
 All notable changes to this project. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.41.3](https://github.com/Omnidim/omnidim-mcp-cloud/compare/v0.41.2...v0.41.3) (2026-12-11)
+
+
+### Fixed
+
+* stop the campaign playbook when the contacts did not agree to be called ([#258](https://github.com/Omnidim/omnidim-mcp-cloud/issues/258)) ([#259](https://github.com/Omnidim/omnidim-mcp-cloud/issues/259)) ([ba3959a](https://github.com/Omnidim/omnidim-mcp-cloud/commit/ba3959afe99a31884fdf3e2431db732457ee8806))
+
 ## [0.41.2](https://github.com/Omnidim/omnidim-mcp-cloud/compare/v0.41.1...v0.41.2) (2026-12-11)
 
 
