@@ -1,6 +1,6 @@
 ---
 name: omnidim-build-agent
-description: "Design, build, test and change an OmniDimension voice agent: ask about the gaps and get the call script approved, build the full prompt and settings, give it a number, test it with a real call, apply fixes safely, and roll back if a change broke it. Use when the user wants a new voice agent, a bot for calls, to fix or change an agent, or to undo agent changes."
+description: "Design, build, test and change an OmniDimension voice agent: ask about the gaps and get the call script approved, build the full prompt and settings, give it a number, test it with a real call, apply fixes safely, and roll back if a change broke it. Use when the user asks for an OmniDimension voice agent, or wants to fix, change or roll back one of their OmniDimension agents."
 ---
 
 # Build an OmniDimension voice agent

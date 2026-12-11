@@ -27,7 +27,9 @@ A campaign dials real people and spends real money: confirm the plan with the us
    step 5. While a campaign is a draft, add contacts only with `addBulkCallContacts`: one
    `addBulkCallContact` starts a draft campaign at once, so use it only after step 8's go-ahead.
 2. Number and agent: If the user named a dialing number, use its phone_number_id. Otherwise call `listPhoneNumbers` and pick the dialing number WITH the user; never pick silently. If the user named an agent, pass its id as `bot_id` so it runs the calls even if the number has a different or no agent attached. Otherwise, if the number has an agent attached it runs the calls; if not, pass a `bot_id`.
-3. Create it as a draft with `createBulkCall`
+3. Ask once, in the same message as the plan questions: did these people agree to hear from
+   the business, and has anyone asked not to be called? Leave out every number the user names.
+   For a dynamic campaign, ask it about the lead source. Then create it as a draft with `createBulkCall`
    { name, phone_number_id, save_as_draft: true, concurrent_call_limit: <sized below>,
      contact_list: [{ "phone_number": "+1...", ... }] }.
    A normal campaign needs its first rows in `contact_list` (flat shape); add the rest in step 5.
@@ -52,13 +54,15 @@ A campaign dials real people and spends real money: confirm the plan with the us
 7. Check the agent's greeting against the `omnidim://guide/call-tips` resource (a name check of
    8 words or fewer loses far fewer calls in the first seconds). Suggest changes; never edit the
    agent without the user's yes.
-8. Show the user the plan (campaign id, contact count, concurrency, window, rotation) and get
+8. Show the user the plan (campaign id, contact count, numbers left out, concurrency, window, rotation) and get
    their explicit go-ahead. Then `bulkCallActions` with `action: "start"`.
 9. Watch it: `getBulkCallLiveStatus` for progress when the user asks; do not poll it in a loop.
    When it finishes, read per-contact outcomes
    with `listBulkCallLines` (`pagesize` 10, since each row is about 2 KB and a bigger page is cut;
    filter by `call_status`; follow `next_cursor` for at most 10 pages, then ask the user before
    reading more) and offer `retryBulkCall` for
-   contacts that did not connect.
+   contacts that did not connect. Before a retry, ask whether anyone asked not to be called since
+   launch. A retry re-queues every unreached contact, so if anyone did, put the rest in a new
+   draft instead.
 
 See the `omnidim://guide/bulk-campaigns` resource for the full rules and failure modes.
