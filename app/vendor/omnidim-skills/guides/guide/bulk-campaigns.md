@@ -9,6 +9,8 @@ description: "The campaign lifecycle end to end: draft, batch contacts (two cont
 - Before the first contact goes in, ask once whether these people agreed to hear
   from the business and whether anyone asked not to be called. Leave those
   numbers out. For a dynamic campaign, ask it about the lead source.
+- If the user says they did not agree, or does not know, create nothing. Offer to
+  run it with only the contacts who agreed, and ask which ones.
 - `retryBulkCall` re-queues every unreached contact. If someone opted out after
   launch, put the rest in a new draft instead.
 
