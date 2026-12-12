@@ -119,17 +119,20 @@ async def test_a_request_without_client_info_logs_none(
 
 
 @pytest.mark.parametrize(
-    "client_info",
+    ("client_info", "expected"),
     [
-        "claude-ai",
-        ["claude-ai"],
-        {"name": 42, "version": {"major": 1}},
-        {"version": "1.0"},
-        None,
+        ("claude-ai", (None, None)),
+        (["claude-ai"], (None, None)),
+        ({"name": 42, "version": {"major": 1}}, (None, None)),
+        ({"version": "1.0"}, (None, "1.0")),
+        (None, (None, None)),
     ],
 )
-async def test_malformed_client_info_never_fails_the_connection(
-    client: AsyncClient, recorder: _Recorder, client_info: Any
+async def test_malformed_client_info_logs_none_and_still_connects(
+    client: AsyncClient,
+    recorder: _Recorder,
+    client_info: Any,
+    expected: tuple[str | None, str | None],
 ) -> None:
     token = await mint_access_token(client)
     recorder.lines.clear()
@@ -138,8 +141,20 @@ async def test_malformed_client_info_never_fails_the_connection(
 
     assert status == 200
     line = _request_line(recorder)
-    assert line["client_app"] is None or isinstance(line["client_app"], str)
-    assert line["client_version"] is None or isinstance(line["client_version"], str)
+    assert (line["client_app"], line["client_version"]) == expected
+
+
+async def test_meta_that_is_not_an_object_still_connects(
+    client: AsyncClient, recorder: _Recorder
+) -> None:
+    token = await mint_access_token(client)
+    recorder.lines.clear()
+
+    status = await _legacy(client, token, "tools/list", {"_meta": "claude-ai"})
+
+    assert status == 200
+    line = _request_line(recorder)
+    assert line["client_app"] is None
 
 
 async def test_long_client_info_is_cut_to_a_safe_length(
