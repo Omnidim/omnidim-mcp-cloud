@@ -2,6 +2,13 @@
 
 All notable changes to this project. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.42.0](https://github.com/Omnidim/omnidim-mcp-cloud/compare/v0.41.3...v0.42.0) (2026-12-12)
+
+
+### Added
+
+* log which AI app and version sent each MCP request ([#262](https://github.com/Omnidim/omnidim-mcp-cloud/issues/262)) ([577c4d1](https://github.com/Omnidim/omnidim-mcp-cloud/commit/577c4d10b88482e428a5f943fe3d2a1c0cbe4d47))
+
 ## [0.41.3](https://github.com/Omnidim/omnidim-mcp-cloud/compare/v0.41.2...v0.41.3) (2026-12-11)
 
 
