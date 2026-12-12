@@ -198,6 +198,8 @@ MODERN_VERSION = "2026-07-28"
 SUPPORTED_VERSIONS = [MODERN_VERSION, PROTOCOL_VERSION]
 CACHE_HINTS: dict[str, Any] = {"ttlMs": 3_600_000, "cacheScope": "public"}
 _VERSION_KEY = "io.modelcontextprotocol/protocolVersion"
+_CLIENT_INFO_KEY = "io.modelcontextprotocol/clientInfo"
+_CLIENT_APP_MAX_CHARS, _CLIENT_VERSION_MAX_CHARS = 100, 40
 _CACHEABLE = frozenset(
     {
         "server/discover",
@@ -239,6 +241,20 @@ def _requested_version(params: dict[str, Any]) -> str | None:
     if not isinstance(meta, dict) or meta.get(_VERSION_KEY) is None:
         return None
     return str(meta[_VERSION_KEY])
+
+
+def _client_app(method: object, params: dict[str, Any]) -> tuple[str | None, str | None]:
+    meta = params.get("_meta")
+    info = meta.get(_CLIENT_INFO_KEY) if isinstance(meta, dict) else None
+    if info is None and method == "initialize":
+        info = params.get("clientInfo")
+    if not isinstance(info, dict):
+        return None, None
+    name, version = info.get("name"), info.get("version")
+    return (
+        name[:_CLIENT_APP_MAX_CHARS] if isinstance(name, str) else None,
+        version[:_CLIENT_VERSION_MAX_CHARS] if isinstance(version, str) else None,
+    )
 
 
 def _decoded(value: str | None) -> str | None:
@@ -517,6 +533,7 @@ async def _answer(request: Request, token: ResolvedToken, *, read_only: bool) ->
 
     version = _requested_version(params)
     uri = params.get("uri") if method in ("resources/read", "skills/get") else None
+    client_app, client_version = _client_app(method, params)
     log.info(
         "mcp_request",
         method=method,
@@ -525,6 +542,8 @@ async def _answer(request: Request, token: ResolvedToken, *, read_only: bool) ->
         read_only=read_only,
         client_id=token.client_id,
         client_name=token.client_name,
+        client_app=client_app,
+        client_version=client_version,
         odoo_user_id=token.odoo_user_id,
     )
 
