@@ -4628,7 +4628,7 @@ _TOOLS_JSON = r"""[
     },
     {
         "name": "listCallLogs",
-        "description": "List call logs. Retrieve call logs with pagination and optional filtering.\n\nWith `summary=day`, returns per-day counts for one agent instead of\ncall rows: how calls were started, how many were dialed with their own\npost-call actions, and what each delivery channel did. Use it to\ncompare a good day with a bad day before reading single calls.\n`agentid`, `date_from` and `date_to` are required, for at most 31 days\nand 20,000 calls. A range that is too large or too slow returns `400`\nasking for fewer days.",
+        "description": "List call logs. Retrieve call logs with pagination and optional filtering.\n\nWith `summary=day`, returns per-day counts for one agent instead of\ncall rows: how calls were started, how many were dialed with their own\npost-call actions, what each delivery channel did, how fast the agent\nreplied, and how many calls had words ignored, a cut-off or a fallback.\nThe same reply and call numbers come per agent version. Use it to\ncompare a good day or version with a bad one before reading single calls.\n`agentid`, `date_from` and `date_to` are required, for at most 31 days\nand 20,000 calls. A range that is too large or too slow returns `400`\nasking for fewer days. One summary runs per account at a time: a\nsecond one returns `429` with `Retry-After`.",
         "input_schema": {
             "type": "object",
             "properties": {
