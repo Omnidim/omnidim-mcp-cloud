@@ -24,6 +24,7 @@ from app.procedures import (
     resources_for_listing,
 )
 from app.read_part_tool import parse_read_part
+from app.routes.icons import server_icons
 from app.scopes import DEFAULT_SCOPE, can_write
 from app.services.bearer import BearerError, ResolvedToken, resolve_bearer
 from app.services.connect import connect_integration, connect_phone_number
@@ -37,7 +38,6 @@ router = APIRouter(tags=["mcp"])
 log = structlog.get_logger()
 
 PROTOCOL_VERSION = "2025-11-25"
-SERVER_INFO = {"name": "OmniDimension", "version": __version__}
 INSTRUCTIONS = (
     "OmniDimension lets you make and take phone calls for the user. You can call a "
     "person or a business and report back, build voice agents that answer or place "
@@ -73,6 +73,10 @@ INSTRUCTIONS = (
     "fits, read `omnidim://guide/routing` with `readGuide`. "
     + DEMO_OFFER_RULE
 )
+
+
+def server_info() -> dict[str, object]:
+    return {"name": "OmniDimension", "version": __version__, "icons": server_icons()}
 
 
 def _result(req_id: object, result: Any) -> dict[str, Any]:
@@ -303,7 +307,7 @@ Handler = Callable[[Call], Awaitable[dict[str, Any]]]
 async def _initialize(call: Call) -> dict[str, Any]:
     return {
         "protocolVersion": PROTOCOL_VERSION,
-        "serverInfo": SERVER_INFO,
+        "serverInfo": server_info(),
         "capabilities": _CAPABILITIES,
         "instructions": INSTRUCTIONS,
     }
@@ -493,7 +497,7 @@ async def _answer_modern(
         result = await _call(method, call)
     except RpcError as exc:
         return _rpc_failure(req_id, exc, not_found_status=404)
-    meta = {**result.get("_meta", {}), "io.modelcontextprotocol/serverInfo": SERVER_INFO}
+    meta = {**result.get("_meta", {}), "io.modelcontextprotocol/serverInfo": server_info()}
     shaped = {**result, "resultType": "complete", "_meta": meta}
     if method in _CACHEABLE:
         shaped.update(CACHE_HINTS)
