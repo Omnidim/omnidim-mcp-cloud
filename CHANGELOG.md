@@ -2,6 +2,13 @@
 
 All notable changes to this project. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.43.0](https://github.com/Omnidim/omnidim-mcp-cloud/compare/v0.42.2...v0.43.0) (2026-12-17)
+
+
+### Added
+
+* ask if contacts agreed before adding a list to a bulk campaign ([#269](https://github.com/Omnidim/omnidim-mcp-cloud/issues/269)) ([6d48a7e](https://github.com/Omnidim/omnidim-mcp-cloud/commit/6d48a7e4c7736b51726f2aa651f824d5c86dbf25))
+
 ## [0.42.2](https://github.com/Omnidim/omnidim-mcp-cloud/compare/v0.42.1...v0.42.2) (2026-12-16)
 
 
