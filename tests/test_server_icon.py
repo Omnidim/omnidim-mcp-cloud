@@ -1,6 +1,7 @@
 import pytest
 from httpx import AsyncClient
 
+from app.config import get_settings
 from tests.oauth_flow import mint_access_token
 
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
@@ -34,7 +35,7 @@ async def test_initialize_names_an_icon_the_server_itself_serves(client: AsyncCl
     )
 
     [icon] = res.json()["result"]["serverInfo"]["icons"]
-    assert icon["src"].startswith(f"{client.base_url}/")
+    assert icon["src"].startswith(f"{get_settings().issuer}/")
     served = await client.get(icon["src"])
     assert served.status_code == 200
     assert served.headers["content-type"] == icon["mimeType"]
