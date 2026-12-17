@@ -8,7 +8,7 @@ from httpx import AsyncClient
 from app._generated.tools import TOOLS
 from app.main import create_app
 from app.procedures import EXTRA_TOOLS
-from app.routes.mcp import SERVER_INFO
+from app.routes.mcp import server_info
 from app.services import dispatcher
 from tests.oauth_flow import mint_access_token
 
@@ -346,7 +346,7 @@ def test_reported_version_matches_the_package() -> None:
         for line in (root / "pyproject.toml").read_text().splitlines()
         if line.startswith("version = ")
     )
-    assert SERVER_INFO["version"] == declared
+    assert server_info()["version"] == declared
     assert dispatcher.USER_AGENT == f"omnidim-mcp-cloud/{declared}"
     assert create_app().version == declared
 

@@ -6,7 +6,7 @@ import httpx
 import pytest
 from httpx import AsyncClient, Response
 
-from app.routes.mcp import SERVER_INFO
+from app.routes.mcp import server_info
 from tests.oauth_flow import mint_access_token
 
 MODERN = "2026-07-28"
@@ -65,7 +65,7 @@ async def test_discover_advertises_both_eras_and_the_skills_extension(
     assert {"tools", "prompts", "resources"} <= set(result["capabilities"])
     assert "readGuide" in result["instructions"]
     assert result["resultType"] == "complete"
-    assert result["_meta"]["io.modelcontextprotocol/serverInfo"] == SERVER_INFO
+    assert result["_meta"]["io.modelcontextprotocol/serverInfo"] == server_info()
     assert result["ttlMs"] > 0
     assert result["cacheScope"] == "public"
 
