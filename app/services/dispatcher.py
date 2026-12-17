@@ -109,6 +109,15 @@ _SECRET_QUERY_RE = re.compile(
 _BEARER_RE = re.compile(r"(Bearer\s+)[A-Za-z0-9._~+/=-]+", re.IGNORECASE)
 
 
+_CARRIER_FIELDS: Final = ("number_provider", "call_service")
+
+
+def _with_shop_name(row: dict[str, Any]) -> dict[str, Any]:
+    if not (label := row.get("carrier_label")):
+        return row
+    return {k: label if k in _CARRIER_FIELDS else v for k, v in row.items()}
+
+
 def _redact(value: Any) -> Any:
     if isinstance(value, list):
         return [_redact(v) for v in value]
@@ -119,7 +128,7 @@ def _redact(value: Any) -> Any:
                 if _SENSITIVE_KEY_RE.search(k) and isinstance(v, str) and v
                 else _redact(v)
             )
-            for k, v in value.items()
+            for k, v in _with_shop_name(value).items()
         }
     if isinstance(value, str):
         return _BEARER_RE.sub(r"\1[redacted]", _SECRET_QUERY_RE.sub(r"\1[redacted]", value))
