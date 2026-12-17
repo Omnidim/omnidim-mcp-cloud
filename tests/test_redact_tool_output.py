@@ -57,3 +57,15 @@ def test_evidence_is_kept() -> None:
         "text": "the token was rejected",
     }
     assert _redact(kept) == kept
+
+
+@pytest.mark.parametrize("field", ["number_provider", "call_service"])
+def test_a_row_with_a_carrier_label_uses_that_name(field: str) -> None:
+    reply = {"rows": [{"id": 1, field: "provider_a", "carrier_label": "Carrier 1"}]}
+    assert _redact(reply) == {"rows": [{"id": 1, field: "Carrier 1", "carrier_label": "Carrier 1"}]}
+
+
+@pytest.mark.parametrize("label", [None, ""])
+def test_a_row_with_no_carrier_label_keeps_its_provider(label: str | None) -> None:
+    row = {"number_provider": "twilio", "call_service": "twilio", "carrier_label": label}
+    assert _redact(row) == row
