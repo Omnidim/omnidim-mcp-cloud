@@ -2,6 +2,13 @@
 
 All notable changes to this project. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.44.0](https://github.com/Omnidim/omnidim-mcp-cloud/compare/v0.43.1...v0.44.0) (2026-12-17)
+
+
+### Added
+
+* show the OmniDimension logo in MCP clients ([#275](https://github.com/Omnidim/omnidim-mcp-cloud/issues/275)) ([e4afef5](https://github.com/Omnidim/omnidim-mcp-cloud/commit/e4afef5f6f23369c312af802c4e36a3ef78a55fa))
+
 ## [0.43.1](https://github.com/Omnidim/omnidim-mcp-cloud/compare/v0.43.0...v0.43.1) (2026-12-17)
 
 
