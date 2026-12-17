@@ -2,6 +2,13 @@
 
 All notable changes to this project. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.43.1](https://github.com/Omnidim/omnidim-mcp-cloud/compare/v0.43.0...v0.43.1) (2026-12-17)
+
+
+### Fixed
+
+* use the number shop's carrier name in phone number and call log replies ([#273](https://github.com/Omnidim/omnidim-mcp-cloud/issues/273)) ([738195e](https://github.com/Omnidim/omnidim-mcp-cloud/commit/738195ea0595a3562c752eb39747ac7639f06b17))
+
 ## [0.43.0](https://github.com/Omnidim/omnidim-mcp-cloud/compare/v0.42.2...v0.43.0) (2026-12-17)
 
 
