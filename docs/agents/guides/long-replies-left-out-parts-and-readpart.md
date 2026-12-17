@@ -6,7 +6,7 @@ All guides: [README.md](README.md).
 
 ## What a client gets
 
-A tool reply goes back whole when its JSON is at most `MAX_LIST_CHARS` (25,000 characters). Nothing below runs for those replies, so they are byte for byte what the API returned, after secret redaction.
+A tool reply goes back whole when its JSON is at most `MAX_LIST_CHARS` (25,000 characters). Nothing below runs for those replies, so they are byte for byte what the API returned, after secret redaction and the carrier name swap (a row with a `carrier_label` shows it in `number_provider` and `call_service` too).
 
 A reply over the limit is fitted in this order, in `_trim` (`app/services/dispatcher.py`):
 
@@ -50,6 +50,7 @@ Revert: roll back the release. Clients then get cut text again, and the write ch
 
 ## Decisions
 
+- 2026-12-17: A row with a `carrier_label` shows that name in `number_provider` and `call_service`, so an assistant uses the same carrier name as the number shop. The swap sits in `_redact`, so full replies and `readPart` agree. A row with no label keeps its provider. Revert: remove `_with_shop_name`.
 - 2026-12-10: The refusal also tells the agent that saved text already ending in the old marker was cut by an earlier edit, so the agent rewrites that part instead of resending it. Prompts damaged before this change hit this.
 - 2026-12-10: The old cut marker is refused only at the end of a value, where the old code put it, so a prompt that quotes it mid-sentence still saves. The new placeholder is refused anywhere, because no real prompt holds that exact text.
 - 2026-12-10: When even leaving values out cannot fit a part, it comes in ranges (characters, items or keys) instead of an empty value, so every byte stays reachable.
