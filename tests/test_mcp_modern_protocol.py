@@ -66,6 +66,7 @@ async def test_discover_advertises_both_eras_and_the_skills_extension(
     assert "readGuide" in result["instructions"]
     assert result["resultType"] == "complete"
     assert result["_meta"]["io.modelcontextprotocol/serverInfo"] == server_info()
+    assert result["_meta"]["io.modelcontextprotocol/serverInfo"]["icons"]
     assert result["ttlMs"] > 0
     assert result["cacheScope"] == "public"
 
