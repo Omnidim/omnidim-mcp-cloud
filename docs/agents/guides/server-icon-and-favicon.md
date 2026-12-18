@@ -11,6 +11,7 @@ All guides: [README.md](README.md).
 | `/favicon.ico` | The 32x32 icon from `omnidim.io/favicon.ico` |
 | `/apple-touch-icon.png` | The 180x180 PNG from `omnidim.io/apple-icon.png` |
 | `serverInfo.icons` | One entry that points at `/apple-touch-icon.png` on this server's own origin |
+| `icons` in `/.well-known/mcp/server-card.json` | The same entry as `serverInfo.icons`, from `server_icons()` |
 
 Both routes need no sign-in and are cached for one day. `serverInfo` goes out in the `initialize` reply and in `_meta` of every 2026-07-28 reply.
 
@@ -32,4 +33,5 @@ To change the logo, replace both files in `app/static/`. If the PNG size changes
 
 ## Decisions
 
+- 2026-12-18: the server card lists the same icon as `serverInfo`, because agent-readiness scanners and registries read the card and showed a bare entry without it.
 - 2026-12-17: serve the files from this server, not a link to `omnidim.io`, because the MCP spec tells clients to accept icons only from the server's own origin.

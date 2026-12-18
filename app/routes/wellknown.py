@@ -76,6 +76,7 @@ async def server_card(
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> dict[str, object]:
     from app import __version__
+    from app.routes.icons import server_icons
     from app.routes.mcp import INSTRUCTIONS, PROTOCOL_VERSION, _tools_for_listing
 
     base = settings.issuer
@@ -91,6 +92,7 @@ async def server_card(
         ),
         "version": __version__,
         "websiteUrl": "https://omnidim.io",
+        "icons": server_icons(),
         "repository": {"url": "https://github.com/Omnidim/omnidim-mcp-server", "source": "github"},
         "remotes": [
             {"type": "streamable-http", "url": f"{base}/mcp"},
