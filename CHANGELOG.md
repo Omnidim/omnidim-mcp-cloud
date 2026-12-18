@@ -2,6 +2,13 @@
 
 All notable changes to this project. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.45.0](https://github.com/Omnidim/omnidim-mcp-cloud/compare/v0.44.0...v0.45.0) (2026-12-18)
+
+
+### Added
+
+* list the server icon in the server card ([#278](https://github.com/Omnidim/omnidim-mcp-cloud/issues/278)) ([1aa868f](https://github.com/Omnidim/omnidim-mcp-cloud/commit/1aa868fe886eb088ad1a5c7901188df7f9cb0ba6))
+
 ## [0.44.0](https://github.com/Omnidim/omnidim-mcp-cloud/compare/v0.43.1...v0.44.0) (2026-12-17)
 
 
