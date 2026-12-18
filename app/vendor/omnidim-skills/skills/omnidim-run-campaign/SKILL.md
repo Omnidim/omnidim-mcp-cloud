@@ -1,6 +1,6 @@
 ---
 name: omnidim-run-campaign
-description: "Set up and launch an OmniDimension bulk-call campaign: draft it, add contacts in batches, size concurrency, check calling hours, then start and watch it. Use when the user wants to call a list of people."
+description: "Set up and launch an OmniDimension bulk-call campaign: draft it, add contacts in batches, size concurrency, check calling hours, then start and watch it. Use when the user wants to call a list of their own contacts from their OmniDimension account."
 ---
 
 # Run an OmniDimension call campaign

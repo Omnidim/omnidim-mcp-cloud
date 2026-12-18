@@ -4,7 +4,7 @@ import base64
 import json
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from typing import Annotated, Any
+from typing import Annotated, Any, Final
 
 import structlog
 from fastapi import APIRouter, Depends, Header, Request
@@ -23,8 +23,11 @@ from app.procedures import (
     read_resource,
     resources_for_listing,
 )
+from app.read_part_tool import parse_read_part
+from app.routes.icons import server_icons
 from app.scopes import DEFAULT_SCOPE, can_write
 from app.services.bearer import BearerError, ResolvedToken, resolve_bearer
+from app.services.connect import connect_integration, connect_phone_number
 from app.services.dispatcher import DispatchError, ToolResult, dispatch_tool, unfold
 from app.services.docs import DOCS_TOOL_NAMES, call_docs_tool
 from app.services.guides import read_guide
@@ -35,9 +38,27 @@ router = APIRouter(tags=["mcp"])
 log = structlog.get_logger()
 
 PROTOCOL_VERSION = "2025-11-25"
-SERVER_INFO = {"name": "OmniDimension", "version": __version__}
 INSTRUCTIONS = (
-    "OmniDimension voice AI platform. Tools cover agents, calls, bulk calls, "
+    "OmniDimension lets you make and take phone calls for the user. You can call a "
+    "person or a business and report back, build voice agents that answer or place "
+    "calls, call a list of contacts, send WhatsApp messages, and automate what happens "
+    "after a call. When the user asks what you can do, answer with these outcomes, "
+    "not tool names. "
+    "Before the first call or anything else that spends money in a conversation, run "
+    "getAccountBalance once. Tell the user their balance and about how many minutes "
+    "of calls it buys. Phone calls also pay for the phone line, which depends on the "
+    "country, so the real minutes are a little fewer. If it returns 403, the user has "
+    "no billing access: say so and go on. New accounts start with a small free "
+    "balance, enough for a few short test calls. To add more, send the user to "
+    "https://omnidim.io/billing. "
+    "Every call runs through a voice agent. If the user has none, build a simple one "
+    "with the provision_agent playbook, then call. Offer to call the user's own phone "
+    "first so they can hear it. "
+    "The user needs no number and no KYC to start calling India or the US: an account "
+    "with no numbers calls from OmniDimension's shared numbers. KYC applies only when "
+    "the user buys or imports their own number in a country that requires it, such as "
+    "India (+91): follow the numbers_kyc playbook then. "
+    "Tools cover agents, calls, bulk calls, "
     "phone numbers, knowledge base, and providers. Pagination uses `pageno` "
     "(>=1) and `pagesize` (1-150) on list endpoints. All requests run as the "
     "user who authorized the OAuth grant. "
@@ -54,6 +75,10 @@ INSTRUCTIONS = (
 )
 
 
+def server_info() -> dict[str, object]:
+    return {"name": "OmniDimension", "version": __version__, "icons": server_icons()}
+
+
 def _result(req_id: object, result: Any) -> dict[str, Any]:
     return {"jsonrpc": "2.0", "id": req_id, "result": result}
 
@@ -65,6 +90,7 @@ def _error(req_id: object, code: int, message: str, data: Any = None) -> dict[st
     return {"jsonrpc": "2.0", "id": req_id, "error": err}
 
 
+_API_TOOL_NAMES: Final = frozenset(t["name"] for t in TOOLS)
 _READ_ONLY_TOOLS = frozenset(
     t["name"] for t in (*TOOLS, *EXTRA_TOOLS) if t["annotations"].get("readOnlyHint")
 )
@@ -176,6 +202,8 @@ MODERN_VERSION = "2026-07-28"
 SUPPORTED_VERSIONS = [MODERN_VERSION, PROTOCOL_VERSION]
 CACHE_HINTS: dict[str, Any] = {"ttlMs": 3_600_000, "cacheScope": "public"}
 _VERSION_KEY = "io.modelcontextprotocol/protocolVersion"
+_CLIENT_INFO_KEY = "io.modelcontextprotocol/clientInfo"
+_CLIENT_APP_MAX_CHARS, _CLIENT_VERSION_MAX_CHARS = 100, 40
 _CACHEABLE = frozenset(
     {
         "server/discover",
@@ -217,6 +245,20 @@ def _requested_version(params: dict[str, Any]) -> str | None:
     if not isinstance(meta, dict) or meta.get(_VERSION_KEY) is None:
         return None
     return str(meta[_VERSION_KEY])
+
+
+def _client_app(method: object, params: dict[str, Any]) -> tuple[str | None, str | None]:
+    meta = params.get("_meta")
+    info = meta.get(_CLIENT_INFO_KEY) if isinstance(meta, dict) else None
+    if info is None and method == "initialize":
+        info = params.get("clientInfo")
+    if not isinstance(info, dict):
+        return None, None
+    name, version = info.get("name"), info.get("version")
+    return (
+        name[:_CLIENT_APP_MAX_CHARS] if isinstance(name, str) else None,
+        version[:_CLIENT_VERSION_MAX_CHARS] if isinstance(version, str) else None,
+    )
 
 
 def _decoded(value: str | None) -> str | None:
@@ -265,7 +307,7 @@ Handler = Callable[[Call], Awaitable[dict[str, Any]]]
 async def _initialize(call: Call) -> dict[str, Any]:
     return {
         "protocolVersion": PROTOCOL_VERSION,
-        "serverInfo": SERVER_INFO,
+        "serverInfo": server_info(),
         "capabilities": _CAPABILITIES,
         "instructions": INSTRUCTIONS,
     }
@@ -304,6 +346,10 @@ def _refuse_tool(tool_name: str, call: Call) -> None:
 async def _run_tool(tool_name: str, arguments: dict[str, Any], token: ResolvedToken) -> ToolResult:
     if tool_name == "readGuide":
         return read_guide(arguments, token)
+    if tool_name == "connectPhoneNumber":
+        return connect_phone_number(arguments, token)
+    if tool_name == "connectIntegration":
+        return connect_integration(arguments, token)
     if tool_name in DOCS_TOOL_NAMES:
         return await call_docs_tool(tool_name, arguments, token)
     return await dispatch_tool(name=tool_name, arguments=arguments, token=token)
@@ -316,8 +362,32 @@ async def _call_tool(call: Call) -> dict[str, Any]:
         raise RpcError(-32602, "tools/call requires name (str) + arguments (object)")
     tool_name, arguments = unfold(tool_name, arguments)
     _refuse_tool(tool_name, call)
+    if tool_name == "readPart":
+        return await _read_part(call, arguments)
     try:
         result = await _run_tool(tool_name, arguments, call.token)
+    except DispatchError as exc:
+        raise RpcError(exc.code, exc.message, exc.data) from exc
+    return {"content": [{"type": "text", "text": result.text}], "isError": result.is_error}
+
+
+async def _read_part(call: Call, arguments: dict[str, Any]) -> dict[str, Any]:
+    try:
+        request = parse_read_part(arguments)
+    except ValueError as exc:
+        raise RpcError(-32602, str(exc)) from exc
+    inner, inner_args = unfold(request.tool, request.arguments)
+    _refuse_tool(inner, call)
+    if inner not in _API_TOOL_NAMES:
+        raise RpcError(-32602, f"readPart reads API tools only, and {inner} is not one.")
+    try:
+        result = await dispatch_tool(
+            name=inner,
+            arguments=inner_args,
+            token=call.token,
+            part=request.part,
+            offset=request.offset,
+        )
     except DispatchError as exc:
         raise RpcError(exc.code, exc.message, exc.data) from exc
     return {"content": [{"type": "text", "text": result.text}], "isError": result.is_error}
@@ -427,7 +497,7 @@ async def _answer_modern(
         result = await _call(method, call)
     except RpcError as exc:
         return _rpc_failure(req_id, exc, not_found_status=404)
-    meta = {**result.get("_meta", {}), "io.modelcontextprotocol/serverInfo": SERVER_INFO}
+    meta = {**result.get("_meta", {}), "io.modelcontextprotocol/serverInfo": server_info()}
     shaped = {**result, "resultType": "complete", "_meta": meta}
     if method in _CACHEABLE:
         shaped.update(CACHE_HINTS)
@@ -467,6 +537,7 @@ async def _answer(request: Request, token: ResolvedToken, *, read_only: bool) ->
 
     version = _requested_version(params)
     uri = params.get("uri") if method in ("resources/read", "skills/get") else None
+    client_app, client_version = _client_app(method, params)
     log.info(
         "mcp_request",
         method=method,
@@ -475,6 +546,8 @@ async def _answer(request: Request, token: ResolvedToken, *, read_only: bool) ->
         read_only=read_only,
         client_id=token.client_id,
         client_name=token.client_name,
+        client_app=client_app,
+        client_version=client_version,
         odoo_user_id=token.odoo_user_id,
     )
 

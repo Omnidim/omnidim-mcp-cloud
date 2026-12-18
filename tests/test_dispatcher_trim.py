@@ -84,15 +84,17 @@ def test_a_page_that_fits_keeps_its_cursor() -> None:
     assert _json_part(_trim(payload).text)["next_cursor"] == "abc"
 
 
-def test_one_oversized_item_keeps_its_shape_and_shortens_long_text() -> None:
+def test_one_oversized_item_keeps_its_shape_and_leaves_long_text_out_whole() -> None:
     call = {"id": 173415, "bot_name": "Test Call Agent", "call_conversation": "y" * 61_000}
     text = _trim({"call_log_data": [call], "total_records": 1}).text
     assert len(text) <= MAX_LIST_CHARS
     parsed = json.loads(text)
     (kept,) = parsed["call_log_data"]
     assert kept["id"] == 173415 and kept["bot_name"] == "Test Call Agent"
-    assert "truncated" in kept["call_conversation"]
-    assert "truncated" in parsed["_note"]
+    assert kept["call_conversation"] == (
+        '[left out: 61,000 chars. Read it with readPart, part "/call_log_data/0/call_conversation"]'
+    )
+    assert "readPart" in parsed["_note"]
 
 
 def test_oversized_object_without_a_list_stays_valid_json() -> None:
@@ -100,14 +102,16 @@ def test_oversized_object_without_a_list_stays_valid_json() -> None:
     assert parsed["id"] == 9 and len(parsed["prompt"]) < 80_000
 
 
-def test_one_item_with_a_long_nested_list_is_shortened_not_dropped() -> None:
+def test_one_item_with_a_long_nested_list_points_to_the_whole_list() -> None:
     turns = [{"role": "user", "text": f"turn {i} " + "w" * 120} for i in range(600)]
     call = {"id": 173415, "bot_name": "Test Call Agent", "transcript": turns}
     parsed = json.loads(_trim({"call_log_data": [call], "total_records": 1}).text)
     (kept,) = parsed["call_log_data"]
     assert kept["id"] == 173415
-    assert 1 <= len(kept["transcript"]) < 600
-    assert "truncated" in parsed["_note"]
+    assert kept["transcript"] == (
+        '[left out: 600 items. Read it with readPart, part "/call_log_data/0/transcript"]'
+    )
+    assert "readPart" in parsed["_note"]
 
 
 def test_a_cut_list_result_stays_valid_json() -> None:

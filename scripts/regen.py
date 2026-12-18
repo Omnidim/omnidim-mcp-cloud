@@ -487,12 +487,14 @@ def annotations_for(marks: dict[str, Any]) -> dict[str, Any]:
             "title": marks["title"],
             "readOnlyHint": True,
             "destructiveHint": False,
+            "idempotentHint": True,
             "openWorldHint": False,
         }
     return {
         "title": marks["title"],
         "readOnlyHint": False,
         "destructiveHint": marks["effect"] == "destructive",
+        "idempotentHint": False,
         "openWorldHint": bool(marks.get("open-world")),
     }
 

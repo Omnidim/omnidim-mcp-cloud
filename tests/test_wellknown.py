@@ -80,3 +80,13 @@ async def test_server_card_lists_the_live_tools_without_auth(client: AsyncClient
     assert card["remotes"][0]["url"].endswith("/mcp")
     assert all(set(t) <= {"name", "title", "description", "annotations"} for t in card["tools"])
     assert all(t["title"] for t in card["tools"])
+
+
+async def test_server_card_carries_an_icon_this_server_serves(client: AsyncClient) -> None:
+    card = (await client.get("/.well-known/mcp/server-card.json")).json()
+    icons = card["icons"]
+    assert icons and icons[0]["mimeType"] == "image/png"
+    path = icons[0]["src"].split("://", 1)[1].split("/", 1)[1]
+    icon = await client.get(f"/{path}")
+    assert icon.status_code == 200
+    assert icon.headers["content-type"] == "image/png"

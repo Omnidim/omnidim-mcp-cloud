@@ -1,16 +1,16 @@
-# omnidim-mcp-cloud
+# OmniDimension hosted MCP server
 
 [![Release](https://img.shields.io/github/v/release/Omnidim/omnidim-mcp-cloud)](https://github.com/Omnidim/omnidim-mcp-cloud/releases)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache_2.0-blue)](./LICENSE)
 [![OmniDimension MCP connector on Glama](https://glama.ai/mcp/connectors/io.github.Omnidim/omnidim-mcp-server/badges/score.svg)](https://glama.ai/mcp/connectors/io.github.Omnidim/omnidim-mcp-server)
 
-The hosted [Model Context Protocol](https://modelcontextprotocol.io) server for [OmniDimension](https://omnidim.io), at `https://mcp.omnidim.io/mcp`. Connect Claude, ChatGPT, Cursor or any MCP client to build and deploy voice AI agents, make calls, and run call campaigns, workflows and WhatsApp in your account.
+The hosted [Model Context Protocol](https://modelcontextprotocol.io) server for [OmniDimension](https://omnidim.io), at `https://mcp.omnidim.io/mcp`. Connect Claude, ChatGPT, Grok Build or any MCP client to build and deploy voice AI agents, make calls, and run call campaigns, workflows and WhatsApp in your account.
 
 You sign in with your OmniDimension account in the browser, so you need no API key.
 
 ## Connect
 
-[![Install in Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/en/install-mcp?name=omnidim&config=eyJ1cmwiOiJodHRwczovL21jcC5vbW5pZGltLmlvL21jcCJ9)
+[![Install in Grok Build](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/en/install-mcp?name=omnidim&config=eyJ1cmwiOiJodHRwczovL21jcC5vbW5pZGltLmlvL21jcCJ9)
 [![Install in VS Code](https://img.shields.io/badge/VS_Code-Install_omnidim-0098FF?logo=visualstudiocode&logoColor=white)](https://insiders.vscode.dev/redirect/mcp/install?name=omnidim&config=%7B%22type%22%3A%22http%22%2C%22url%22%3A%22https%3A%2F%2Fmcp.omnidim.io%2Fmcp%22%7D)
 
 Claude Code, with the server and the [OmniDimension skills](https://github.com/Omnidim/skills) in one step:
@@ -30,8 +30,8 @@ codex mcp add omnidim --url https://mcp.omnidim.io/mcp
 | Claude Desktop, Claude.ai | Settings, Connectors, Add custom connector, then paste `https://mcp.omnidim.io/mcp`. [Claude guide](https://docs.omnidim.io/docs/mcp/connect/claude-desktop) |
 | ChatGPT | Add `https://mcp.omnidim.io/mcp` as a custom connector. [MCP overview](https://docs.omnidim.io/docs/mcp) |
 | Claude Code | Run the command above, then `/mcp` to sign in. [Claude Code guide](https://docs.omnidim.io/docs/mcp/connect/claude-code) |
-| Codex | Run the command above, then `codex mcp login omnidim`. [Codex guide](https://docs.omnidim.io/docs/mcp/connect/codex) |
-| Cursor | The button above, or the [Cursor guide](https://docs.omnidim.io/docs/mcp/connect/cursor) |
+| Codex | Install OmniDimension from the [plugin directory](https://chatgpt.com/plugins/plugin_asdk_app_6b06efbef0008191886ffe2fec7d1d86): type `/plugins` in the CLI, or open Plugins in the app. For the server only, run the command above, then `codex mcp login omnidim`. [Codex guide](https://docs.omnidim.io/docs/mcp/connect/codex) |
+| Grok Build (formerly Cursor) | The button above, or the [Grok Build guide](https://docs.omnidim.io/docs/mcp/connect/grok-build) |
 | VS Code | The button above, or the [VS Code guide](https://docs.omnidim.io/docs/mcp/connect/vscode) |
 | Windsurf | [Windsurf guide](https://docs.omnidim.io/docs/mcp/connect/windsurf) |
 | Any other MCP client | Add `https://mcp.omnidim.io/mcp` as a remote server |
@@ -59,33 +59,34 @@ Your client asks you to confirm before a tool that places a call, sends a messag
 
 | Area | What your agent can do | Tools |
 |---|---|---|
-| Agents | Build, edit and version voice agents, and set what happens after each call | 13 |
+| Agents | Build, edit, version and publish voice agents, share demo links, read what they remember about callers, and set what happens after each call | 16 |
 | Calls | Place a call, read call logs, transcripts and call events | 4 |
 | Call campaigns | Create, start, pace and retry bulk call campaigns | 15 |
-| Phone numbers | Search, buy, attach and import numbers (Twilio, Exotel, SIP), and see released ones | 10 |
-| Workflows | Build, test and publish post-call workflows | 16 |
+| Phone numbers | Search, buy and attach numbers, link you to connect your own (Twilio, Exotel, SIP, WhatsApp), and see released ones | 8 |
+| Workflows | Build, test and publish post-call workflows, and cancel their runs | 17 |
 | Knowledge base | Upload files and attach them to agents | 4 |
 | Voices and providers | Pick voices, models and providers, and manage cloned voices | 8 |
-| Integrations | Connect agents to your APIs and apps | 4 |
-| WhatsApp | Numbers and their settings, templates, conversations, campaigns and insights | 29 |
+| Integrations | Connect agents to your APIs and apps, link you to sign in to Calendly, Google Sheets and other apps, and pick the Calendly event type the agent books | 8 |
+| WhatsApp | Numbers and their settings, templates, conversations, campaigns and insights | 27 |
 | Test chats | Chat with an agent by text to test it: tools answer with results you script, and you get the transcript and extracted variables back | 4 |
 | Docs | Search and read [docs.omnidim.io](https://docs.omnidim.io) and the step-by-step playbooks, with no access to your account | 3 |
 | Account and demo | Check your balance, its history, payments, plan, referrals and support cases, start a web call session and book a demo | 11 |
+| Long replies | Read any value of a long reply in full, such as one prompt section or one call's turns | 1 |
 
 <details>
 <summary>All tool names</summary>
 
 | Group | Tools |
 |---|---|
-| Agents | `listAgents`, `createAgent`, `getAgent`, `updateAgent`, `deleteAgent`, `listPostCallActions`, `addPostCallAction`, `deletePostCallAction`, `updatePostCallAction`, `listAgentVersions`, `createAgentVersion`, `diffAgentVersion`, `agentVersionActions` |
+| Agents | `listAgents`, `createAgent`, `getAgent`, `updateAgent`, `deleteAgent`, `listPostCallActions`, `addPostCallAction`, `deletePostCallAction`, `updatePostCallAction`, `listAgentVersions`, `createAgentVersion`, `diffAgentVersion`, `agentVersionActions`, `createAgentDemoLink`, `listMemoryCallers`, `getMemoryCaller` |
 | Calls | `dispatchCall`, `listCallLogs`, `getCallLog`, `getCallEvents` |
 | Bulk calls | `fetchBulkCalls`, `createBulkCall`, `addBulkCallContact`, `getBulkCall`, `bulkCallActions`, `listBulkCallLines`, `listBulkCallNumbers`, `addBulkCallNumber`, `setBulkCallNumberActive`, `addBulkCallContacts`, `setBulkCallConcurrency`, `setBulkCallRotation`, `retryBulkCall`, `setBulkCallDailyTimeControl`, `getBulkCallLiveStatus` |
-| Phone numbers | `listPhoneNumbers`, `searchPhoneNumbers`, `purchasePhoneNumber`, `releasePhoneNumber`, `setPhoneNumberAutoRenew`, `phoneNumberAgentActions`, `importTwilioNumber`, `importExotelNumber`, `importSipTrunk`, `listReleasedPhoneNumbers` |
-| WhatsApp | `listWhatsappNumbers`, `importWhatsappNumbers`, `previewWhatsappNumbers`, `getWhatsappNumber`, `getWhatsappNumberSettings`, `whatsappNumberActions`, `listWhatsappBlockedContacts`, `getWhatsappNumberInsights`, `listWhatsappTemplates`, `syncWhatsappTemplates`, `createWhatsappTemplate`, `deleteWhatsappTemplate`, `getWhatsappCalling`, `setWhatsappCalling`, `listWhatsappConversations`, `getWhatsappConversation`, `whatsappConversationActions`, `listWhatsappMessages`, `sendWhatsappMessage`, `getWhatsappMessage`, `listWhatsappOptOuts`, `addWhatsappOptOut`, `liftWhatsappOptOut`, `listWhatsappCampaigns`, `createWhatsappCampaign`, `getWhatsappCampaign`, `listWhatsappCampaignContacts`, `addWhatsappCampaignContacts`, `whatsappCampaignActions` |
+| Phone numbers | `listPhoneNumbers`, `searchPhoneNumbers`, `purchasePhoneNumber`, `releasePhoneNumber`, `setPhoneNumberAutoRenew`, `phoneNumberAgentActions`, `connectPhoneNumber`, `listReleasedPhoneNumbers` |
+| WhatsApp | `listWhatsappNumbers`, `getWhatsappNumber`, `getWhatsappNumberSettings`, `whatsappNumberActions`, `listWhatsappBlockedContacts`, `getWhatsappNumberInsights`, `listWhatsappTemplates`, `syncWhatsappTemplates`, `createWhatsappTemplate`, `deleteWhatsappTemplate`, `getWhatsappCalling`, `setWhatsappCalling`, `listWhatsappConversations`, `getWhatsappConversation`, `whatsappConversationActions`, `listWhatsappMessages`, `sendWhatsappMessage`, `getWhatsappMessage`, `listWhatsappOptOuts`, `addWhatsappOptOut`, `liftWhatsappOptOut`, `listWhatsappCampaigns`, `createWhatsappCampaign`, `getWhatsappCampaign`, `listWhatsappCampaignContacts`, `addWhatsappCampaignContacts`, `whatsappCampaignActions` |
 | Knowledge base | `listKnowledgeBaseFiles`, `uploadKnowledgeBaseFile`, `agentKnowledgeBaseActions`, `deleteKnowledgeBaseFile` |
-| Workflows | `listWorkflows`, `createWorkflow`, `getWorkflow`, `editWorkflow`, `validateWorkflow`, `publishWorkflow`, `activateWorkflow`, `deactivateWorkflow`, `testWorkflow`, `listWorkflowExecutions`, `getWorkflowExecution`, `listWorkflowNodeTypes`, `getWorkflowNodeType`, `listWorkflowFieldOptions`, `deleteWorkflow`, `showWorkflow` |
+| Workflows | `listWorkflows`, `createWorkflow`, `getWorkflow`, `editWorkflow`, `validateWorkflow`, `publishWorkflow`, `activateWorkflow`, `deactivateWorkflow`, `testWorkflow`, `listWorkflowExecutions`, `getWorkflowExecution`, `listWorkflowNodeTypes`, `getWorkflowNodeType`, `listWorkflowFieldOptions`, `deleteWorkflow`, `showWorkflow`, `cancelWorkflowExecutions` |
 | Voice cloning | `listClonedVoices`, `getClonedVoice`, `deleteClonedVoice`, `updateClonedVoice`, `regenerateClonedVoiceSample` |
-| Integrations | `listIntegrations`, `createCustomApiIntegration`, `listAgentIntegrations`, `agentIntegrationActions` |
+| Integrations | `listIntegrations`, `getIntegration`, `createCustomApiIntegration`, `listAgentIntegrations`, `agentIntegrationActions`, `connectIntegration`, `listCalendlyEventTypes`, `updateCalendlyIntegration` |
 | Providers | `listProviders`, `listVoices`, `getVoice` |
 | Account | `getAccountBalance`, `getBalanceHistory`, `listPayments`, `getPlanAndAddons`, `getReferrals` |
 | Support | `listSupportCases`, `getSupportCase` |
@@ -93,6 +94,7 @@ Your client asks you to confirm before a tool that places a call, sends a messag
 | Test chats | `createChatSession`, `sendChatMessage`, `endChatSession`, `getChatSession` |
 | Demo | `getDemoQuestions`, `requestDemo`, `bookDemo` |
 | Docs | `searchDocs`, `readDoc`, `readGuide` |
+| Long replies | `readPart` |
 
 </details>
 

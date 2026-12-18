@@ -2,6 +2,143 @@
 
 All notable changes to this project. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.45.0](https://github.com/Omnidim/omnidim-mcp-cloud/compare/v0.44.0...v0.45.0) (2026-12-18)
+
+
+### Added
+
+* list the server icon in the server card ([#278](https://github.com/Omnidim/omnidim-mcp-cloud/issues/278)) ([1aa868f](https://github.com/Omnidim/omnidim-mcp-cloud/commit/1aa868fe886eb088ad1a5c7901188df7f9cb0ba6))
+
+## [0.44.0](https://github.com/Omnidim/omnidim-mcp-cloud/compare/v0.43.1...v0.44.0) (2026-12-17)
+
+
+### Added
+
+* show the OmniDimension logo in MCP clients ([#275](https://github.com/Omnidim/omnidim-mcp-cloud/issues/275)) ([e4afef5](https://github.com/Omnidim/omnidim-mcp-cloud/commit/e4afef5f6f23369c312af802c4e36a3ef78a55fa))
+
+## [0.43.1](https://github.com/Omnidim/omnidim-mcp-cloud/compare/v0.43.0...v0.43.1) (2026-12-17)
+
+
+### Fixed
+
+* use the number shop's carrier name in phone number and call log replies ([#273](https://github.com/Omnidim/omnidim-mcp-cloud/issues/273)) ([738195e](https://github.com/Omnidim/omnidim-mcp-cloud/commit/738195ea0595a3562c752eb39747ac7639f06b17))
+
+## [0.43.0](https://github.com/Omnidim/omnidim-mcp-cloud/compare/v0.42.2...v0.43.0) (2026-12-17)
+
+
+### Added
+
+* ask if contacts agreed before adding a list to a bulk campaign ([#269](https://github.com/Omnidim/omnidim-mcp-cloud/issues/269)) ([6d48a7e](https://github.com/Omnidim/omnidim-mcp-cloud/commit/6d48a7e4c7736b51726f2aa651f824d5c86dbf25))
+
+## [0.42.2](https://github.com/Omnidim/omnidim-mcp-cloud/compare/v0.42.1...v0.42.2) (2026-12-16)
+
+
+### Fixed
+
+* refresh tool descriptions from the updated API spec ([#267](https://github.com/Omnidim/omnidim-mcp-cloud/issues/267)) ([f0bacad](https://github.com/Omnidim/omnidim-mcp-cloud/commit/f0bacadc1eafa38dae328190fdd0128527bf03ad))
+
+## [0.42.1](https://github.com/Omnidim/omnidim-mcp-cloud/compare/v0.42.0...v0.42.1) (2026-12-16)
+
+
+### Fixed
+
+* refresh tool descriptions from the updated API spec ([#255](https://github.com/Omnidim/omnidim-mcp-cloud/issues/255)) ([7a3182f](https://github.com/Omnidim/omnidim-mcp-cloud/commit/7a3182f270484e5d2ef87a8dc35a803c8008f358))
+
+## [0.42.0](https://github.com/Omnidim/omnidim-mcp-cloud/compare/v0.41.3...v0.42.0) (2026-12-12)
+
+
+### Added
+
+* log which AI app and version sent each MCP request ([#262](https://github.com/Omnidim/omnidim-mcp-cloud/issues/262)) ([577c4d1](https://github.com/Omnidim/omnidim-mcp-cloud/commit/577c4d10b88482e428a5f943fe3d2a1c0cbe4d47))
+
+## [0.41.3](https://github.com/Omnidim/omnidim-mcp-cloud/compare/v0.41.2...v0.41.3) (2026-12-11)
+
+
+### Fixed
+
+* stop the campaign playbook when the contacts did not agree to be called ([#258](https://github.com/Omnidim/omnidim-mcp-cloud/issues/258)) ([#259](https://github.com/Omnidim/omnidim-mcp-cloud/issues/259)) ([ba3959a](https://github.com/Omnidim/omnidim-mcp-cloud/commit/ba3959afe99a31884fdf3e2431db732457ee8806))
+
+## [0.41.2](https://github.com/Omnidim/omnidim-mcp-cloud/compare/v0.41.1...v0.41.2) (2026-12-11)
+
+
+### Fixed
+
+* refresh playbooks and guides from Omnidim/skills ([#207](https://github.com/Omnidim/omnidim-mcp-cloud/issues/207)) ([011a17e](https://github.com/Omnidim/omnidim-mcp-cloud/commit/011a17e5f917e4151a3086be8e9d2ea5fc0a65de))
+
+## [0.41.1](https://github.com/Omnidim/omnidim-mcp-cloud/compare/v0.41.0...v0.41.1) (2026-12-10)
+
+
+### Fixed
+
+* refresh tool descriptions from the updated API spec ([#243](https://github.com/Omnidim/omnidim-mcp-cloud/issues/243)) ([4df5331](https://github.com/Omnidim/omnidim-mcp-cloud/commit/4df5331f71c8ce5242cf0ee09a26ee6aa4092a0c))
+
+## [0.41.0](https://github.com/Omnidim/omnidim-mcp-cloud/compare/v0.40.0...v0.41.0) (2026-12-10)
+
+
+### Added
+
+* **dispatcher:** long replies leave values out whole, and readPart reads any of them ([#252](https://github.com/Omnidim/omnidim-mcp-cloud/issues/252)) ([6bc0fb1](https://github.com/Omnidim/omnidim-mcp-cloud/commit/6bc0fb18f1f74a780f02fe693dfcdbf8bf59aaed))
+
+## [0.40.0](https://github.com/Omnidim/omnidim-mcp-cloud/compare/v0.39.0...v0.40.0) (2026-12-07)
+
+
+### Added
+
+* give every tool all four MCP hints ([#237](https://github.com/Omnidim/omnidim-mcp-cloud/issues/237)) ([3c7a801](https://github.com/Omnidim/omnidim-mcp-cloud/commit/3c7a80179a3a95b2d2a36313b5527ba12f5d13df))
+
+## [0.39.0](https://github.com/Omnidim/omnidim-mcp-cloud/compare/v0.38.0...v0.39.0) (2026-12-04)
+
+
+### Added
+
+* regenerate tools (EXPOSURE CHANGE: +2 -0) ([#228](https://github.com/Omnidim/omnidim-mcp-cloud/issues/228)) ([29ea1d8](https://github.com/Omnidim/omnidim-mcp-cloud/commit/29ea1d8ee7bf8b649ef422544a3d8a2c49830aff))
+
+## [0.38.0](https://github.com/Omnidim/omnidim-mcp-cloud/compare/v0.37.0...v0.38.0) (2026-12-04)
+
+
+### Added
+
+* connectIntegration links to an app's connect dialog ([#226](https://github.com/Omnidim/omnidim-mcp-cloud/issues/226)) ([2621bb8](https://github.com/Omnidim/omnidim-mcp-cloud/commit/2621bb8836f4dc38e092b67044133efdf0f0fcfd))
+
+## [0.37.0](https://github.com/Omnidim/omnidim-mcp-cloud/compare/v0.36.1...v0.37.0) (2026-12-04)
+
+
+### Added
+
+* explain OmniDimension, cost and the first call to a newcomer's AI ([#224](https://github.com/Omnidim/omnidim-mcp-cloud/issues/224)) ([617445f](https://github.com/Omnidim/omnidim-mcp-cloud/commit/617445fd396b5c50b681e7319e4c954c266cfcac))
+* regenerate tools (EXPOSURE CHANGE: +1 -0) ([#223](https://github.com/Omnidim/omnidim-mcp-cloud/issues/223)) ([8be5414](https://github.com/Omnidim/omnidim-mcp-cloud/commit/8be54142cc7353d3348b8123834a5a81d390fed5))
+
+## [0.36.1](https://github.com/Omnidim/omnidim-mcp-cloud/compare/v0.36.0...v0.36.1) (2026-12-04)
+
+
+### Fixed
+
+* drop vartaloop from the listVoices provider enum ([#221](https://github.com/Omnidim/omnidim-mcp-cloud/issues/221)) ([089287f](https://github.com/Omnidim/omnidim-mcp-cloud/commit/089287f8784851339cfcd604970ed44884c43b5f))
+
+## [0.36.0](https://github.com/Omnidim/omnidim-mcp-cloud/compare/v0.35.0...v0.36.0) (2026-12-03)
+
+
+### ⚠ BREAKING CHANGES
+
+* connect your own number through a dashboard link ([#219](https://github.com/Omnidim/omnidim-mcp-cloud/issues/219))
+
+### Added
+
+* connect your own number through a dashboard link ([#219](https://github.com/Omnidim/omnidim-mcp-cloud/issues/219)) ([82c394f](https://github.com/Omnidim/omnidim-mcp-cloud/commit/82c394f56b2f34cba1b93c5fc16123562939f69d))
+* **mcp:** add /mcp/lite with searchTools, describeTool and runTool ([#216](https://github.com/Omnidim/omnidim-mcp-cloud/issues/216)) ([5d8dcd9](https://github.com/Omnidim/omnidim-mcp-cloud/commit/5d8dcd92ea8dd47781c8cddfb726ebb3ed7ff2a2))
+
+
+### Changed
+
+* remove /mcp/lite ([#218](https://github.com/Omnidim/omnidim-mcp-cloud/issues/218)) ([d713335](https://github.com/Omnidim/omnidim-mcp-cloud/commit/d713335caebf72ad76f29beb83bf2728769eff3e))
+
+## [0.35.0](https://github.com/Omnidim/omnidim-mcp-cloud/compare/v0.34.0...v0.35.0) (2026-12-01)
+
+
+### Added
+
+* regenerate tools (EXPOSURE CHANGE: +4 -0) ([#214](https://github.com/Omnidim/omnidim-mcp-cloud/issues/214)) ([ef29f51](https://github.com/Omnidim/omnidim-mcp-cloud/commit/ef29f51658d16ffe49bc932697d00b9aec054ccc))
+
 ## [0.34.0](https://github.com/Omnidim/omnidim-mcp-cloud/compare/v0.33.0...v0.34.0) (2026-12-01)
 
 

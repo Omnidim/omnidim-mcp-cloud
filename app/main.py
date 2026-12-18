@@ -10,7 +10,17 @@ from app.db import build_engine, build_session_factory
 from app.errors import install_oauth_error_handler
 from app.logging import configure_logging
 from app.middleware import RequestIdMiddleware
-from app.routes import authorize, health, internal, mcp, register, telemetry, token, wellknown
+from app.routes import (
+    authorize,
+    health,
+    icons,
+    internal,
+    mcp,
+    register,
+    telemetry,
+    token,
+    wellknown,
+)
 from app.services import dispatcher
 from app.tracing import setup_tracing, tracing_endpoint
 
@@ -46,6 +56,7 @@ def create_app() -> FastAPI:
     app.add_middleware(RequestIdMiddleware)
     install_oauth_error_handler(app)
     app.include_router(health.router)
+    app.include_router(icons.router)
     app.include_router(wellknown.router)
     app.include_router(register.router)
     app.include_router(authorize.router)

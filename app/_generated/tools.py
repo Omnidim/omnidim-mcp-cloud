@@ -40,6 +40,7 @@ _TOOLS_JSON = r"""[
             "title": "Turn workflow on",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
@@ -99,6 +100,7 @@ _TOOLS_JSON = r"""[
             "title": "Add contact to campaign",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": true
         }
     },
@@ -166,6 +168,7 @@ _TOOLS_JSON = r"""[
             "title": "Add contacts to campaign in bulk",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": true
         }
     },
@@ -202,6 +205,7 @@ _TOOLS_JSON = r"""[
             "title": "Add number to rotation pool",
             "readOnlyHint": false,
             "destructiveHint": false,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
@@ -237,6 +241,7 @@ _TOOLS_JSON = r"""[
             "title": "Add case message",
             "readOnlyHint": false,
             "destructiveHint": false,
+            "idempotentHint": false,
             "openWorldHint": false
         },
         "operator_only": true
@@ -512,6 +517,7 @@ _TOOLS_JSON = r"""[
             "title": "Add a post-call action",
             "readOnlyHint": false,
             "destructiveHint": false,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
@@ -567,6 +573,7 @@ _TOOLS_JSON = r"""[
             "title": "Add contacts to WhatsApp campaign",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": true
         }
     },
@@ -607,47 +614,198 @@ _TOOLS_JSON = r"""[
             "title": "Add WhatsApp opt-out",
             "readOnlyHint": false,
             "destructiveHint": false,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
     {
         "name": "agentIntegrationActions",
-        "description": "Attach an integration to an agent, or detach it.\n\nSet `action` to pick what to do.\n\n`attach`: Attach an integration to an agent. Attach an integration to an agent.\n\nThe agent can use it on its next call. Integrations already attached stay as\nthey are.\n\n`detach`: Detach an integration from an agent. Remove the integration from the agent. The integration itself is kept and stays available to attach again.",
+        "description": "Attach an integration to an agent, detach it, or edit a custom API integration.\n\nSet `action` to pick what to do.\n\n`update_custom_api`: Edit a custom API integration. Change a custom API integration. Only the fields you send change; agents it\nis attached to use the new settings on their next call. Header values come\nback hidden as `********` from listings: send the real value or leave\n`headers` out. Only the person who created the integration can edit it.\n\n`attach`: Attach an integration to an agent. Attach an integration to an agent.\n\nThe agent can use it on its next call. Integrations already attached stay as\nthey are.\n\n`detach`: Detach an integration from an agent. Remove the integration from the agent. The integration itself is kept and stays available to attach again.",
         "input_schema": {
             "type": "object",
             "properties": {
                 "action": {
                     "type": "string",
                     "enum": [
+                        "update_custom_api",
                         "attach",
                         "detach"
                     ],
-                    "description": "What to do: attach, detach."
-                },
-                "agent_id": {
-                    "type": "integer",
-                    "description": "The ID of the agent."
+                    "description": "What to do: update_custom_api, attach, detach."
                 },
                 "integration_id": {
                     "type": "integer",
-                    "description": "The integration's id, from `listIntegrations` or a create response."
+                    "description": "The ID of the custom API integration."
+                },
+                "name": {
+                    "type": "string",
+                    "description": "Only for `update_custom_api`. A name for the integration."
+                },
+                "description": {
+                    "type": "string",
+                    "description": "Only for `update_custom_api`. What the endpoint does. The agent reads this to decide when to call it."
+                },
+                "url": {
+                    "type": "string",
+                    "format": "uri",
+                    "description": "Only for `update_custom_api`."
+                },
+                "method": {
+                    "type": "string",
+                    "enum": [
+                        "GET",
+                        "POST",
+                        "PUT",
+                        "PATCH",
+                        "DELETE"
+                    ],
+                    "description": "Only for `update_custom_api`."
+                },
+                "query_params": {
+                    "type": "array",
+                    "description": "Only for `update_custom_api`. Query string parameters. Replaces the whole list.",
+                    "items": {
+                        "type": "object",
+                        "description": "One query or body parameter of a custom API. With `isLLMGenerated`\ntrue the agent fills the value from the conversation, guided by\n`description`. With it false, the text in `description` is sent as a\nfixed value.\n",
+                        "required": [
+                            "key"
+                        ],
+                        "properties": {
+                            "key": {
+                                "type": "string",
+                                "description": "The parameter name your endpoint expects."
+                            },
+                            "description": {
+                                "type": "string",
+                                "description": "What the agent should put here, or the fixed value when `isLLMGenerated` is false."
+                            },
+                            "type": {
+                                "type": "string",
+                                "enum": [
+                                    "string",
+                                    "number",
+                                    "boolean",
+                                    "object",
+                                    "array"
+                                ],
+                                "default": "string"
+                            },
+                            "required": {
+                                "type": "boolean",
+                                "description": "Whether the agent must supply this parameter."
+                            },
+                            "isLLMGenerated": {
+                                "type": "boolean",
+                                "default": true,
+                                "description": "Let the agent fill this value from the conversation."
+                            },
+                            "children": {
+                                "type": "array",
+                                "description": "Nested fields of an `object` or `array` body parameter. Query parameters have no children.",
+                                "items": {
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    }
+                },
+                "body_params": {
+                    "type": "array",
+                    "description": "Only for `update_custom_api`. Request body fields, sent as JSON. Replaces the whole list.",
+                    "items": {
+                        "type": "object",
+                        "description": "One query or body parameter of a custom API. With `isLLMGenerated`\ntrue the agent fills the value from the conversation, guided by\n`description`. With it false, the text in `description` is sent as a\nfixed value.\n",
+                        "required": [
+                            "key"
+                        ],
+                        "properties": {
+                            "key": {
+                                "type": "string",
+                                "description": "The parameter name your endpoint expects."
+                            },
+                            "description": {
+                                "type": "string",
+                                "description": "What the agent should put here, or the fixed value when `isLLMGenerated` is false."
+                            },
+                            "type": {
+                                "type": "string",
+                                "enum": [
+                                    "string",
+                                    "number",
+                                    "boolean",
+                                    "object",
+                                    "array"
+                                ],
+                                "default": "string"
+                            },
+                            "required": {
+                                "type": "boolean",
+                                "description": "Whether the agent must supply this parameter."
+                            },
+                            "isLLMGenerated": {
+                                "type": "boolean",
+                                "default": true,
+                                "description": "Let the agent fill this value from the conversation."
+                            },
+                            "children": {
+                                "type": "array",
+                                "description": "Nested fields of an `object` or `array` body parameter. Query parameters have no children.",
+                                "items": {
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    }
+                },
+                "request_timeout": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Only for `update_custom_api`. Seconds to wait for your endpoint before the agent moves on."
+                },
+                "agent_id": {
+                    "type": "integer",
+                    "description": "Only for `attach`, `detach`. The ID of the agent."
                 }
             },
             "required": [
                 "action",
-                "agent_id",
                 "integration_id"
             ],
             "additionalProperties": true
         },
         "annotations": {
-            "title": "Attach or detach integration",
+            "title": "Attach, detach or edit integration",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": true
         },
         "field": "action",
         "actions": {
+            "update_custom_api": {
+                "operation": "updateCustomApiIntegration",
+                "method": "PATCH",
+                "path": "/integrations/custom-api/{integration_id}",
+                "path_params": [
+                    "integration_id"
+                ],
+                "query_params": [],
+                "header_params": [],
+                "inputs": [
+                    "integration_id",
+                    "name",
+                    "description",
+                    "url",
+                    "method",
+                    "query_params",
+                    "body_params",
+                    "request_timeout"
+                ],
+                "required": [
+                    "integration_id"
+                ],
+                "sends_field": false
+            },
             "attach": {
                 "operation": "attachAgentIntegration",
                 "method": "POST",
@@ -736,6 +894,7 @@ _TOOLS_JSON = r"""[
             "title": "Attach or detach knowledge base files",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": false
         },
         "field": "action",
@@ -779,7 +938,7 @@ _TOOLS_JSON = r"""[
     },
     {
         "name": "agentVersionActions",
-        "description": "Rename, delete or restore one saved version of an agent.\n\nSet `action` to pick what to do.\n\n`rename`: Rename an agent version. Rename a saved version or edit its note. Version history is immutable otherwise; only the name and note can change.\n\n`delete`: Delete an agent version. Delete a saved version.\n\n`restore`: Restore an agent version. Restore a version onto the live agent.\n\nYour current setup is saved first as a backup version, so restoring is\nundoable. Configuration comes back. Knowledge files or integrations deleted\nsince this version was saved can't be re-linked. They are reported in\n`skipped`.",
+        "description": "Publish the agent or one saved version, unpublish it, or rename, delete or restore a saved version.\n\nSet `action` to pick what to do.\n\n`rename`: Rename an agent version. Rename a saved version or edit its note. Version history is immutable otherwise; only the name and note can change.\n\n`delete`: Delete an agent version. Delete a saved version.\n\n`publish_current`: Publish an agent. Publish the agent's current setup. It is saved as a version and callers\nhear exactly that version until the next publish; later edits wait for it.\nNeeds agent versioning on your plan.\n\n`unpublish`: Unpublish an agent. Stop serving a published version. Every edit is live again at once.\n\n`publish`: Publish an agent version. Put one saved version live. Callers hear it until the next publish. Your\nworking draft is not touched.\n\n`restore`: Restore an agent version. Restore a version onto the live agent.\n\nYour current setup is saved first as a backup version, so restoring is\nundoable. Configuration comes back. Knowledge files or integrations deleted\nsince this version was saved can't be re-linked. They are reported in\n`skipped`.",
         "input_schema": {
             "type": "object",
             "properties": {
@@ -788,9 +947,12 @@ _TOOLS_JSON = r"""[
                     "enum": [
                         "rename",
                         "delete",
+                        "publish_current",
+                        "unpublish",
+                        "publish",
                         "restore"
                     ],
-                    "description": "What to do: rename, delete, restore."
+                    "description": "What to do: rename, delete, publish_current, unpublish, publish, restore."
                 },
                 "agent_id": {
                     "type": "integer",
@@ -798,7 +960,7 @@ _TOOLS_JSON = r"""[
                 },
                 "version_number": {
                     "type": "integer",
-                    "description": "The version number, as returned in `version_number` from the list or save endpoints."
+                    "description": "Only for `rename`, `delete`, `publish`, `restore`. The version number, as returned in `version_number` from the list or save endpoints."
                 },
                 "name": {
                     "type": "string",
@@ -813,15 +975,15 @@ _TOOLS_JSON = r"""[
             },
             "required": [
                 "action",
-                "agent_id",
-                "version_number"
+                "agent_id"
             ],
             "additionalProperties": true
         },
         "annotations": {
-            "title": "Rename, delete or restore agent version",
+            "title": "Publish, restore or manage agent versions",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": false
         },
         "field": "action",
@@ -868,6 +1030,60 @@ _TOOLS_JSON = r"""[
                 ],
                 "sends_field": false
             },
+            "publish_current": {
+                "operation": "publishAgent",
+                "method": "POST",
+                "path": "/agents/{agent_id}/publish",
+                "path_params": [
+                    "agent_id"
+                ],
+                "query_params": [],
+                "header_params": [],
+                "inputs": [
+                    "agent_id"
+                ],
+                "required": [
+                    "agent_id"
+                ],
+                "sends_field": false
+            },
+            "unpublish": {
+                "operation": "unpublishAgent",
+                "method": "POST",
+                "path": "/agents/{agent_id}/unpublish",
+                "path_params": [
+                    "agent_id"
+                ],
+                "query_params": [],
+                "header_params": [],
+                "inputs": [
+                    "agent_id"
+                ],
+                "required": [
+                    "agent_id"
+                ],
+                "sends_field": false
+            },
+            "publish": {
+                "operation": "publishAgentVersion",
+                "method": "POST",
+                "path": "/agents/{agent_id}/versions/{version_number}/publish",
+                "path_params": [
+                    "agent_id",
+                    "version_number"
+                ],
+                "query_params": [],
+                "header_params": [],
+                "inputs": [
+                    "agent_id",
+                    "version_number"
+                ],
+                "required": [
+                    "agent_id",
+                    "version_number"
+                ],
+                "sends_field": false
+            },
             "restore": {
                 "operation": "restoreAgentVersion",
                 "method": "POST",
@@ -892,7 +1108,7 @@ _TOOLS_JSON = r"""[
     },
     {
         "name": "bulkCallActions",
-        "description": "Start, cancel, pause, resume or reschedule a bulk-call campaign, or cancel its scheduled retries.\n\nSet `action` to pick what to do.\n\n`pause`, `resume`, `reschedule`: Bulk call actions. Pause, resume, or reschedule a running campaign.\n\n`cancel`: Cancel bulk call. Cancel a scheduled bulk-call campaign. A campaign that is already running, or is still a draft, is refused.\n\n`start`: Start a draft campaign. Start a campaign that was created with `save_as_draft: true`.\n\nDrafts let you build a campaign over several requests: create it, add\ncontacts in batches, set the number pool, set concurrency, then start\nwhen everything is in place. A campaign that is already running,\nscheduled, or finished cannot be started.\n\n`cancel_retries`: Cancel scheduled retries. Cancel every retry waiting for its scheduled time. Due, queued retries still dial.",
+        "description": "Start, cancel, pause, resume or reschedule a bulk-call campaign, cancel its scheduled retries, or change its auto retry or report variables.\n\nSet `action` to pick what to do.\n\n`pause`, `resume`, `reschedule`: Bulk call actions. Pause, resume, or reschedule a running campaign.\n\n`cancel`: Cancel bulk call. Cancel a scheduled bulk-call campaign. A campaign that is already running, or is still a draft, is refused.\n\n`start`: Start a draft campaign. Start a campaign that was created with `save_as_draft: true`.\n\nDrafts let you build a campaign over several requests: create it, add\ncontacts in batches, set the number pool, set concurrency, then start\nwhen everything is in place. A campaign that is already running,\nscheduled, or finished cannot be started.\n\n`cancel_retries`: Cancel scheduled retries. Cancel every retry waiting for its scheduled time. Due, queued retries still dial.\n\n`update_auto_retry`: Change a campaign's auto retry. Change auto retry after the campaign was created, with the same rules as\n`createBulkCall`'s `retry_config`. Send either `retry_steps`, or\n`retry_limit` with `auto_retry_schedule`, `retry_schedule_days` and\n`retry_schedule_hours`. The change is logged in the campaign's history.\n\n`set_report_variables`: Set a campaign's report variables. Choose which extracted variables the campaign report counts, as free text\nor as a fixed set of values. Replaces the whole list; send `[]` to clear it.",
         "input_schema": {
             "type": "object",
             "properties": {
@@ -904,9 +1120,11 @@ _TOOLS_JSON = r"""[
                         "reschedule",
                         "cancel",
                         "start",
-                        "cancel_retries"
+                        "cancel_retries",
+                        "update_auto_retry",
+                        "set_report_variables"
                     ],
-                    "description": "What to do: pause, resume, reschedule, cancel, start, cancel_retries."
+                    "description": "What to do: pause, resume, reschedule, cancel, start, cancel_retries, update_auto_retry, set_report_variables."
                 },
                 "bulk_call_id": {
                     "type": "integer",
@@ -921,6 +1139,114 @@ _TOOLS_JSON = r"""[
                     "type": "string",
                     "description": "Only for `pause`, `resume`, `reschedule`. IANA timezone for `reschedule`.",
                     "example": "America/New_York"
+                },
+                "auto_retry": {
+                    "type": "boolean",
+                    "description": "Only for `update_auto_retry`. Turn auto retry on or off."
+                },
+                "retry_limit": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 10,
+                    "description": "Only for `update_auto_retry`. How many times to retry a contact. Needed without `retry_steps`."
+                },
+                "auto_retry_schedule": {
+                    "type": "string",
+                    "enum": [
+                        "immediately",
+                        "next_day",
+                        "scheduled_time"
+                    ],
+                    "description": "Only for `update_auto_retry`. When a retry dials. Needed without `retry_steps`."
+                },
+                "retry_schedule_days": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Only for `update_auto_retry`. With `scheduled_time`, days to wait. Needed without `retry_steps`."
+                },
+                "retry_schedule_hours": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Only for `update_auto_retry`. With `scheduled_time`, hours to wait. Needed without `retry_steps`."
+                },
+                "retry_steps": {
+                    "type": "array",
+                    "description": "Only for `update_auto_retry`. One entry per retry, each with its own wait. Replaces `retry_limit` and the schedule.",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "delay": {
+                                "type": "integer"
+                            },
+                            "unit": {
+                                "type": "string",
+                                "enum": [
+                                    "minutes",
+                                    "hours",
+                                    "days"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "retry_on": {
+                    "type": "array",
+                    "description": "Only for `update_auto_retry`. Which call outcomes auto retry calls again.",
+                    "items": {
+                        "type": "string",
+                        "enum": [
+                            "no-answer",
+                            "busy",
+                            "failed",
+                            "cancelled",
+                            "voicemail_detected"
+                        ]
+                    }
+                },
+                "retry_unanswered": {
+                    "type": "string",
+                    "enum": [
+                        "off",
+                        "no_reply",
+                        "no_reply_or_short",
+                        "model"
+                    ],
+                    "description": "Only for `update_auto_retry`. Which connected calls with no conversation are also retried. `off` retries none."
+                },
+                "retry_unanswered_max_seconds": {
+                    "type": "integer",
+                    "description": "Only for `update_auto_retry`. Under `no_reply_or_short`, a call this long or shorter (in seconds) counts as unanswered."
+                },
+                "variable_config": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "required": [
+                            "variable_name"
+                        ],
+                        "properties": {
+                            "variable_name": {
+                                "type": "string",
+                                "description": "The extracted variable's name, as set on the agent."
+                            },
+                            "variable_type": {
+                                "type": "string",
+                                "enum": [
+                                    "text",
+                                    "enum"
+                                ],
+                                "default": "text"
+                            },
+                            "enum_values": {
+                                "type": "array",
+                                "items": {
+                                    "type": "string"
+                                },
+                                "description": "With `enum`, the values to count."
+                            }
+                        }
+                    },
+                    "description": "Only for `set_report_variables`."
                 }
             },
             "required": [
@@ -933,6 +1259,7 @@ _TOOLS_JSON = r"""[
             "title": "Control bulk campaign",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": true
         },
         "field": "action",
@@ -1044,7 +1371,94 @@ _TOOLS_JSON = r"""[
                     "bulk_call_id"
                 ],
                 "sends_field": false
+            },
+            "update_auto_retry": {
+                "operation": "updateBulkCallAutoRetry",
+                "method": "PUT",
+                "path": "/calls/bulk_call/{bulk_call_id}/auto_retry",
+                "path_params": [
+                    "bulk_call_id"
+                ],
+                "query_params": [],
+                "header_params": [],
+                "inputs": [
+                    "bulk_call_id",
+                    "auto_retry",
+                    "retry_limit",
+                    "auto_retry_schedule",
+                    "retry_schedule_days",
+                    "retry_schedule_hours",
+                    "retry_steps",
+                    "retry_on",
+                    "retry_unanswered",
+                    "retry_unanswered_max_seconds"
+                ],
+                "required": [
+                    "auto_retry",
+                    "bulk_call_id"
+                ],
+                "sends_field": false
+            },
+            "set_report_variables": {
+                "operation": "updateBulkCallReportVariables",
+                "method": "PUT",
+                "path": "/calls/bulk_call/{bulk_call_id}/report_variables",
+                "path_params": [
+                    "bulk_call_id"
+                ],
+                "query_params": [],
+                "header_params": [],
+                "inputs": [
+                    "bulk_call_id",
+                    "variable_config"
+                ],
+                "required": [
+                    "bulk_call_id",
+                    "variable_config"
+                ],
+                "sends_field": false
             }
+        }
+    },
+    {
+        "name": "cancelWorkflowExecutions",
+        "description": "Cancel workflow runs. Stop runs of this workflow that are `running` or `waiting`, one or many.\nFinished runs are skipped. Steps that already ran are not undone: a sent\nmessage stays sent.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "workflow_id": {
+                    "type": "integer",
+                    "description": "Id of the workflow."
+                },
+                "execution_ids": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 100,
+                    "items": {
+                        "type": "integer"
+                    },
+                    "description": "Run ids from `listWorkflowExecutions`."
+                }
+            },
+            "required": [
+                "execution_ids",
+                "workflow_id"
+            ],
+            "additionalProperties": true
+        },
+        "method": "POST",
+        "path": "/workflows/{workflow_id}/executions/cancel",
+        "path_params": [
+            "workflow_id"
+        ],
+        "query_params": [],
+        "header_params": [],
+        "annotations": {
+            "title": "Cancel workflow runs",
+            "readOnlyHint": false,
+            "destructiveHint": true,
+            "idempotentHint": false,
+            "openWorldHint": false
         }
     },
     {
@@ -1493,6 +1907,47 @@ _TOOLS_JSON = r"""[
             "title": "Create agent",
             "readOnlyHint": false,
             "destructiveHint": false,
+            "idempotentHint": false,
+            "openWorldHint": false
+        }
+    },
+    {
+        "name": "createAgentDemoLink",
+        "description": "Create a demo link for an agent. Make a public page where anyone with the link can talk to the agent, the\ndashboard's Share Demo. Share `page_url`. Only for your organization's own agents.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "agent_id": {
+                    "type": "integer",
+                    "description": "The ID of the agent."
+                },
+                "name": {
+                    "type": "string",
+                    "description": "The page title visitors see."
+                },
+                "description": {
+                    "type": "string",
+                    "description": "A line under the title."
+                }
+            },
+            "required": [
+                "agent_id",
+                "name"
+            ],
+            "additionalProperties": true
+        },
+        "method": "POST",
+        "path": "/agents/{agent_id}/demo_links",
+        "path_params": [
+            "agent_id"
+        ],
+        "query_params": [],
+        "header_params": [],
+        "annotations": {
+            "title": "Create agent demo link",
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
@@ -1534,6 +1989,7 @@ _TOOLS_JSON = r"""[
             "title": "Save agent version",
             "readOnlyHint": false,
             "destructiveHint": false,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
@@ -1860,6 +2316,7 @@ _TOOLS_JSON = r"""[
             "title": "Create bulk campaign",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": true
         }
     },
@@ -1923,6 +2380,7 @@ _TOOLS_JSON = r"""[
             "title": "Start a chat with an agent",
             "readOnlyHint": false,
             "destructiveHint": false,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
@@ -1953,25 +2411,6 @@ _TOOLS_JSON = r"""[
                         "PATCH",
                         "DELETE"
                     ]
-                },
-                "headers": {
-                    "type": "array",
-                    "description": "Fixed headers sent on every request.",
-                    "items": {
-                        "type": "object",
-                        "required": [
-                            "key",
-                            "value"
-                        ],
-                        "properties": {
-                            "key": {
-                                "type": "string"
-                            },
-                            "value": {
-                                "type": "string"
-                            }
-                        }
-                    }
                 },
                 "query_params": {
                     "type": "array",
@@ -2091,6 +2530,7 @@ _TOOLS_JSON = r"""[
             "title": "Create custom API integration",
             "readOnlyHint": false,
             "destructiveHint": false,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
@@ -2173,6 +2613,7 @@ _TOOLS_JSON = r"""[
             "title": "Create voice session",
             "readOnlyHint": false,
             "destructiveHint": false,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
@@ -2240,6 +2681,7 @@ _TOOLS_JSON = r"""[
             "title": "Create support case",
             "readOnlyHint": false,
             "destructiveHint": false,
+            "idempotentHint": false,
             "openWorldHint": false
         },
         "operator_only": true
@@ -2308,6 +2750,7 @@ _TOOLS_JSON = r"""[
             "title": "Create WhatsApp campaign",
             "readOnlyHint": false,
             "destructiveHint": false,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
@@ -2417,6 +2860,7 @@ _TOOLS_JSON = r"""[
             "title": "Create WhatsApp template",
             "readOnlyHint": false,
             "destructiveHint": false,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
@@ -2518,6 +2962,7 @@ _TOOLS_JSON = r"""[
             "title": "Create workflow",
             "readOnlyHint": false,
             "destructiveHint": false,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
@@ -2548,6 +2993,7 @@ _TOOLS_JSON = r"""[
             "title": "Turn workflow off",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
@@ -2578,6 +3024,7 @@ _TOOLS_JSON = r"""[
             "title": "Delete agent",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
@@ -2608,6 +3055,7 @@ _TOOLS_JSON = r"""[
             "title": "Delete cloned voice",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
@@ -2637,6 +3085,7 @@ _TOOLS_JSON = r"""[
             "title": "Delete knowledge base file",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
@@ -2673,6 +3122,7 @@ _TOOLS_JSON = r"""[
             "title": "Delete a post-call action",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
@@ -2709,6 +3159,7 @@ _TOOLS_JSON = r"""[
             "title": "Delete WhatsApp template",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
@@ -2739,6 +3190,7 @@ _TOOLS_JSON = r"""[
             "title": "Delete workflow",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
@@ -2781,6 +3233,7 @@ _TOOLS_JSON = r"""[
             "title": "Diff agent version",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -2867,6 +3320,7 @@ _TOOLS_JSON = r"""[
             "title": "Dispatch call",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": true
         }
     },
@@ -2975,6 +3429,7 @@ _TOOLS_JSON = r"""[
             "title": "Edit workflow draft",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
@@ -3005,6 +3460,7 @@ _TOOLS_JSON = r"""[
             "title": "End a chat",
             "readOnlyHint": false,
             "destructiveHint": false,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
@@ -3045,12 +3501,13 @@ _TOOLS_JSON = r"""[
             "title": "List bulk campaigns",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
     {
         "name": "getAccountBalance",
-        "description": "Get account balance. Read your organization's wallet balance, plan and auto-recharge state.\n\nThe response also has the minutes the balance buys at your rates and your\nconcurrency headroom.\n\nCall it before a campaign, or on a schedule, so you learn about low credit\nhere and not from a call failing with `402 payment_required`.\n\nThe response always describes the organization the API key belongs to. There\nis no parameter for another account. Resellers read a client's figures\nthrough the Reseller endpoints.\n\nA balance at or below zero does not always stop calls. An organization on\nusage-based billing (`plan.is_usage_based`) keeps placing calls and is\nmetered to its payment method. Check that flag before treating zero as a\nstop condition.\n\nThe API key's user needs Billing access in your organization. If you get a\n`403`, an administrator can grant it when Billing is enabled for your\norganization. When it is not, contact support.",
+        "description": "Get account balance. Read your organization's wallet balance, plan and auto-recharge state.\n\nThe response also has the minutes the balance buys at your rates and your\nconcurrency headroom.\n\nCall it before a campaign, or on a schedule, so you learn about low credit\nhere and not from a call failing with `402 payment_required`.\n\nThe response always describes the organization the API key belongs to. There\nis no parameter for another account. Resellers read a client's figures\nthrough the Reseller endpoints.\n\nCalls stop when the balance reaches zero. Turn on auto-recharge in the\ndashboard to top up before that happens.\n\nThe API key's user needs Billing access in your organization. If you get a\n`403`, an administrator can grant it when Billing is enabled for your\norganization. When it is not, contact support.",
         "input_schema": {
             "type": "object",
             "properties": {},
@@ -3065,6 +3522,7 @@ _TOOLS_JSON = r"""[
             "title": "Get account balance",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -3095,6 +3553,7 @@ _TOOLS_JSON = r"""[
             "title": "Get agent",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -3147,6 +3606,7 @@ _TOOLS_JSON = r"""[
             "title": "Get balance history",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -3184,6 +3644,7 @@ _TOOLS_JSON = r"""[
             "title": "Get bulk campaign",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -3214,6 +3675,7 @@ _TOOLS_JSON = r"""[
             "title": "Get campaign live status",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -3244,6 +3706,7 @@ _TOOLS_JSON = r"""[
             "title": "Get call events",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -3274,6 +3737,7 @@ _TOOLS_JSON = r"""[
             "title": "Get call log",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -3304,6 +3768,7 @@ _TOOLS_JSON = r"""[
             "title": "Get a chat's record",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -3334,6 +3799,69 @@ _TOOLS_JSON = r"""[
             "title": "Get cloned voice",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
+        }
+    },
+    {
+        "name": "getIntegration",
+        "description": "Get an integration. Read one of your integrations by id, with all its fields. Stored\ncredentials read `********`, as in List integrations.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "integration_id": {
+                    "type": "integer",
+                    "description": "The integration's id, from List integrations."
+                }
+            },
+            "required": [
+                "integration_id"
+            ],
+            "additionalProperties": true
+        },
+        "method": "GET",
+        "path": "/integrations/{integration_id}",
+        "path_params": [
+            "integration_id"
+        ],
+        "query_params": [],
+        "header_params": [],
+        "annotations": {
+            "title": "Get an integration",
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
+        }
+    },
+    {
+        "name": "getMemoryCaller",
+        "description": "Get what is remembered about a caller. One caller and what each memory pool knows about them: the profile, the\nrecent conversations, and `block_preview`, the exact text agents on that\npool are given when this person next calls.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "caller_id": {
+                    "type": "integer",
+                    "description": "The caller's `id` from `listMemoryCallers`."
+                }
+            },
+            "required": [
+                "caller_id"
+            ],
+            "additionalProperties": true
+        },
+        "method": "GET",
+        "path": "/caller_memory/callers/{caller_id}",
+        "path_params": [
+            "caller_id"
+        ],
+        "query_params": [],
+        "header_params": [],
+        "annotations": {
+            "title": "Get caller memory",
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -3354,6 +3882,7 @@ _TOOLS_JSON = r"""[
             "title": "Get plan and add-ons",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -3374,6 +3903,7 @@ _TOOLS_JSON = r"""[
             "title": "Get referrals",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -3404,6 +3934,7 @@ _TOOLS_JSON = r"""[
             "title": "Get support case",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -3434,6 +3965,7 @@ _TOOLS_JSON = r"""[
             "title": "Get voice",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -3464,6 +3996,7 @@ _TOOLS_JSON = r"""[
             "title": "Get WhatsApp calling setting",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -3494,6 +4027,7 @@ _TOOLS_JSON = r"""[
             "title": "Get WhatsApp campaign",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -3524,6 +4058,7 @@ _TOOLS_JSON = r"""[
             "title": "Get WhatsApp conversation",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -3554,6 +4089,7 @@ _TOOLS_JSON = r"""[
             "title": "Get WhatsApp message",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -3584,6 +4120,7 @@ _TOOLS_JSON = r"""[
             "title": "Get WhatsApp number",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -3626,6 +4163,7 @@ _TOOLS_JSON = r"""[
             "title": "Get WhatsApp number insights",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -3656,6 +4194,7 @@ _TOOLS_JSON = r"""[
             "title": "Get WhatsApp number settings",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -3697,6 +4236,7 @@ _TOOLS_JSON = r"""[
             "title": "Get workflow",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -3733,6 +4273,7 @@ _TOOLS_JSON = r"""[
             "title": "Get workflow run",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -3774,224 +4315,8 @@ _TOOLS_JSON = r"""[
             "title": "Get workflow node type",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
-        }
-    },
-    {
-        "name": "importExotelNumber",
-        "description": "Import Exotel number. Import an Exotel number by providing your Exotel credentials.",
-        "input_schema": {
-            "type": "object",
-            "properties": {
-                "exotel_phone_number": {
-                    "type": "string",
-                    "description": "Exotel phone number in E.164 format.",
-                    "example": "+919876543210"
-                },
-                "exotel_api_key": {
-                    "type": "string",
-                    "description": "Your Exotel API key."
-                },
-                "exotel_api_token": {
-                    "type": "string",
-                    "description": "Your Exotel API token."
-                },
-                "exotel_subdomain": {
-                    "type": "string",
-                    "description": "Your Exotel subdomain (e.g. `your-account.in.exotel.com`)."
-                },
-                "exotel_account_sid": {
-                    "type": "string",
-                    "description": "Your Exotel account SID."
-                },
-                "exotel_app_id": {
-                    "type": "string",
-                    "description": "The Exotel App ID configured for the bot."
-                },
-                "name": {
-                    "type": "string",
-                    "description": "Optional friendly name for the imported number."
-                }
-            },
-            "required": [
-                "exotel_account_sid",
-                "exotel_api_key",
-                "exotel_api_token",
-                "exotel_app_id",
-                "exotel_phone_number",
-                "exotel_subdomain"
-            ],
-            "additionalProperties": true
-        },
-        "method": "POST",
-        "path": "/phone_number/import/exotel",
-        "path_params": [],
-        "query_params": [],
-        "header_params": [],
-        "annotations": {
-            "title": "Import Exotel number",
-            "readOnlyHint": false,
-            "destructiveHint": false,
-            "openWorldHint": false
-        }
-    },
-    {
-        "name": "importSipTrunk",
-        "description": "Import SIP trunk. Import a phone number associated with a SIP trunk.",
-        "input_schema": {
-            "type": "object",
-            "properties": {
-                "phone_number": {
-                    "type": "string",
-                    "description": "Phone number in E.164 format (starting with `+`).",
-                    "example": "+12025550123"
-                },
-                "sip_host": {
-                    "type": "string",
-                    "description": "SIP server hostname or IP.",
-                    "example": "sip.yourprovider.com"
-                },
-                "sip_trunk_name": {
-                    "type": "string",
-                    "description": "Name for this SIP trunk (must be unique within your account)."
-                },
-                "name": {
-                    "type": "string",
-                    "description": "Optional friendly name for the imported number."
-                },
-                "sip_port": {
-                    "type": "integer",
-                    "default": 5060,
-                    "description": "SIP server port."
-                },
-                "sip_username": {
-                    "type": "string",
-                    "description": "SIP authentication username."
-                },
-                "sip_password": {
-                    "type": "string",
-                    "format": "password",
-                    "description": "SIP authentication password."
-                },
-                "sip_dial_prefix": {
-                    "type": "string",
-                    "description": "Digits added in front of every number dialed through this trunk. See `sip_strip_country_code` for how it combines with the country code."
-                },
-                "sip_strip_country_code": {
-                    "type": "boolean",
-                    "description": "When true, the country code is removed from every number dialed through this trunk. When omitted and `sip_dial_prefix` is set, the country code is removed, so send `false` to keep it."
-                },
-                "sip_strip_plus": {
-                    "type": "boolean",
-                    "description": "When true, strips the leading `+` from the dialed number."
-                }
-            },
-            "required": [
-                "phone_number",
-                "sip_host",
-                "sip_trunk_name"
-            ],
-            "additionalProperties": true
-        },
-        "method": "POST",
-        "path": "/phone_number/import/sip",
-        "path_params": [],
-        "query_params": [],
-        "header_params": [],
-        "annotations": {
-            "title": "Import SIP trunk",
-            "readOnlyHint": false,
-            "destructiveHint": false,
-            "openWorldHint": false
-        }
-    },
-    {
-        "name": "importTwilioNumber",
-        "description": "Import Twilio number. Import an existing Twilio number by providing your Twilio credentials.",
-        "input_schema": {
-            "type": "object",
-            "properties": {
-                "phone_number": {
-                    "type": "string",
-                    "description": "Phone number in E.164 format (starting with `+`).",
-                    "example": "+12025550123"
-                },
-                "account_sid": {
-                    "type": "string",
-                    "description": "Your Twilio account SID."
-                },
-                "account_token": {
-                    "type": "string",
-                    "description": "Your Twilio auth token."
-                },
-                "name": {
-                    "type": "string",
-                    "description": "Optional friendly name for the imported number."
-                }
-            },
-            "required": [
-                "account_sid",
-                "account_token",
-                "phone_number"
-            ],
-            "additionalProperties": true
-        },
-        "method": "POST",
-        "path": "/phone_number/import/twilio",
-        "path_params": [],
-        "query_params": [],
-        "header_params": [],
-        "annotations": {
-            "title": "Import Twilio number",
-            "readOnlyHint": false,
-            "destructiveHint": false,
-            "openWorldHint": false
-        }
-    },
-    {
-        "name": "importWhatsappNumbers",
-        "description": "Connect WhatsApp numbers. Connect numbers from your WhatsApp Business Account with your Meta access\ntoken.\n\nList the numbers first with [Preview\nnumbers](/docs/api-reference/whatsapp/previewWhatsappNumbers), then pass the\nids you want.\n\nThe token must never expire and must carry both\n`whatsapp_business_management` and `whatsapp_business_messaging`. A system\nuser token does. Add `app_secret` to receive replies. Without it the number\ncan send but not receive.\n\nConnecting a number again updates it. Send a new `access_token` or\n`app_secret` to change either. One number failing does not stop the others.\nIt is listed in `failed` with the reason.",
-        "input_schema": {
-            "type": "object",
-            "properties": {
-                "waba_id": {
-                    "type": "string",
-                    "description": "Your WhatsApp Business Account id, from WhatsApp Manager."
-                },
-                "access_token": {
-                    "type": "string",
-                    "description": "A Meta access token that never expires, with both WhatsApp permissions. Stored, never returned."
-                },
-                "phone_number_ids": {
-                    "type": "array",
-                    "minItems": 1,
-                    "items": {
-                        "type": "string"
-                    },
-                    "description": "Meta's ids for the numbers to connect, as Preview numbers lists them."
-                },
-                "app_secret": {
-                    "type": "string",
-                    "description": "Your Meta app's secret. Turns on replies. Stored, never returned."
-                }
-            },
-            "required": [
-                "access_token",
-                "phone_number_ids",
-                "waba_id"
-            ],
-            "additionalProperties": true
-        },
-        "method": "POST",
-        "path": "/whatsapp/numbers",
-        "path_params": [],
-        "query_params": [],
-        "header_params": [],
-        "annotations": {
-            "title": "Import WhatsApp numbers",
-            "readOnlyHint": false,
-            "destructiveHint": true,
-            "openWorldHint": true
         }
     },
     {
@@ -4027,6 +4352,7 @@ _TOOLS_JSON = r"""[
             "title": "Lift WhatsApp opt-out",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
@@ -4057,6 +4383,7 @@ _TOOLS_JSON = r"""[
             "title": "List agent integrations",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -4115,6 +4442,7 @@ _TOOLS_JSON = r"""[
             "title": "List agent versions",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -4155,6 +4483,7 @@ _TOOLS_JSON = r"""[
             "title": "List agents",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -4231,6 +4560,7 @@ _TOOLS_JSON = r"""[
             "title": "List campaign call results",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -4261,12 +4591,44 @@ _TOOLS_JSON = r"""[
             "title": "List campaign rotation pool",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
+        }
+    },
+    {
+        "name": "listCalendlyEventTypes",
+        "description": "List Calendly event types. The active event types of a Calendly integration's account, read live from\nCalendly: name, length, booking link and the questions Calendly asks the\ninvitee. `current_event_type_uri` is the one the agent books today. To book\nanother, pass its `uri` to Update Calendly integration.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "integration_id": {
+                    "type": "integer",
+                    "description": "The Calendly integration's id, from List integrations."
+                }
+            },
+            "required": [
+                "integration_id"
+            ],
+            "additionalProperties": true
+        },
+        "method": "GET",
+        "path": "/integrations/{integration_id}/calendly-event-types",
+        "path_params": [
+            "integration_id"
+        ],
+        "query_params": [],
+        "header_params": [],
+        "annotations": {
+            "title": "List Calendly event types",
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
     {
         "name": "listCallLogs",
-        "description": "List call logs. Retrieve call logs with pagination and optional filtering.\n\nWith `summary=day`, returns per-day counts for one agent instead of\ncall rows: how calls were started, how many were dialed with their own\npost-call actions, and what each delivery channel did. Use it to\ncompare a good day with a bad day before reading single calls.\n`agentid`, `date_from` and `date_to` are required, for at most 31 days\nand 20,000 calls. A range that is too large or too slow returns `400`\nasking for fewer days.",
+        "description": "List call logs. Retrieve call logs with pagination and optional filtering.\n\nWith `summary=day`, returns per-day counts for one agent instead of\ncall rows: how calls were started, how many were dialed with their own\npost-call actions, what each delivery channel did, how fast the agent\nreplied, and how many calls had words ignored, a cut-off or a fallback.\nThe same reply and call numbers come per agent version. Use it to\ncompare a good day or version with a bad one before reading single calls.\n`agentid`, `date_from` and `date_to` are required, for at most 31 days\nand 20,000 calls. A range that is too large or too slow returns `400`\nasking for fewer days. One summary runs per account at a time: a\nsecond one returns `429` with `Retry-After`.",
         "input_schema": {
             "type": "object",
             "properties": {
@@ -4401,6 +4763,7 @@ _TOOLS_JSON = r"""[
             "title": "List call logs",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -4435,26 +4798,73 @@ _TOOLS_JSON = r"""[
             "title": "List cloned voices",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
     {
         "name": "listIntegrations",
-        "description": "List integrations. List your workspace integrations, with each one's `id` and\n`integration_type`.\n\nStored credentials (tokens, secrets, passwords, API keys, and the values of\na custom API's headers and parameters) are never returned. They read\n`********`. When you create an integration, send the real values: `********`\nis refused. Accounts that sign in with OAuth (Google Sheets, Slack, HubSpot,\nSalesforce, Zoho Bigin) are connected in the dashboard.",
+        "description": "List integrations. List your workspace integrations, with each one's `id` and\n`integration_type`.\n\nStored credentials (tokens, secrets, passwords, API keys, and the values of\na custom API's headers and parameters) are never returned. They read\n`********`. When you create an integration, send the real values: `********`\nis refused. Accounts that sign in with OAuth (Google Sheets, Slack, HubSpot,\nSalesforce, Zoho Bigin) are connected in the dashboard.\n\nWithout parameters it returns every integration, oldest first, with all\nfields. To find one in a long list, filter by `integration_type` or\n`name`, pass `order=newest` to see the latest connected first, page with\n`pageno` and `pagesize`, and pass `response_format=concise` to get only\n`id`, `name`, `integration_type`, `user_name` and `organization_id`. Then\nread the one you picked with Get an integration.",
         "input_schema": {
             "type": "object",
-            "properties": {},
+            "properties": {
+                "integration_type": {
+                    "type": "string",
+                    "description": "Only integrations of this type, such as `calendly`, `google_sheets` or `custom_api`."
+                },
+                "name": {
+                    "type": "string",
+                    "description": "Only integrations whose name contains this text, in any case."
+                },
+                "order": {
+                    "type": "string",
+                    "enum": [
+                        "oldest",
+                        "newest"
+                    ],
+                    "default": "oldest",
+                    "description": "`oldest` (the default) or `newest` first."
+                },
+                "pageno": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Page number, from 1. Without `pageno` or `pagesize`, every match is returned."
+                },
+                "pagesize": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 150,
+                    "description": "Rows per page, 1 to 150. 50 when only `pageno` is sent."
+                },
+                "response_format": {
+                    "type": "string",
+                    "enum": [
+                        "detailed",
+                        "concise"
+                    ],
+                    "default": "detailed",
+                    "description": "`detailed` (the default) returns every field; `concise` returns only `id`, `name`, `integration_type`, `user_name` and `organization_id`."
+                }
+            },
             "additionalProperties": true
         },
         "method": "GET",
         "path": "/integrations",
         "path_params": [],
-        "query_params": [],
+        "query_params": [
+            "integration_type",
+            "name",
+            "order",
+            "pageno",
+            "pagesize",
+            "response_format"
+        ],
         "header_params": [],
         "annotations": {
             "title": "List integrations",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -4475,6 +4885,51 @@ _TOOLS_JSON = r"""[
             "title": "List knowledge base files",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
+        }
+    },
+    {
+        "name": "listMemoryCallers",
+        "description": "List remembered callers. The people your agents remember, 50 at a time, with which memory pools\nremember each one. Read one with `getMemoryCaller`. Needs caller memory on\nyour plan and the Caller memory role.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "q": {
+                    "type": "string",
+                    "description": "Part of a phone number or email address."
+                },
+                "conflicts": {
+                    "type": "string",
+                    "enum": [
+                        "true"
+                    ],
+                    "description": "`true` lists only callers whose number and email point at different people."
+                },
+                "offset": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 10000,
+                    "default": 0,
+                    "description": "How many callers to skip."
+                }
+            },
+            "additionalProperties": true
+        },
+        "method": "GET",
+        "path": "/caller_memory/callers",
+        "path_params": [],
+        "query_params": [
+            "q",
+            "conflicts",
+            "offset"
+        ],
+        "header_params": [],
+        "annotations": {
+            "title": "List remembered callers",
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -4513,12 +4968,13 @@ _TOOLS_JSON = r"""[
             "title": "List payments",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
     {
         "name": "listPhoneNumbers",
-        "description": "List phone numbers. Retrieve the phone numbers on your account, whether you bought them\nfrom the OmniDimension number shop or imported your own.",
+        "description": "List phone numbers. Retrieve the phone numbers on your account, whether you bought them\nfrom the OmniDimension number shop or imported your own.\n\nEach number has `channels`: `voice`, `whatsapp` or both. Numbers\nconnected only for WhatsApp are left out unless you pass\n`include_whatsapp_only=true`. Ids are shared with List WhatsApp\nnumbers: the same number has the same id in both lists.",
         "input_schema": {
             "type": "object",
             "properties": {
@@ -4532,6 +4988,11 @@ _TOOLS_JSON = r"""[
                     "default": 30,
                     "maximum": 150,
                     "description": "Items per page (max 150)."
+                },
+                "include_whatsapp_only": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "`true` also lists numbers connected only for WhatsApp. Default `false`."
                 }
             },
             "additionalProperties": true
@@ -4541,13 +5002,15 @@ _TOOLS_JSON = r"""[
         "path_params": [],
         "query_params": [
             "pageno",
-            "pagesize"
+            "pagesize",
+            "include_whatsapp_only"
         ],
         "header_params": [],
         "annotations": {
             "title": "List phone numbers",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -4578,6 +5041,7 @@ _TOOLS_JSON = r"""[
             "title": "List post-call actions",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -4607,6 +5071,7 @@ _TOOLS_JSON = r"""[
             "title": "List providers",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         },
         "field": "type",
@@ -4700,6 +5165,7 @@ _TOOLS_JSON = r"""[
             "title": "List released phone numbers",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -4738,6 +5204,7 @@ _TOOLS_JSON = r"""[
             "title": "List support cases",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -4759,8 +5226,7 @@ _TOOLS_JSON = r"""[
                         "hume",
                         "inworld",
                         "sarvam",
-                        "smallest",
-                        "vartaloop"
+                        "smallest"
                     ],
                     "example": "featured",
                     "description": "Provider to list voices from. Omit to list every voice your organization can use.\n`featured` lists OmniDimension voices. A provider your organization cannot use\nreturns a 400; `listTTSProviders` shows the enabled ones.\n"
@@ -4816,6 +5282,7 @@ _TOOLS_JSON = r"""[
             "title": "List voices",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -4846,6 +5313,7 @@ _TOOLS_JSON = r"""[
             "title": "List blocked WhatsApp contacts",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -4905,6 +5373,7 @@ _TOOLS_JSON = r"""[
             "title": "List WhatsApp campaign contacts",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -4959,6 +5428,7 @@ _TOOLS_JSON = r"""[
             "title": "List WhatsApp campaigns",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -5029,6 +5499,7 @@ _TOOLS_JSON = r"""[
             "title": "List WhatsApp conversations",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -5077,6 +5548,7 @@ _TOOLS_JSON = r"""[
             "title": "List WhatsApp messages",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -5112,6 +5584,7 @@ _TOOLS_JSON = r"""[
             "title": "List WhatsApp numbers",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -5172,6 +5645,7 @@ _TOOLS_JSON = r"""[
             "title": "List WhatsApp opt-outs",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -5221,6 +5695,7 @@ _TOOLS_JSON = r"""[
             "title": "List WhatsApp templates",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -5277,6 +5752,7 @@ _TOOLS_JSON = r"""[
             "title": "List workflow runs",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -5319,6 +5795,7 @@ _TOOLS_JSON = r"""[
             "title": "List choices for a workflow field",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -5360,6 +5837,7 @@ _TOOLS_JSON = r"""[
             "title": "List workflow node types",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -5395,6 +5873,7 @@ _TOOLS_JSON = r"""[
             "title": "List workflows",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -5443,6 +5922,7 @@ _TOOLS_JSON = r"""[
             "title": "Attach or detach phone number",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": false
         },
         "field": "action",
@@ -5483,39 +5963,6 @@ _TOOLS_JSON = r"""[
         }
     },
     {
-        "name": "previewWhatsappNumbers",
-        "description": "Preview numbers to connect. List the numbers on your WhatsApp Business Account with their health.\nConnects nothing.\n\nThe access token is checked first, against the same rules as connecting, so\na preview that passes can connect.\n\nFix a number with `needs_migration` or `needs_registration` in WhatsApp\nManager before you connect it, or its sends fail.",
-        "input_schema": {
-            "type": "object",
-            "properties": {
-                "waba_id": {
-                    "type": "string",
-                    "description": "Your WhatsApp Business Account id, from WhatsApp Manager."
-                },
-                "access_token": {
-                    "type": "string",
-                    "description": "A Meta access token that never expires, with both WhatsApp permissions."
-                }
-            },
-            "required": [
-                "access_token",
-                "waba_id"
-            ],
-            "additionalProperties": true
-        },
-        "method": "POST",
-        "path": "/whatsapp/numbers/preview",
-        "path_params": [],
-        "query_params": [],
-        "header_params": [],
-        "annotations": {
-            "title": "Preview WhatsApp numbers to import",
-            "readOnlyHint": true,
-            "destructiveHint": false,
-            "openWorldHint": false
-        }
-    },
-    {
         "name": "publishWorkflow",
         "description": "Publish a workflow. Make the draft the live version.\n\nReal events then run it, unless the workflow is paused. Publish is refused\nwhile the draft has errors, so run `validateWorkflow` first. Ask the user\nbefore you publish.",
         "input_schema": {
@@ -5542,6 +5989,7 @@ _TOOLS_JSON = r"""[
             "title": "Publish workflow",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
@@ -5592,6 +6040,7 @@ _TOOLS_JSON = r"""[
             "title": "Buy phone number",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": true
         }
     },
@@ -5622,6 +6071,7 @@ _TOOLS_JSON = r"""[
             "title": "Regenerate cloned voice sample",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
@@ -5651,6 +6101,7 @@ _TOOLS_JSON = r"""[
             "title": "Release phone number",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": true
         }
     },
@@ -5709,6 +6160,7 @@ _TOOLS_JSON = r"""[
             "title": "Retry unconnected contacts",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": true
         }
     },
@@ -5768,6 +6220,7 @@ _TOOLS_JSON = r"""[
             "title": "Search available phone numbers",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -5821,6 +6274,7 @@ _TOOLS_JSON = r"""[
             "title": "Send a message in a chat",
             "readOnlyHint": false,
             "destructiveHint": false,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
@@ -5921,6 +6375,7 @@ _TOOLS_JSON = r"""[
             "title": "Send WhatsApp message",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": true
         }
     },
@@ -5958,6 +6413,7 @@ _TOOLS_JSON = r"""[
             "title": "Set campaign concurrency",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
@@ -6020,6 +6476,7 @@ _TOOLS_JSON = r"""[
             "title": "Set campaign calling hours",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
@@ -6062,6 +6519,7 @@ _TOOLS_JSON = r"""[
             "title": "Pause or resume pool number",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
@@ -6126,6 +6584,7 @@ _TOOLS_JSON = r"""[
             "title": "Set campaign number rotation",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
@@ -6161,6 +6620,7 @@ _TOOLS_JSON = r"""[
             "title": "Set phone number auto-renew",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
@@ -6196,6 +6656,7 @@ _TOOLS_JSON = r"""[
             "title": "Turn WhatsApp calling on or off",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": true
         }
     },
@@ -6226,6 +6687,7 @@ _TOOLS_JSON = r"""[
             "title": "Sync WhatsApp templates",
             "readOnlyHint": false,
             "destructiveHint": false,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
@@ -6261,6 +6723,7 @@ _TOOLS_JSON = r"""[
             "title": "Test workflow (runs for real)",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": true
         }
     },
@@ -6708,6 +7171,43 @@ _TOOLS_JSON = r"""[
             "title": "Update agent",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
+            "openWorldHint": false
+        }
+    },
+    {
+        "name": "updateCalendlyIntegration",
+        "description": "Update Calendly integration. Choose which Calendly event type the agent books, by its `uri` from List\nCalendly event types. Only the person who connected the integration can\nchange it.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "integration_id": {
+                    "type": "integer",
+                    "description": "The Calendly integration's id, from List integrations."
+                },
+                "event_type_uri": {
+                    "type": "string",
+                    "description": "One of the account's active event types, from List Calendly event types."
+                }
+            },
+            "required": [
+                "event_type_uri",
+                "integration_id"
+            ],
+            "additionalProperties": true
+        },
+        "method": "PATCH",
+        "path": "/integrations/calendly/{integration_id}",
+        "path_params": [
+            "integration_id"
+        ],
+        "query_params": [],
+        "header_params": [],
+        "annotations": {
+            "title": "Update Calendly integration",
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
@@ -6752,6 +7252,7 @@ _TOOLS_JSON = r"""[
             "title": "Update cloned voice",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
@@ -7025,6 +7526,7 @@ _TOOLS_JSON = r"""[
             "title": "Update a post-call action",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
@@ -7059,6 +7561,7 @@ _TOOLS_JSON = r"""[
             "title": "Upload knowledge base file",
             "readOnlyHint": false,
             "destructiveHint": false,
+            "idempotentHint": false,
             "openWorldHint": false
         }
     },
@@ -7089,6 +7592,7 @@ _TOOLS_JSON = r"""[
             "title": "Validate workflow",
             "readOnlyHint": true,
             "destructiveHint": false,
+            "idempotentHint": true,
             "openWorldHint": false
         }
     },
@@ -7128,6 +7632,7 @@ _TOOLS_JSON = r"""[
             "title": "Control WhatsApp campaign",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": true
         },
         "field": "action",
@@ -7235,6 +7740,7 @@ _TOOLS_JSON = r"""[
             "title": "Take over or hand back WhatsApp conversation",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": false
         },
         "field": "action",
@@ -7277,7 +7783,7 @@ _TOOLS_JSON = r"""[
     },
     {
         "name": "whatsappNumberActions",
-        "description": "Change a WhatsApp number's settings, register it with Meta, or block and unblock contacts on WhatsApp.\n\nSet `action` to pick what to do.\n\n`update_settings`: Update number settings. Change any of a number's name, agent replies, reply touches, and welcome\nprompts and commands. Only the fields you send change.\n\n`automation` replaces both lists at Meta: send the full lists you want,\nand empty lists to clear them. Meta Cloud numbers only. When Meta refuses\nit, nothing else changes either.\n\nTurning `voice` on is billed per second of audio: the first try returns\n`400 voice_charges_not_acknowledged` with the rate in `voice_billing`.\nShow the rate, then send again with `acknowledge_voice_charges: true`.\n\n`register`: Register number with Meta. Register a Meta Cloud number with the WhatsApp Cloud API using its\n6-digit two-step verification PIN. This fixes health error 141000 and\nsend error 133010.\n\nIf two-step verification was never turned on for this number, this PIN\nbecomes its PIN: tell the customer to keep it.\n\n`block`: Block contacts. Block up to 100 contacts on WhatsApp for this number, so they cannot\nmessage it and it cannot message them. Meta Cloud numbers only.\n`failed` lists the ones WhatsApp did not block.\n\n`unblock`: Unblock contacts. Unblock up to 100 contacts on WhatsApp for this number. Meta Cloud numbers only.",
+        "description": "Change a WhatsApp number's settings, or block and unblock contacts on WhatsApp.\n\nSet `action` to pick what to do.\n\n`update_settings`: Update number settings. Change any of a number's name, agent replies, reply touches, and welcome\nprompts and commands. Only the fields you send change.\n\n`automation` replaces both lists at Meta: send the full lists you want,\nand empty lists to clear them. Meta Cloud numbers only. When Meta refuses\nit, nothing else changes either.\n\nTurning `voice` on is billed per second of audio: the first try returns\n`400 voice_charges_not_acknowledged` with the rate in `voice_billing`.\nShow the rate, then send again with `acknowledge_voice_charges: true`.\n\n`block`: Block contacts. Block up to 100 contacts on WhatsApp for this number, so they cannot\nmessage it and it cannot message them. Meta Cloud numbers only.\n`failed` lists the ones WhatsApp did not block.\n\n`unblock`: Unblock contacts. Unblock up to 100 contacts on WhatsApp for this number. Meta Cloud numbers only.",
         "input_schema": {
             "type": "object",
             "properties": {
@@ -7285,11 +7791,10 @@ _TOOLS_JSON = r"""[
                     "type": "string",
                     "enum": [
                         "update_settings",
-                        "register",
                         "block",
                         "unblock"
                     ],
-                    "description": "What to do: update_settings, register, block, unblock."
+                    "description": "What to do: update_settings, block, unblock."
                 },
                 "number_id": {
                     "type": "integer",
@@ -7374,11 +7879,6 @@ _TOOLS_JSON = r"""[
                         }
                     }
                 },
-                "pin": {
-                    "type": "string",
-                    "pattern": "^[0-9]{6}$",
-                    "description": "Only for `register`. The 6-digit two-step verification PIN, as text."
-                },
                 "customers": {
                     "type": "array",
                     "minItems": 1,
@@ -7399,6 +7899,7 @@ _TOOLS_JSON = r"""[
             "title": "Change WhatsApp number settings",
             "readOnlyHint": false,
             "destructiveHint": true,
+            "idempotentHint": false,
             "openWorldHint": true
         },
         "field": "action",
@@ -7422,25 +7923,6 @@ _TOOLS_JSON = r"""[
                 ],
                 "required": [
                     "number_id"
-                ],
-                "sends_field": false
-            },
-            "register": {
-                "operation": "registerWhatsappNumber",
-                "method": "POST",
-                "path": "/whatsapp/numbers/{number_id}/register",
-                "path_params": [
-                    "number_id"
-                ],
-                "query_params": [],
-                "header_params": [],
-                "inputs": [
-                    "number_id",
-                    "pin"
-                ],
-                "required": [
-                    "number_id",
-                    "pin"
                 ],
                 "sends_field": false
             },

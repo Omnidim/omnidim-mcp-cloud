@@ -1,6 +1,6 @@
 ---
 name: omnidim-audit-calls
-description: "Review OmniDimension call logs: find failed calls, read transcripts and sentiment, and summarize an agent or a campaign. Use when the user asks how calls went or why calls fail."
+description: "Review OmniDimension call logs: find failed calls, read transcripts and sentiment, and summarize an agent or a campaign. Use when the user asks how their OmniDimension calls went or why they fail."
 ---
 
 # Review OmniDimension calls
