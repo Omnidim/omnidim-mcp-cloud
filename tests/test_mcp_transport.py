@@ -6,6 +6,7 @@ import pytest
 from httpx import AsyncClient
 
 from app._generated.tools import TOOLS
+from app.config import get_settings
 from app.main import create_app
 from app.procedures import EXTRA_TOOLS
 from app.routes.mcp import server_info
@@ -29,6 +30,30 @@ async def test_mcp_rejects_unknown_token(client: AsyncClient) -> None:
     assert res.status_code == 401
     body = res.json()
     assert body["error"] == "invalid_token"
+
+
+@pytest.mark.parametrize("path", ["/mcp", "/mcp/readonly"])
+@pytest.mark.parametrize(
+    "authorization",
+    [None, "Basic abc", "Bearer not-a-real-token"],
+    ids=["missing", "wrong-scheme", "unknown-token"],
+)
+async def test_every_401_points_at_the_protected_resource_metadata(
+    client: AsyncClient, path: str, authorization: str | None
+) -> None:
+    headers = {"Authorization": authorization} if authorization else {}
+    res = await client.post(
+        path, headers=headers, json={"jsonrpc": "2.0", "id": 1, "method": "initialize"}
+    )
+    assert res.status_code == 401
+    issuer = get_settings().issuer
+    challenge = res.headers["WWW-Authenticate"]
+    assert challenge.startswith('Bearer realm="mcp.omnidim.io"')
+    assert challenge.endswith(
+        f', resource_metadata="{issuer}/.well-known/oauth-protected-resource"'
+    )
+    metadata = await client.get("/.well-known/oauth-protected-resource")
+    assert metadata.status_code == 200
 
 
 async def test_mcp_initialize_handshake(client: AsyncClient) -> None:
