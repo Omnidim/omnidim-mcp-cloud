@@ -47,9 +47,10 @@ async def test_every_401_points_at_the_protected_resource_metadata(
     )
     assert res.status_code == 401
     issuer = get_settings().issuer
-    assert (
-        f'resource_metadata="{issuer}/.well-known/oauth-protected-resource"'
-        in res.headers["WWW-Authenticate"]
+    challenge = res.headers["WWW-Authenticate"]
+    assert challenge.startswith('Bearer realm="mcp.omnidim.io"')
+    assert challenge.endswith(
+        f', resource_metadata="{issuer}/.well-known/oauth-protected-resource"'
     )
     metadata = await client.get("/.well-known/oauth-protected-resource")
     assert metadata.status_code == 200
