@@ -31,6 +31,28 @@ async def test_mcp_rejects_unknown_token(client: AsyncClient) -> None:
     assert body["error"] == "invalid_token"
 
 
+@pytest.mark.parametrize("path", ["/mcp", "/mcp/readonly"])
+@pytest.mark.parametrize(
+    "authorization",
+    [None, "Basic abc", "Bearer not-a-real-token"],
+    ids=["missing", "wrong-scheme", "unknown-token"],
+)
+async def test_every_401_points_at_the_protected_resource_metadata(
+    client: AsyncClient, path: str, authorization: str | None
+) -> None:
+    headers = {"Authorization": authorization} if authorization else {}
+    res = await client.post(
+        path, headers=headers, json={"jsonrpc": "2.0", "id": 1, "method": "initialize"}
+    )
+    assert res.status_code == 401
+    assert (
+        'resource_metadata="http://testserver/.well-known/oauth-protected-resource"'
+        in res.headers["WWW-Authenticate"]
+    )
+    metadata = await client.get("/.well-known/oauth-protected-resource")
+    assert metadata.status_code == 200
+
+
 async def test_mcp_initialize_handshake(client: AsyncClient) -> None:
     token = await mint_access_token(client)
     res = await client.post(

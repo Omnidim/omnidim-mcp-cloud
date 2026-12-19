@@ -124,10 +124,13 @@ def _tools_for_listing(read_only: bool, operator: bool = False) -> list[dict[str
 
 
 def _bearer_challenge(exc: BearerError) -> JSONResponse:
+    metadata_url = f"{get_settings().issuer}/.well-known/oauth-protected-resource"
     return JSONResponse(
         status_code=401,
         content={"error": "invalid_token", "error_description": exc.description},
-        headers={"WWW-Authenticate": exc.www_authenticate},
+        headers={
+            "WWW-Authenticate": f'{exc.www_authenticate}, resource_metadata="{metadata_url}"'
+        },
     )
 
 
