@@ -6,6 +6,7 @@ import pytest
 from httpx import AsyncClient
 
 from app._generated.tools import TOOLS
+from app.config import get_settings
 from app.main import create_app
 from app.procedures import EXTRA_TOOLS
 from app.routes.mcp import server_info
@@ -45,8 +46,9 @@ async def test_every_401_points_at_the_protected_resource_metadata(
         path, headers=headers, json={"jsonrpc": "2.0", "id": 1, "method": "initialize"}
     )
     assert res.status_code == 401
+    issuer = get_settings().issuer
     assert (
-        'resource_metadata="http://testserver/.well-known/oauth-protected-resource"'
+        f'resource_metadata="{issuer}/.well-known/oauth-protected-resource"'
         in res.headers["WWW-Authenticate"]
     )
     metadata = await client.get("/.well-known/oauth-protected-resource")
