@@ -2,6 +2,13 @@
 
 All notable changes to this project. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.45.1](https://github.com/Omnidim/omnidim-mcp-cloud/compare/v0.45.0...v0.45.1) (2026-12-19)
+
+
+### Fixed
+
+* every 401 from /mcp names the protected resource metadata ([#282](https://github.com/Omnidim/omnidim-mcp-cloud/issues/282)) ([cee8276](https://github.com/Omnidim/omnidim-mcp-cloud/commit/cee827697df8d679e951fc21a84169398713ea80))
+
 ## [0.45.0](https://github.com/Omnidim/omnidim-mcp-cloud/compare/v0.44.0...v0.45.0) (2026-12-18)
 
 
