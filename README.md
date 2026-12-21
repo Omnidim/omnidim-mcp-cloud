@@ -42,6 +42,16 @@ On the first tool call, your client opens the OmniDimension sign-in in your brow
 
 Want a local server that runs with an API key instead? Use [`@omnidim-ai/mcp-server`](https://github.com/Omnidim/omnidim-mcp-server). It has the same tools.
 
+## Let your coding assistant read the docs
+
+To answer questions from the docs with no sign-in, add Docs MCP too. It lets a coding assistant search the OmniDimension docs and API reference and find the right API call.
+
+```bash
+claude mcp add --transport http omnidim-docs https://docs.omnidim.io/mcp --scope user
+```
+
+For every other client, see the [Docs MCP guide](https://docs.omnidim.io/docs/mcp/docs-server).
+
 ## Try these prompts
 
 - "What agents do I have, and which phone numbers are attached to them?"
