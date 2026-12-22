@@ -2,6 +2,13 @@
 
 All notable changes to this project. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.45.2](https://github.com/Omnidim/omnidim-mcp-cloud/compare/v0.45.1...v0.45.2) (2026-12-22)
+
+
+### Fixed
+
+* refresh tool descriptions from the updated API spec ([#285](https://github.com/Omnidim/omnidim-mcp-cloud/issues/285)) ([0f6c6aa](https://github.com/Omnidim/omnidim-mcp-cloud/commit/0f6c6aa9c96a2589f6abc564c59b36edd981f43f))
+
 ## [0.45.1](https://github.com/Omnidim/omnidim-mcp-cloud/compare/v0.45.0...v0.45.1) (2026-12-19)
 
 
