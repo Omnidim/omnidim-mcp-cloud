@@ -60,8 +60,9 @@ description: "The campaign lifecycle end to end: draft, batch contacts (two cont
   "fixed_count", calls_per_number: 50 }` at create.
 - `phone_number_id` stays required and becomes the standby; list it in
   `rotation.numbers` too if it should take a share of the calls.
-- A rotation number attached to a DIFFERENT agent is refused by name. Attach it to
-  this campaign's agent first, or leave it out.
+- Any of the user's numbers can be in the rotation, whatever agent it has: every
+  call runs the campaign's agent (`bot_id`). A number's own agent still answers
+  people who call that number back.
 - `listBulkCallNumbers` shows which number is dialing now; `setBulkCallNumberActive`
   pauses one without losing its history (the last active number of a running
   campaign cannot be paused).
