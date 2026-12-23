@@ -174,7 +174,7 @@ _TOOLS_JSON = r"""[
     },
     {
         "name": "addBulkCallNumber",
-        "description": "Add number to rotation pool. Add one of your numbers to the campaign's rotation pool.\n\nIt works while the campaign runs, so use it to bring in a fresh number when\nhealthy ones run low.\n\nThe number must be yours and not already in the pool. A number with no agent\nat all gets this campaign's agent attached as its inbound agent. A number\nwhose outbound agent (or, without one, inbound agent) is a **different**\nagent is refused.",
+        "description": "Add number to rotation pool. Add one of your numbers to the campaign's rotation pool.\n\nIt works while the campaign runs, so use it to bring in a fresh number when\nhealthy ones run low.\n\nThe number must be yours and not already in the pool. It may have any agent\nof its own: the campaign's agent makes the calls, and the number's agent\nstill answers people who call it back. A number with no agent at all gets\nthis campaign's agent attached as its inbound agent.",
         "input_schema": {
             "type": "object",
             "properties": {
@@ -1108,7 +1108,7 @@ _TOOLS_JSON = r"""[
     },
     {
         "name": "bulkCallActions",
-        "description": "Start, cancel, pause, resume or reschedule a bulk-call campaign, cancel its scheduled retries, or change its auto retry or report variables.\n\nSet `action` to pick what to do.\n\n`pause`, `resume`, `reschedule`: Bulk call actions. Pause, resume, or reschedule a running campaign.\n\n`cancel`: Cancel bulk call. Cancel a scheduled bulk-call campaign. A campaign that is already running, or is still a draft, is refused.\n\n`start`: Start a draft campaign. Start a campaign that was created with `save_as_draft: true`.\n\nDrafts let you build a campaign over several requests: create it, add\ncontacts in batches, set the number pool, set concurrency, then start\nwhen everything is in place. A campaign that is already running,\nscheduled, or finished cannot be started.\n\n`cancel_retries`: Cancel scheduled retries. Cancel every retry waiting for its scheduled time. Due, queued retries still dial.\n\n`update_auto_retry`: Change a campaign's auto retry. Change auto retry after the campaign was created, with the same rules as\n`createBulkCall`'s `retry_config`. Send either `retry_steps`, or\n`retry_limit` with `auto_retry_schedule`, `retry_schedule_days` and\n`retry_schedule_hours`. The change is logged in the campaign's history.\n\n`set_report_variables`: Set a campaign's report variables. Choose which extracted variables the campaign report counts, as free text\nor as a fixed set of values. Replaces the whole list; send `[]` to clear it.",
+        "description": "Start, cancel, pause, resume or reschedule a bulk-call campaign, cancel its scheduled retries, or change its auto retry or report variables.\n\nSet `action` to pick what to do.\n\n`pause`, `resume`, `reschedule`: Bulk call actions. Pause, resume, or reschedule a running campaign.\n\n`cancel`: Cancel bulk call. Cancel a scheduled bulk-call campaign. A campaign that is already running, or is still a draft, is refused.\n\n`start`: Start a draft campaign. Start a campaign that was created with `save_as_draft: true`.\n\nDrafts let you build a campaign over several requests: create it, add\ncontacts in batches, set the number pool, set concurrency, then start\nwhen everything is in place. A campaign that is already running,\nscheduled, or finished cannot be started.\n\n`cancel_retries`: Cancel scheduled retries. Cancel every retry waiting for its scheduled time. Due, queued retries still dial.\n\n`update_auto_retry`: Change a campaign's auto retry. Change auto retry after the campaign was created, with the same rules as\n`createBulkCall`'s `retry_config`. Send `retry_steps`. The deprecated\n`auto_retry_schedule`, `retry_schedule_days` and `retry_schedule_hours`,\nwith `retry_limit`, are still accepted without it. The change is logged\nin the campaign's history.\n\n`set_report_variables`: Set a campaign's report variables. Choose which extracted variables the campaign report counts, as free text\nor as a fixed set of values. Replaces the whole list; send `[]` to clear it.",
         "input_schema": {
             "type": "object",
             "properties": {
@@ -1152,22 +1152,25 @@ _TOOLS_JSON = r"""[
                 },
                 "auto_retry_schedule": {
                     "type": "string",
+                    "deprecated": true,
                     "enum": [
                         "immediately",
                         "next_day",
                         "scheduled_time"
                     ],
-                    "description": "Only for `update_auto_retry`. When a retry dials. Needed without `retry_steps`."
+                    "description": "Only for `update_auto_retry`. Deprecated: send `retry_steps`. When a retry dials. Needed without `retry_steps`."
                 },
                 "retry_schedule_days": {
                     "type": "integer",
+                    "deprecated": true,
                     "minimum": 0,
-                    "description": "Only for `update_auto_retry`. With `scheduled_time`, days to wait. Needed without `retry_steps`."
+                    "description": "Only for `update_auto_retry`. Deprecated: send `retry_steps`. With `scheduled_time`, days to wait. Needed without `retry_steps`."
                 },
                 "retry_schedule_hours": {
                     "type": "integer",
+                    "deprecated": true,
                     "minimum": 0,
-                    "description": "Only for `update_auto_retry`. With `scheduled_time`, hours to wait. Needed without `retry_steps`."
+                    "description": "Only for `update_auto_retry`. Deprecated: send `retry_steps`. With `scheduled_time`, hours to wait. Needed without `retry_steps`."
                 },
                 "retry_steps": {
                     "type": "array",
@@ -1185,6 +1188,11 @@ _TOOLS_JSON = r"""[
                                     "hours",
                                     "days"
                                 ]
+                            },
+                            "at": {
+                                "type": "string",
+                                "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+                                "description": "Time of day, `HH:MM` (24-hour), on a `days` step only,\nread in `daily_stop_timezone` (the campaign's `timezone`\nwhen `enable_daily_hard_stop` is off). A time that has\nalready passed moves to the next day.\n"
                             }
                         }
                     }
@@ -2011,7 +2019,7 @@ _TOOLS_JSON = r"""[
                 },
                 "bot_id": {
                     "type": "integer",
-                    "description": "Agent to run the campaign. Defaults to the number's outbound\nagent, else its inbound agent; required when the number has\nneither. When the number has an agent, `bot_id` must match\nthat same agent.\n"
+                    "description": "Agent that makes the campaign's calls. Any of your numbers can\ncall for it, whatever agent the number has. Leave it out to use\nthe number's outbound agent, else its inbound agent. Required\nwhen the number has no agent.\n"
                 },
                 "save_as_draft": {
                     "type": "boolean",
@@ -2201,37 +2209,40 @@ _TOOLS_JSON = r"""[
                         },
                         "auto_retry_schedule": {
                             "type": "string",
+                            "deprecated": true,
                             "enum": [
                                 "immediately",
                                 "next_day",
                                 "scheduled_time"
                             ],
-                            "description": "When to retry failed calls."
+                            "description": "Deprecated: send `retry_steps`. Still accepted: without\n`retry_steps`, `immediately` becomes a 0-minute step per\nretry, `next_day` a 1-day step per retry, and\n`scheduled_time` a step of `retry_schedule_days` and\n`retry_schedule_hours` per retry (at most 30 days).\n"
                         },
                         "retry_schedule_days": {
                             "type": "integer",
+                            "deprecated": true,
                             "default": 0,
                             "minimum": 0,
-                            "description": "Days to wait before a scheduled retry."
+                            "description": "Deprecated: send `retry_steps`. Days in each step made from `scheduled_time`."
                         },
                         "retry_schedule_hours": {
                             "type": "integer",
+                            "deprecated": true,
                             "default": 0,
                             "minimum": 0,
-                            "description": "Hours to wait before a scheduled retry."
+                            "description": "Deprecated: send `retry_steps`. Hours in each step made from `scheduled_time`."
                         },
                         "retry_limit": {
                             "type": "integer",
                             "default": 1,
                             "minimum": 1,
                             "maximum": 10,
-                            "description": "Retry attempts, 1 to 10. To disable retries omit it and\nleave `auto_retry` false; never send `0`. Ignored when\n`retry_steps` is set.\n"
+                            "description": "Retry attempts, 1 to 10. With `retry_steps` it is\nignored: the number of steps is the number of retries.\nWith the deprecated schedule fields, it is how many\nsteps they become. To disable retries omit it and leave\n`auto_retry` false; never send `0`.\n"
                         },
                         "retry_steps": {
                             "type": "array",
                             "minItems": 1,
                             "maxItems": 10,
-                            "description": "A different delay for each retry, in order: retry 1\nwaits for the first step, retry 2 for the second, and\nso on. When set, it replaces `auto_retry_schedule`,\n`retry_schedule_days`, `retry_schedule_hours` and\n`retry_limit`: a contact gets one retry per step. Each\ndelay is at most 30 days. A retry that falls outside\nthe campaign's daily calling hours waits until they\nopen again.\n\nA `days` step can also name a time of day with `at`:\n`{\"delay\": 1, \"unit\": \"days\", \"at\": \"10:00\"}` is 10:00\nthe next day, and `{\"delay\": 0, \"unit\": \"days\", \"at\":\n\"16:00\"}` the same day at 16:00. The date and time are\nread in the calling window's timezone,\n`daily_stop_timezone`; a campaign without a window\n(`enable_daily_hard_stop` off) uses its `timezone`.\nEach retry counts from the try before it; a time that\nhas already passed moves to the next day.\n",
+                            "description": "The retry schedule: one delay per retry, in order.\nRetry 1 waits for the first step, retry 2 for the\nsecond, and so on, and a contact gets one retry per\nstep. Each delay is at most 30 days. A retry that falls\noutside the campaign's daily calling hours waits until\nthey open again. It replaces `retry_limit` and the\ndeprecated `auto_retry_schedule`, `retry_schedule_days`\nand `retry_schedule_hours`.\n\nA `days` step can also name a time of day with `at`:\n`{\"delay\": 1, \"unit\": \"days\", \"at\": \"10:00\"}` is 10:00\nthe next day, and `{\"delay\": 0, \"unit\": \"days\", \"at\":\n\"16:00\"}` the same day at 16:00. The date and time are\nread in the calling window's timezone,\n`daily_stop_timezone`; a campaign without a window\n(`enable_daily_hard_stop` off) uses its `timezone`.\nEach retry counts from the try before it; a time that\nhas already passed moves to the next day.\n",
                             "items": {
                                 "type": "object",
                                 "required": [
@@ -2289,7 +2300,7 @@ _TOOLS_JSON = r"""[
                                 "model"
                             ],
                             "default": "off",
-                            "description": "Also retry calls that connected but got no conversation.\n`no_reply`: the contact never spoke. `no_reply_or_short`:\nthe contact never spoke, or the call lasted at most\n`retry_unanswered_max_seconds`. `model`: the contact\nnever spoke, or post-call analysis read the transcript\nand found no real conversation. Retries follow the same\nschedule or steps as failed calls.\n"
+                            "description": "Also retry calls that connected but got no conversation.\n`no_reply`: the contact never spoke. `no_reply_or_short`:\nthe contact never spoke, or the call lasted at most\n`retry_unanswered_max_seconds`. `model`: the contact\nnever spoke, or post-call analysis read the transcript\nand found no real conversation. Retries follow the same\nretry steps as failed calls.\n"
                         },
                         "retry_unanswered_max_seconds": {
                             "type": "integer",
@@ -3255,7 +3266,7 @@ _TOOLS_JSON = r"""[
                 },
                 "from_number_id": {
                     "type": "integer",
-                    "description": "Id of a phone number on your account to place the call from (see the phone number list endpoint). Omit to use the platform's default number.",
+                    "description": "Id of a phone number on your account to place the call from (see\nthe phone number list endpoint). Omit it and the call goes out\nfrom a number you set to make this agent's calls (its outbound\nagent), when both numbers have the same country code;\notherwise from the platform's default number.\n",
                     "example": 23
                 },
                 "call_context": {
@@ -4331,7 +4342,7 @@ _TOOLS_JSON = r"""[
                 },
                 "opt_out_id": {
                     "type": "integer",
-                    "description": "Id of an active opt-out entry, from `listWhatsappOptOuts`."
+                    "description": "Id of an active opt-out entry, from `listWhatsappOptOuts`. An id an\nopt-out had before December 2026 (`previous_id`) is accepted too.\n"
                 }
             },
             "required": [
@@ -5879,7 +5890,7 @@ _TOOLS_JSON = r"""[
     },
     {
         "name": "phoneNumberAgentActions",
-        "description": "Attach a phone number to an agent, or detach it from its agent.\n\nSet `action` to pick what to do.\n\n`attach`: Attach phone number to agent. Attach a phone number to an existing agent.\n\nA number can have two agents. The inbound agent answers calls to the\nnumber, and SMS and WhatsApp replies use it too. The outbound agent runs\nthe number's bulk calls. Leave the outbound agent unset and bulk calls use\nthe inbound agent. Pick which one to set with `direction`; without it, the\ncall sets the inbound agent.\n\nWithout `user_id`, use any number and agent your key can manage. With\n`user_id`, both must belong to that client.\n\n`detach`: Detach phone number. Detach a phone number from its agents: both the inbound and the outbound\nagent are removed.\n\nWithout `user_id`, use any number your key can manage. With `user_id`, the\nnumber must belong to that client.",
+        "description": "Attach a phone number to an agent, or detach it from its agent.\n\nSet `action` to pick what to do.\n\n`attach`: Attach phone number to agent. Attach a phone number to an existing agent.\n\nA number can have two agents. The inbound agent answers calls to the\nnumber, and SMS and WhatsApp replies use it too. The outbound agent runs\na bulk call from the number that names no `bot_id`; leave it unset and such\na bulk call uses the inbound agent. A bulk call that names its agent can use\nany of your numbers. The outbound agent's API calls that name no\n`from_number_id` also go out from this number, to numbers with its country code.\nPick which one to set with `direction`; without it, the call sets the\ninbound agent.\n\nWithout `user_id`, use any number and agent your key can manage. With\n`user_id`, both must belong to that client.\n\n`detach`: Detach phone number. Detach a phone number from its agents: both the inbound and the outbound\nagent are removed.\n\nWithout `user_id`, use any number your key can manage. With `user_id`, the\nnumber must belong to that client.",
         "input_schema": {
             "type": "object",
             "properties": {
@@ -5908,7 +5919,7 @@ _TOOLS_JSON = r"""[
                         "outbound"
                     ],
                     "default": "inbound",
-                    "description": "Only for `attach`. Which agent to set. `inbound` answers calls to the number.\n`outbound` runs the number's bulk calls, and a bulk call\ncreated on this number without a `bot_id` uses it.",
+                    "description": "Only for `attach`. Which agent to set. `inbound` answers calls to the number.\n`outbound` is the agent a bulk call created on this number\nwithout a `bot_id` uses.",
                     "example": "outbound"
                 }
             },
