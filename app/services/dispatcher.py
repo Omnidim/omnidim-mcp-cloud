@@ -18,6 +18,7 @@ from app import __version__
 from app._generated.tools import TOOLS
 from app.config import get_settings
 from app.procedures import EXTRA_TOOLS
+from app.read_grant import is_read_grant, read_view
 from app.services.bearer import ResolvedToken
 
 log = structlog.get_logger()
@@ -649,11 +650,13 @@ async def _send(call: _UpstreamCall, name: str, attempt: _Attempt) -> httpx.Resp
         raise DispatchError(-32000, "upstream network error", {"tool": name}) from exc
 
 
-def _json_payload(res: httpx.Response) -> Any:
+def _json_payload(res: httpx.Response, read_grant: bool) -> Any:
     if "application/json" not in res.headers.get("content-type", ""):
         snippet = res.text[:200].strip().replace("\n", " ")
         raise DispatchError(
-            -32000, f"upstream returned non-JSON ({res.status_code})", {"snippet": snippet}
+            -32000,
+            f"upstream returned non-JSON ({res.status_code})",
+            None if read_grant else {"snippet": snippet},
         )
     try:
         return res.json()
@@ -685,9 +688,16 @@ def _server_error_result(
 
 
 def _shape(
-    tool: dict[str, Any], name: str, res: httpx.Response, part: str | None, offset: int
+    tool: dict[str, Any],
+    name: str,
+    res: httpx.Response,
+    part: str | None,
+    offset: int,
+    read_grant: bool,
 ) -> ToolResult:
-    payload = _json_payload(res)
+    payload = _json_payload(res, read_grant)
+    if read_grant:
+        payload = read_view(payload, name)
     if res.status_code >= 500:
         return _server_error_result(tool, name, res, payload)
     if res.status_code >= 400:
@@ -812,12 +822,13 @@ async def dispatch_tool(
         client_name=token.client_name,
         odoo_user_id=token.odoo_user_id,
     )
+    read_grant = is_read_grant(token.scope, token.client_id)
     started = time.monotonic()
     attempt = _Attempt()
     try:
         res = await _send(call, name, attempt)
         attempt.outcome, attempt.status = "bad_response", res.status_code
-        result = _shape(tool, name, res, part, offset)
+        result = _shape(tool, name, res, part, offset, read_grant)
         attempt.outcome = _status_outcome(res.status_code)
         attempt.trimmed, attempt.full_chars = result.trimmed, result.full_chars
         return result

@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import AuthorizationCode, AuthorizationRequest
-from app.scopes import parse_scope, unknown_scopes
+from app.scopes import can_write, granted_scope, parse_scope, unknown_scopes
 from app.security import encrypt_secret, hash_secret
 
 log = structlog.get_logger()
@@ -94,16 +94,15 @@ async def issue_code(
     now = datetime.now(UTC)
     req = await _pending_request(session, request_id, now)
 
-    requested = parse_scope(req.scope)
     approved = parse_scope(approved_scope)
     if not approved:
         raise IssueCodeError("invalid_scope", "approved_scope cannot be empty")
-    bad = [s for s in approved if s not in requested]
-    if bad:
-        raise IssueCodeError("invalid_scope", f"approved scope not in original request: {bad[0]}")
     unknown = unknown_scopes(approved)
     if unknown:
         raise IssueCodeError("invalid_scope", f"unknown scope: {unknown[0]}")
+    scope = granted_scope(approved)
+    if can_write(scope) and not can_write(req.scope):
+        raise IssueCodeError("invalid_scope", f"approved scope not in original request: {scope}")
 
     code = _generate_code()
     encrypted_api_key = encrypt_secret(odoo_api_key_value) if odoo_api_key_value else None
@@ -115,7 +114,7 @@ async def issue_code(
         odoo_api_key_value=encrypted_api_key,
         browser_id_hash=hash_secret(browser_id) if browser_id else None,
         redirect_uri=req.redirect_uri,
-        scope=" ".join(approved),
+        scope=scope,
         code_challenge=req.code_challenge,
         code_challenge_method=req.code_challenge_method,
         resource=req.resource,
@@ -133,6 +132,6 @@ async def issue_code(
         client_id=req.client_id,
         odoo_user_id=odoo_user_id,
         odoo_api_key_id=odoo_api_key_id,
-        scopes=approved,
+        scopes=[scope],
     )
     return IssuedCode(code=code, redirect_to=redirect_to)

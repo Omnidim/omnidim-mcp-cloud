@@ -23,6 +23,7 @@ from app.procedures import (
     read_resource,
     resources_for_listing,
 )
+from app.read_grant import READ_GRANT_TOOLS, is_read_grant
 from app.read_part_tool import parse_read_part
 from app.routes.icons import server_icons
 from app.scopes import DEFAULT_SCOPE, can_write
@@ -73,6 +74,13 @@ INSTRUCTIONS = (
     "fits, read `omnidim://guide/routing` with `readGuide`. "
     + DEMO_OFFER_RULE
 )
+READ_ONLY_NOTE = (
+    "This connection is read only. You can look up agents, calls and settings. You cannot "
+    "make calls, send messages, buy, or change anything. To do those, the user connects "
+    "OmniDimension again and allows full access. Links, recordings, and what tools sent and "
+    "received are left out. Conversations appear as they happened, so a secret said in a call "
+    "can appear. "
+)
 
 
 def server_info() -> dict[str, object]:
@@ -103,10 +111,14 @@ def _is_operator(token: ResolvedToken) -> bool:
     return token.client_id == get_settings().operator_client_id
 
 
-def _tools_for_listing(read_only: bool, operator: bool = False) -> list[dict[str, Any]]:
+def _tools_for_listing(
+    read_only: bool, operator: bool = False, allowed: frozenset[str] | None = None
+) -> list[dict[str, Any]]:
     tools = []
     for t in (*TOOLS, *EXTRA_TOOLS):
         if read_only and t["name"] not in _READ_ONLY_TOOLS:
+            continue
+        if allowed is not None and t["name"] not in allowed:
             continue
         if not operator and t["name"] in _OPERATOR_ONLY_TOOLS:
             continue
@@ -303,6 +315,22 @@ class Call:
     def scope_read_only(self) -> bool:
         return not can_write(self.token.scope)
 
+    @property
+    def read_grant(self) -> bool:
+        return is_read_grant(self.token.scope, self.token.client_id)
+
+    @property
+    def allowed_tools(self) -> frozenset[str] | None:
+        return READ_GRANT_TOOLS if self.read_grant else None
+
+    @property
+    def sees_read_only(self) -> bool:
+        return self.read_only or self.read_grant
+
+    @property
+    def instructions(self) -> str:
+        return READ_ONLY_NOTE + INSTRUCTIONS if self.read_grant else INSTRUCTIONS
+
 
 Handler = Callable[[Call], Awaitable[dict[str, Any]]]
 
@@ -312,7 +340,7 @@ async def _initialize(call: Call) -> dict[str, Any]:
         "protocolVersion": PROTOCOL_VERSION,
         "serverInfo": server_info(),
         "capabilities": _CAPABILITIES,
-        "instructions": INSTRUCTIONS,
+        "instructions": call.instructions,
     }
 
 
@@ -320,7 +348,7 @@ async def _discover(call: Call) -> dict[str, Any]:
     return {
         "supportedVersions": SUPPORTED_VERSIONS,
         "capabilities": {**_CAPABILITIES, "extensions": {SKILLS_EXTENSION: {}}},
-        "instructions": INSTRUCTIONS,
+        "instructions": call.instructions,
     }
 
 
@@ -329,13 +357,14 @@ async def _ping(call: Call) -> dict[str, Any]:
 
 
 async def _list_tools(call: Call) -> dict[str, Any]:
-    return {"tools": _tools_for_listing(call.read_only or call.scope_read_only, call.operator)}
+    read_only = call.read_only or call.scope_read_only
+    return {"tools": _tools_for_listing(read_only, call.operator, call.allowed_tools)}
 
 
 def _refuse_tool(tool_name: str, call: Call) -> None:
     if not call.operator and tool_name in _OPERATOR_ONLY_TOOLS:
         raise RpcError(-32602, f"unknown tool: {tool_name}")
-    if call.scope_read_only and tool_name not in _READ_ONLY_TOOLS:
+    if call.scope_read_only and tool_name not in (call.allowed_tools or _READ_ONLY_TOOLS):
         log.info("tool_call_denied", tool=tool_name, client_id=call.token.client_id)
         raise RpcError(
             -32003, "insufficient_scope", {"tool": tool_name, "required_scope": DEFAULT_SCOPE}
@@ -423,7 +452,7 @@ async def _read_resource(call: Call) -> dict[str, Any]:
     uri = call.params.get("uri")
     if not isinstance(uri, str):
         raise RpcError(-32602, "resources/read requires uri (str)")
-    skill_file = read_skill_file(uri, read_only=call.read_only) if call.modern else None
+    skill_file = read_skill_file(uri, read_only=call.sees_read_only) if call.modern else None
     resource = read_resource(uri) or skill_file
     if resource is None:
         raise RpcError(-32602, f"unknown resource: {uri}")
@@ -431,12 +460,12 @@ async def _read_resource(call: Call) -> dict[str, Any]:
 
 
 async def _list_skills(call: Call) -> dict[str, Any]:
-    return {"skills": skill_entries(read_only=call.read_only), **CACHE_HINTS}
+    return {"skills": skill_entries(read_only=call.sees_read_only), **CACHE_HINTS}
 
 
 async def _get_skill(call: Call) -> dict[str, Any]:
     uri = call.params.get("uri")
-    entry = skill_entry(uri, read_only=call.read_only) if isinstance(uri, str) else None
+    entry = skill_entry(uri, read_only=call.sees_read_only) if isinstance(uri, str) else None
     if entry is None:
         raise RpcError(-32602, f"No skill is served at {uri}")
     return {"skill": entry, **CACHE_HINTS}
@@ -504,6 +533,8 @@ async def _answer_modern(
     shaped = {**result, "resultType": "complete", "_meta": meta}
     if method in _CACHEABLE:
         shaped.update(CACHE_HINTS)
+    if method in _CACHEABLE and call.read_grant:
+        shaped["cacheScope"] = "private"
     return JSONResponse(content=_result(req_id, shaped))
 
 

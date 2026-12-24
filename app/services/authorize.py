@@ -9,8 +9,9 @@ import structlog
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import get_settings
 from app.models import AuthorizationRequest, OAuthClient
-from app.scopes import DEFAULT_SCOPE, parse_scope, unknown_scopes
+from app.scopes import DEFAULT_SCOPE, READ_SCOPE, granted_scope, offered_scopes, parse_scope
 from app.security import hash_secret
 
 log = structlog.get_logger()
@@ -69,9 +70,15 @@ def _check_code_flow(params: AuthorizeParams) -> None:
         raise AuthorizeError("invalid_request", "code_challenge must be 43-128 characters")
 
 
-def _requested_scopes(params: AuthorizeParams) -> list[str]:
-    scopes = parse_scope(params.scope) or [DEFAULT_SCOPE]
-    bad = unknown_scopes(scopes)
+def _registered_default(registered: str | None, offered: list[str]) -> str:
+    asked = [s for s in parse_scope(registered) if s in offered]
+    return READ_SCOPE if asked and DEFAULT_SCOPE not in asked else DEFAULT_SCOPE
+
+
+def _requested_scopes(params: AuthorizeParams, registered: str | None) -> list[str]:
+    offered = offered_scopes(get_settings().publish_read_scope)
+    scopes = parse_scope(params.scope) or [_registered_default(registered, offered)]
+    bad = [s for s in scopes if s not in offered]
     if bad:
         raise AuthorizeError("invalid_scope", f"unknown scope: {bad[0]}")
     return scopes
@@ -85,7 +92,7 @@ async def begin_authorization(
 ) -> IssuedRequest:
     client = await _registered_client(session, params)
     _check_code_flow(params)
-    requested_scopes = _requested_scopes(params)
+    requested_scopes = _requested_scopes(params, client.scope)
 
     request_id = _generate_request_id()
     now = datetime.now(UTC)
@@ -93,7 +100,7 @@ async def begin_authorization(
         request_id_hash=hash_secret(request_id),
         client_id=client.client_id,
         redirect_uri=params.redirect_uri,
-        scope=" ".join(requested_scopes),
+        scope=granted_scope(requested_scopes),
         state=params.state,
         code_challenge=params.code_challenge,
         code_challenge_method=params.code_challenge_method,
