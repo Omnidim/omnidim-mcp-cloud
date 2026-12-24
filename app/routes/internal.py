@@ -22,7 +22,7 @@ from app.schemas.oauth import (
     IssueTokenResponse,
 )
 from app.security import hash_secret
-from app.services.client_metadata import consent_name
+from app.services.client_metadata import verified_host
 from app.services.connections import end_connections, list_connections, web_site
 from app.services.issue_code import IssueCodeError, deny_request, issue_code
 from app.services.token import TokenError, issue_operator_token
@@ -73,7 +73,8 @@ async def get_authorization_request(
 
     return {
         "client_id": row.client_id,
-        "client_name": consent_name(client) if client is not None else row.client_id,
+        "client_name": client.client_name if client is not None else row.client_id,
+        "verified_host": verified_host(row.client_id),
         "software_id": client.software_id if client is not None else None,
         "redirect_uri": row.redirect_uri,
         "scope": row.scope,

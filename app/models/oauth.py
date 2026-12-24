@@ -119,3 +119,11 @@ Index(
 Index(
     "ix_oauth_refresh_token_grant_id_consumed", RefreshToken.grant_id, RefreshToken.consumed_at
 )
+
+
+class AuthorizeAttempts(Base):
+    __tablename__ = "oauth_authorize_attempts"
+
+    address_hash: Mapped[str] = mapped_column(Text, primary_key=True)
+    window_started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False)

@@ -2,8 +2,11 @@ import asyncio
 import json
 import secrets
 import socket
+import threading
 from collections.abc import AsyncIterator, Callable, Iterator
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import httpx
 import pytest
@@ -16,6 +19,8 @@ from app.services import client_metadata
 from tests.oauth_flow import REDIRECT, SECRET, mcp_status, pkce, refresh
 
 PUBLIC = "93.184.215.14"
+SLOW_HOST = "slow.example.com"
+real_resolve = client_metadata._resolve
 LOOPBACK_CALLBACK = "http://localhost/callback"
 
 
@@ -35,6 +40,23 @@ def resolves_to(monkeypatch: pytest.MonkeyPatch) -> Callable[..., None]:
 
     answer(PUBLIC)
     return answer
+
+
+@pytest.fixture
+def slow_dns(monkeypatch: pytest.MonkeyPatch) -> Iterator[threading.Event]:
+    answers = threading.Event()
+    lookup = socket.getaddrinfo
+
+    def getaddrinfo(host: str, *args: Any, **kwargs: Any) -> Any:
+        if host == SLOW_HOST:
+            answers.wait(10)
+            raise socket.gaierror
+        return lookup(host, *args, **kwargs)
+
+    monkeypatch.setattr(socket, "getaddrinfo", getaddrinfo)
+    monkeypatch.setattr(client_metadata, "_resolve", real_resolve)
+    yield answers
+    answers.set()
 
 
 def new_client_id(host: str = "app.example.com") -> str:
@@ -162,6 +184,7 @@ async def test_fetch_dials_the_checked_address_and_verifies_the_client_host(
         ("https://APP.example.com/client.json", "normal form"),
         ("https://app.example.com/a/../client.json", "normal form"),
         ("https://app.example.com:port/client.json", "not a valid URL"),
+        ("https://app.example.com/\0", "not a valid URL"),
         ("https://app.example.com/" + "a" * 500, "at most 512"),
     ],
 )
@@ -217,6 +240,37 @@ async def test_unknown_host_is_refused(
     assert_refused(await authorize(client, new_client_id()), "public address")
 
 
+async def test_slow_client_hosts_do_not_delay_other_lookups(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch, slow_dns: threading.Event
+) -> None:
+    monkeypatch.setattr(client_metadata, "FETCH_SECONDS", 0.2)
+    loop = asyncio.get_running_loop()
+    loop.set_default_executor(ThreadPoolExecutor(2))
+    answers = await asyncio.gather(*(authorize(client, new_client_id(SLOW_HOST)) for _ in range(4)))
+    assert {res.status_code for res in answers} == {400}
+    try:
+        await asyncio.wait_for(loop.getaddrinfo("127.0.0.1", 443), 2)
+    finally:
+        slow_dns.set()
+
+
+async def test_too_many_waiting_lookups_are_refused_at_once(
+    client: AsyncClient, slow_dns: threading.Event
+) -> None:
+    waiting = [
+        asyncio.create_task(real_resolve(SLOW_HOST)) for _ in range(client_metadata.MAX_LOOKUPS)
+    ]
+    await asyncio.sleep(0)
+    res = await authorize(client, new_client_id(SLOW_HOST))
+    assert res.status_code == 503
+    assert res.headers["retry-after"] == "60"
+    assert res.json()["error"] == "temporarily_unavailable"
+
+    slow_dns.set()
+    await asyncio.gather(*waiting, return_exceptions=True)
+    assert_refused(await authorize(client, new_client_id(SLOW_HOST)), "public address")
+
+
 async def test_redirects_are_not_followed(client: AsyncClient, web: respx.MockRouter) -> None:
     client_id = new_client_id()
     target = web.get("https://169.254.169.254/latest/meta-data")
@@ -241,19 +295,30 @@ async def test_slow_document_is_refused(
     assert_refused(await authorize(client, client_id), "could not be fetched")
 
 
+async def test_document_of_5120_bytes_is_accepted_and_one_more_byte_is_not(
+    client: AsyncClient, web: respx.MockRouter
+) -> None:
+    client_id = new_client_id()
+    largest = json.dumps(document(client_id)).encode().ljust(5120)
+    serve(web, client_id, largest + b" ")
+    assert_refused(await authorize(client, client_id), "larger than 5120 bytes")
+    serve(web, client_id, largest)
+    assert (await authorize(client, client_id)).status_code == 302
+
+
 async def test_oversized_document_stops_the_download(
     client: AsyncClient, web: respx.MockRouter
 ) -> None:
     sent = 0
 
-    async def endless() -> AsyncIterator[bytes]:
+    async def twenty_kilobytes() -> AsyncIterator[bytes]:
         nonlocal sent
-        while True:
+        for _ in range(20):
             sent += 1024
             yield b" " * 1024
 
     client_id = new_client_id()
-    serve(web, client_id).mock(return_value=Response(200, content=endless()))
+    serve(web, client_id).mock(return_value=Response(200, content=twenty_kilobytes()))
     assert_refused(await authorize(client, client_id), "larger than 5120 bytes")
     assert sent == 6 * 1024
 
@@ -418,14 +483,27 @@ async def test_failure_is_not_cached_and_old_details_are_not_reused(
     assert (await authorize(client, client_id)).status_code == 302
 
 
-async def test_consent_details_name_the_client_host(
+async def test_consent_details_give_the_verified_host_apart_from_the_name(
     client: AsyncClient, web: respx.MockRouter
 ) -> None:
     client_id = new_client_id("xn--bcher-kva.example.com")
     serve(web, client_id)
     details = await consent_details(client, await authorize(client, client_id))
     assert details["client_id"] == client_id
-    assert details["client_name"] == "Example App (xn--bcher-kva.example.com)"
+    assert details["client_name"] == "Example App"
+    assert details["verified_host"] == "xn--bcher-kva.example.com"
+
+
+async def test_registered_client_has_no_verified_host_whatever_its_name(
+    client: AsyncClient,
+) -> None:
+    name = "Example App (app.example.com)"
+    registered = await client.post(
+        "/register", json={"redirect_uris": [REDIRECT], "client_name": name}
+    )
+    details = await consent_details(client, await authorize(client, registered.json()["client_id"]))
+    assert details["client_name"] == name
+    assert details["verified_host"] is None
 
 
 async def test_registered_client_still_signs_in_with_exact_redirects(

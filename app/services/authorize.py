@@ -25,10 +25,11 @@ _LOOPBACK_PORT: Final = re.compile(
 
 
 class AuthorizeError(Exception):
-    def __init__(self, code: str, description: str) -> None:
+    def __init__(self, code: str, description: str, status_code: int = 400) -> None:
         super().__init__(description)
         self.code = code
         self.description = description
+        self.status_code = status_code
 
 
 @dataclass(frozen=True)

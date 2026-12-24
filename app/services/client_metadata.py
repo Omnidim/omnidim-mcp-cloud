@@ -3,6 +3,8 @@ from __future__ import annotations
 import asyncio
 import ipaddress
 import socket
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from typing import Final
 
@@ -24,6 +26,9 @@ FETCH_SECONDS: Final = 5.0
 DOCUMENT_MAX_BYTES: Final = 5 * 1024
 CACHE_MAX_SECONDS: Final = 3600
 EXPIRES_AT: Final = "metadata_expires_at"
+MAX_LOOKUPS: Final = 16
+_LOOKUP_THREADS: Final = ThreadPoolExecutor(max_workers=8, thread_name_prefix="client-lookup")
+_free_lookups: Final = threading.BoundedSemaphore(MAX_LOOKUPS)
 
 
 def _refused(description: str) -> AuthorizeError:
@@ -51,10 +56,15 @@ def _document_url(client_id: str) -> httpx.URL:
 
 
 async def _resolve(host: str) -> list[str]:
-    found = await asyncio.get_running_loop().getaddrinfo(
-        host, 443, family=socket.AF_INET, type=socket.SOCK_STREAM
+    if not _free_lookups.acquire(blocking=False):
+        raise AuthorizeError(
+            "temporarily_unavailable", "too many client hosts are being looked up", 503
+        )
+    lookup = _LOOKUP_THREADS.submit(
+        socket.getaddrinfo, host, 443, socket.AF_INET, socket.SOCK_STREAM
     )
-    return [str(sockaddr[0]) for *_, sockaddr in found]
+    lookup.add_done_callback(lambda _: _free_lookups.release())
+    return [str(sockaddr[0]) for *_, sockaddr in await asyncio.wrap_future(lookup)]
 
 
 def _is_public(address: str) -> bool:
@@ -120,8 +130,7 @@ def _cache_seconds(cache_control: str) -> int:
     return min(int(ages[0][:10]), CACHE_MAX_SECONDS)
 
 
-async def _load(client_id: str) -> tuple[ClientMetadataDocument, int]:
-    url = _document_url(client_id)
+async def _load(client_id: str, url: httpx.URL) -> tuple[ClientMetadataDocument, int]:
     try:
         async with asyncio.timeout(FETCH_SECONDS):
             body, cache_control = await _fetch(url)
@@ -136,12 +145,12 @@ def _is_fresh(client: OAuthClient | None) -> bool:
 
 
 async def refresh_url_client(factory: async_sessionmaker[AsyncSession], client_id: str) -> None:
-    async with factory() as session:
-        if _is_fresh(await session.get(OAuthClient, client_id)):
-            return
-
     try:
-        document, cache_seconds = await _load(client_id)
+        url = _document_url(client_id)
+        async with factory() as session:
+            if _is_fresh(await session.get(OAuthClient, client_id)):
+                return
+        document, cache_seconds = await _load(client_id, url)
     except AuthorizeError as exc:
         log.warning(
             "client_metadata_document_refused",
@@ -176,7 +185,5 @@ async def refresh_url_client(factory: async_sessionmaker[AsyncSession], client_i
     log.info("client_metadata_document_fetched", client_id=client_id, cache_seconds=cache_seconds)
 
 
-def consent_name(client: OAuthClient) -> str:
-    if not is_url_client(client.client_id):
-        return client.client_name
-    return f"{client.client_name} ({_host(httpx.URL(client.client_id))})"
+def verified_host(client_id: str) -> str | None:
+    return _host(httpx.URL(client_id)) if is_url_client(client_id) else None
