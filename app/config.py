@@ -27,6 +27,12 @@ class Settings(BaseSettings):
     operator_client_id: str = "omniop-operator"
 
     openai_apps_challenge: str = ""
+    publish_read_scope: bool = False
+
+    @field_validator("publish_read_scope", mode="before")
+    @classmethod
+    def _blank_is_off(cls, value: object) -> object:
+        return value.strip() or False if isinstance(value, str) else value
 
     @field_validator("public_base_url")
     @classmethod

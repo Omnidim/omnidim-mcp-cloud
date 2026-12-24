@@ -5,13 +5,11 @@ from fastapi.responses import PlainTextResponse
 
 from app.config import Settings, get_settings
 from app.schemas.oauth import AuthMethod
-from app.scopes import SUPPORTED_SCOPES
+from app.scopes import offered_scopes
 
 router = APIRouter(tags=["discovery"])
 
 _CACHE_HEADERS = {"Cache-Control": "public, max-age=3600"}
-
-_SCOPES = list(SUPPORTED_SCOPES)
 
 
 @router.get("/.well-known/oauth-authorization-server")
@@ -37,7 +35,7 @@ async def authorization_server_metadata(
         "revocation_endpoint_auth_methods_supported": auth_methods,
         "introspection_endpoint_auth_methods_supported": auth_methods,
         "code_challenge_methods_supported": ["S256"],
-        "scopes_supported": _SCOPES,
+        "scopes_supported": offered_scopes(settings.publish_read_scope),
         "authorization_response_iss_parameter_supported": True,
         "service_documentation": "https://docs.omnidim.io/docs/get-started/authentication",
     }
@@ -55,7 +53,7 @@ async def protected_resource_metadata(
         "resource": base,
         "resource_name": "OmniDimension MCP",
         "authorization_servers": [base],
-        "scopes_supported": _SCOPES,
+        "scopes_supported": offered_scopes(settings.publish_read_scope),
         "bearer_methods_supported": ["header"],
         "resource_documentation": "https://docs.omnidim.io/docs/get-started/authentication",
     }
