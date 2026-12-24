@@ -17,10 +17,10 @@ A `client_id` that contains `://` is a metadata URL. Clients choose this way whe
 
 ## What happens on `/authorize` with a metadata URL
 
-1. The URL must start with `https://`, be at most 512 characters, be in its normal form, and have a path. A user, a port or a fragment is refused.
+1. The URL must start with `https://`, be at most 512 characters, be in its normal form, and have a path. The host may hold only letters, digits, dots and hyphens, so an international name must be in its `xn--` form. A user, a port or a fragment is refused.
 2. If the saved row is still inside its cache time, no request goes out.
 3. The host is resolved to IPv4, on threads used for nothing else. Every address must be public, or the sign-in is refused. The request goes to the address that was checked, and the certificate is verified against the host name.
-4. The whole fetch has 5 seconds and 5120 bytes. Only HTTP 200 counts, and redirects are not followed.
+4. The whole fetch has 5 seconds and 5120 bytes. Only HTTP 200 with the type `application/json` or `application/<name>+json` counts. Redirects are not followed, and the server's own proxy settings are not used.
 5. The document must be JSON with a `client_id` equal to the URL, a `client_name` of 1 to 100 visible characters, and at least one redirect address that is https or loopback http. It must not hold a `client_secret`. It must allow `none` in `token_endpoint_auth_method` or `token_endpoint_auth_methods_supported`.
 6. The name and redirect addresses are saved in `oauth_client`. `metadata_json.metadata_expires_at` holds the end of the cache time.
 
@@ -33,7 +33,7 @@ Any failure in these steps answers 400 with `{"error": "invalid_client", "error_
 | 60 requests a minute from one address, for every kind of client | 429 | in Postgres, table `oauth_authorize_attempts`, over all app processes |
 | 16 host lookups at once, 8 running and 8 waiting | 503 | per app process |
 
-The address is the `X-Real-IP` header, or the connection's own address when there is no such header. The proxy in front must set `X-Real-IP` itself and overwrite what the client sent, or a client can choose its own address. Only a hash of the address is saved, and the purge job deletes it after a day. `X-Forwarded-For` is not used.
+The address is the `X-Real-IP` header, or the connection's own address when there is no such header. Only a hash of the address is saved, and the purge job deletes it after a day.
 
 **A NUL character** in any text the server would save or look up answers 400 `invalid_request`, on every route.
 
@@ -51,6 +51,10 @@ claude mcp login omnidim
 
 The sign-in address Claude Code opens has `client_id=https%3A%2F%2Fclaude.ai%2Foauth%2Fclaude-code-client-metadata`. The log has `client_metadata_document_fetched`, or `client_metadata_document_refused` with the `reason`. `authorize_rate_limited` marks a request over the address limit.
 
+## Deploy it
+
+Migration `0007_client_id_url_length` changes the type of five `client_id` columns while the previous version still answers. In each app process, the first requests that reuse a database connection from before the migration fail with a server error and `InvalidCachedStatementError` in the log. The process then recovers by itself, and a process started after the migration never has the error. So a deploy can show a few of these between the migration and the restart, on any route that reads these tables. Migration `0008_authorize_attempts` only adds a table.
+
 ## Turn it off
 
 Remove `client_id_metadata_document_supported` from `app/routes/wellknown.py`. Clients go back to registration once their copy of the metadata expires (1 hour). Tokens already issued keep working. Leave migration `0007_client_id_url_length` in place: its downgrade fails while a `client_id` longer than 64 characters exists.
@@ -59,12 +63,13 @@ To change a limit, edit `MAX_ATTEMPTS` in `app/services/authorize_limit.py` or `
 
 ## Decisions
 
+- 2026-12-24: The few errors from migration 0007 are accepted. The version that runs during the migration already holds its prepared statements, so nothing in the new version can prevent them, and they clear by themselves.
+- 2026-12-24: The host is limited to letters, digits, dots and hyphens, because the consent page shows it as the app's origin.
 - 2026-12-24: The internal consent endpoint returns the host as `verified_host`, apart from `client_name`. A registered client picks its own name, so a host inside the name proves nothing. Only a metadata URL shows who controls the host.
-- 2026-12-24: Host lookups have their own 8 threads. A lookup cannot be stopped once it runs, so on the shared threads slow hosts would delay tool calls. A lookup keeps its place until its thread ends, even after the sign-in gave up at 5 seconds.
+- 2026-12-24: Host lookups have their own 8 threads, apart from tool calls. A lookup keeps its place until its thread ends.
 - 2026-12-24: At 16 lookups the next one is refused at once, because a longer queue would pass the 5 second limit anyway. Clients with a fresh saved copy and registered clients need no lookup.
 - 2026-12-24: 60 `/authorize` requests a minute from one address. One person's sign-in is one request, so an office that shares an address does not reach it, and it is far above normal traffic.
-- 2026-12-24: The address limit is counted in Postgres, because app servers are stateless and several processes answer. A fixed window can let up to twice the limit through around its edge, which is fine here.
-- 2026-12-24: The limit counts whole addresses. Before the service is offered over IPv6, count by /64, since one user there has many addresses.
+- 2026-12-24: The address limit is counted in Postgres, because app servers are stateless and several processes answer.
 - 2026-12-24: The NUL answer lives in one error handler (`app/errors.py`) on the database error, so no route needs its own check.
 - 2026-12-24: The saved copy lives in Postgres, not in memory, because app servers are stateless.
 - 2026-12-24: IPv4 only. IPv6 has several forms that embed a private IPv4 address, and every known client document is on IPv4. A host with only IPv6 is refused.

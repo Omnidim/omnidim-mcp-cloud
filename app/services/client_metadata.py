@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import ipaddress
+import re
 import socket
 import threading
 from concurrent.futures import ThreadPoolExecutor
@@ -27,6 +28,8 @@ DOCUMENT_MAX_BYTES: Final = 5 * 1024
 CACHE_MAX_SECONDS: Final = 3600
 EXPIRES_AT: Final = "metadata_expires_at"
 MAX_LOOKUPS: Final = 16
+_HOST: Final = re.compile(r"[a-z0-9.-]+")
+_JSON_TYPE: Final = re.compile(r"application/([a-z0-9.-]+\+)?json")
 _LOOKUP_THREADS: Final = ThreadPoolExecutor(max_workers=8, thread_name_prefix="client-lookup")
 _free_lookups: Final = threading.BoundedSemaphore(MAX_LOOKUPS)
 
@@ -52,6 +55,8 @@ def _document_url(client_id: str) -> httpx.URL:
         raise _refused("client_id URL must be in its normal form")
     if url.userinfo or "#" in client_id or url.port is not None or url.path == "/":
         raise _refused("client_id URL must have a path and no user, port or fragment")
+    if not _HOST.fullmatch(_host(url)):
+        raise _refused("client_id host may only have letters, digits, dots and hyphens")
     return url
 
 
@@ -98,6 +103,9 @@ async def _fetch(url: httpx.URL) -> tuple[bytes, str]:
             raise _refused(
                 f"client metadata document returned HTTP {response.status_code}, expected 200"
             )
+        content_type = response.headers.get("content-type", "").partition(";")[0].strip().lower()
+        if not _JSON_TYPE.fullmatch(content_type):
+            raise _refused("client metadata document must be served as JSON")
         body = b""
         async for chunk in response.aiter_raw():
             body += chunk

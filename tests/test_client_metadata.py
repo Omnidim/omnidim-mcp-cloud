@@ -80,13 +80,19 @@ def serve(
     /,
     *,
     cache_control: str | None = "max-age=300",
+    content_type: str | None = "application/json",
     **overrides: object,
 ) -> respx.Route:
-    headers = {"Cache-Control": cache_control} if cache_control else {}
+    sent = {"Cache-Control": cache_control, "Content-Type": content_type}
+    headers = {name: value for name, value in sent.items() if value}
     content = json.dumps(document(client_id, **overrides)) if body is None else body
     return web.get(host=PUBLIC, path=httpx.URL(client_id).path).mock(
         return_value=Response(200, content=content, headers=headers)
     )
+
+
+def json_response(chunks: AsyncIterator[bytes]) -> Response:
+    return Response(200, content=chunks, headers={"Content-Type": "application/json"})
 
 
 async def authorize(
@@ -184,6 +190,10 @@ async def test_fetch_dials_the_checked_address_and_verifies_the_client_host(
         ("https://APP.example.com/client.json", "normal form"),
         ("https://app.example.com/a/../client.json", "normal form"),
         ("https://app.example.com:port/client.json", "not a valid URL"),
+        ("https://claude.ai%2eexample.com/client.json", "letters, digits"),
+        ("https://claude.ai\\.example.com/client.json", "letters, digits"),
+        ("https://app_1.example.com/client.json", "letters, digits"),
+        ("https://[::1]/client.json", "letters, digits"),
         ("https://app.example.com/\0", "not a valid URL"),
         ("https://app.example.com/" + "a" * 500, "at most 512"),
     ],
@@ -221,7 +231,7 @@ async def test_hosts_resolving_to_a_non_public_address_are_refused(
     assert not web.calls
 
 
-@pytest.mark.parametrize("host", ["127.0.0.1", "169.254.169.254", "2130706433", "[::1]"])
+@pytest.mark.parametrize("host", ["127.0.0.1", "169.254.169.254", "2130706433"])
 async def test_address_literals_go_through_the_same_check(
     client: AsyncClient, web: respx.MockRouter, monkeypatch: pytest.MonkeyPatch, host: str
 ) -> None:
@@ -291,7 +301,7 @@ async def test_slow_document_is_refused(
 
     monkeypatch.setattr(client_metadata, "FETCH_SECONDS", 0.1)
     client_id = new_client_id()
-    serve(web, client_id).mock(return_value=Response(200, content=drip()))
+    serve(web, client_id).mock(return_value=json_response(drip()))
     assert_refused(await authorize(client, client_id), "could not be fetched")
 
 
@@ -306,6 +316,57 @@ async def test_document_of_5120_bytes_is_accepted_and_one_more_byte_is_not(
     assert (await authorize(client, client_id)).status_code == 302
 
 
+@pytest.mark.parametrize(
+    "content_type",
+    [
+        "application/json; charset=utf-8",
+        "Application/JSON",
+        "application/vnd.example+json",
+    ],
+)
+async def test_json_content_types_are_accepted(
+    client: AsyncClient, web: respx.MockRouter, content_type: str
+) -> None:
+    client_id = new_client_id()
+    serve(web, client_id, content_type=content_type)
+    assert (await authorize(client, client_id)).status_code == 302
+
+
+@pytest.mark.parametrize(
+    "content_type", [None, "text/html", "text/plain; note=application/json", "application/jsonp"]
+)
+async def test_other_content_types_are_refused(
+    client: AsyncClient, web: respx.MockRouter, content_type: str | None
+) -> None:
+    client_id = new_client_id()
+    serve(web, client_id, content_type=content_type)
+    assert_refused(await authorize(client, client_id), "must be served as JSON")
+
+
+async def test_proxy_settings_of_the_server_are_not_used(
+    web: respx.MockRouter, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    proxied = 0
+
+    async def proxy(_: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        nonlocal proxied
+        proxied += 1
+        writer.close()
+
+    async def this_machine(host: str) -> str:
+        return "127.0.0.1"
+
+    monkeypatch.setattr(client_metadata, "_public_address", this_machine)
+    web.stop()
+    async with await asyncio.start_server(proxy, "127.0.0.1", 0) as server:
+        port = server.sockets[0].getsockname()[1]
+        monkeypatch.setenv("HTTPS_PROXY", f"http://127.0.0.1:{port}")
+        monkeypatch.setenv("NO_PROXY", "")
+        with pytest.raises(httpx.HTTPError):
+            await client_metadata._fetch(httpx.URL(new_client_id()))
+    assert proxied == 0
+
+
 async def test_oversized_document_stops_the_download(
     client: AsyncClient, web: respx.MockRouter
 ) -> None:
@@ -318,7 +379,7 @@ async def test_oversized_document_stops_the_download(
             yield b" " * 1024
 
     client_id = new_client_id()
-    serve(web, client_id).mock(return_value=Response(200, content=twenty_kilobytes()))
+    serve(web, client_id).mock(return_value=json_response(twenty_kilobytes()))
     assert_refused(await authorize(client, client_id), "larger than 5120 bytes")
     assert sent == 6 * 1024
 
