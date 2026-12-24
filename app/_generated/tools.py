@@ -5058,7 +5058,7 @@ _TOOLS_JSON = r"""[
     },
     {
         "name": "listProviders",
-        "description": "List the LLM, speech-to-text or text-to-speech providers your organization can use, or all of them with their voices.\n\nSet `type` to pick what to do.\n\n`llm`: List LLM providers. Retrieve all available Large Language Model providers.\n\n`stt`: List STT providers. Retrieve all Speech-to-Text providers.\n\n`tts`: List TTS providers. Retrieve all Text-to-Speech providers.\n\n`all`: List all providers. Comprehensive response with services and voices in one payload.",
+        "description": "List the LLM, speech-to-text or text-to-speech providers your organization can use, or all of them with their voices. `phone_numbers` lists who you can import a phone number from, with the details each one needs.\n\nSet `type` to pick what to do.\n\n`llm`: List LLM providers. Retrieve all available Large Language Model providers.\n\n`stt`: List STT providers. Retrieve all Speech-to-Text providers.\n\n`tts`: List TTS providers. Retrieve all Text-to-Speech providers.\n\n`phone_numbers`: List phone number providers. Every provider you can import a number from, with the fields each one\nneeds, where to find them, and the setup to do first. Send those fields\nto `POST /phone_number/import` in an object with the provider's name.\n\n`all`: List all providers. Comprehensive response with services and voices in one payload.",
         "input_schema": {
             "type": "object",
             "properties": {
@@ -5068,9 +5068,10 @@ _TOOLS_JSON = r"""[
                         "llm",
                         "stt",
                         "tts",
+                        "phone_numbers",
                         "all"
                     ],
-                    "description": "What to do: llm, stt, tts, all."
+                    "description": "What to do: llm, stt, tts, phone_numbers, all."
                 }
             },
             "required": [
@@ -5113,6 +5114,17 @@ _TOOLS_JSON = r"""[
                 "operation": "listTTSProviders",
                 "method": "GET",
                 "path": "/providers/tts",
+                "path_params": [],
+                "query_params": [],
+                "header_params": [],
+                "inputs": [],
+                "required": [],
+                "sends_field": false
+            },
+            "phone_numbers": {
+                "operation": "listPhoneNumberProviders",
+                "method": "GET",
+                "path": "/providers/phone_numbers",
                 "path_params": [],
                 "query_params": [],
                 "header_params": [],
