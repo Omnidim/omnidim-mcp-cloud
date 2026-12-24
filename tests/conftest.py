@@ -1,5 +1,6 @@
 import json
 import os
+import secrets
 from collections.abc import AsyncIterator, Callable, Iterator
 
 import httpx
@@ -30,7 +31,10 @@ async def app() -> AsyncIterator[FastAPI]:
 @pytest.fixture
 async def client(app: FastAPI) -> AsyncIterator[AsyncClient]:
     transport = ASGITransport(app=app)
-    async with AsyncClient(transport=transport, base_url="http://testserver") as ac:
+    own_address = {"X-Real-IP": f"test-{secrets.token_hex(8)}"}
+    async with AsyncClient(
+        transport=transport, base_url="http://testserver", headers=own_address
+    ) as ac:
         yield ac
 
 

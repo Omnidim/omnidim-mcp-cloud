@@ -1,8 +1,10 @@
 from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import DBAPIError
 
 OAUTH_ROUTES = frozenset({"/register"})
+CHARACTER_NOT_IN_REPERTOIRE = "22021"
 
 
 def _classify(field_path: tuple[str | int, ...]) -> str:
@@ -31,4 +33,16 @@ def install_oauth_error_handler(app: FastAPI) -> None:
         return JSONResponse(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             content={"detail": exc.errors()},
+        )
+
+    @app.exception_handler(DBAPIError)
+    async def handle_unstorable_text(request: Request, exc: DBAPIError) -> JSONResponse:
+        if getattr(exc.orig, "sqlstate", None) != CHARACTER_NOT_IN_REPERTOIRE:
+            raise exc
+        return JSONResponse(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            content={
+                "error": "invalid_request",
+                "error_description": "request contains a NUL character",
+            },
         )

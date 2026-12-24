@@ -81,6 +81,10 @@ _UNUSED_EXPIRED_CODES = text(
     "DELETE FROM oauth_authorization_code WHERE expires_at < :cutoff AND consumed_at IS NULL"
 )
 
+_OLD_AUTHORIZE_ATTEMPTS = text(
+    "DELETE FROM oauth_authorize_attempts WHERE window_started_at < :cutoff"
+)
+
 
 @dataclass(frozen=True)
 class Purged:
@@ -89,6 +93,7 @@ class Purged:
     refresh_tokens: int
     authorization_requests: int
     authorization_codes: int
+    authorize_attempts: int
 
 
 async def _deleted(session: AsyncSession, statement: TextClause, now: datetime) -> int:
@@ -124,6 +129,7 @@ async def purge_expired(session: AsyncSession, now: datetime) -> Purged:
         refresh_tokens=await _deleted(session, _REFRESH_TOKENS_OF_DEAD_GRANTS, now),
         authorization_requests=await _deleted(session, _EXPIRED_AUTHORIZATION_REQUESTS, now),
         authorization_codes=await _deleted(session, _UNUSED_EXPIRED_CODES, now),
+        authorize_attempts=await _deleted(session, _OLD_AUTHORIZE_ATTEMPTS, now),
     )
     await session.commit()
     return purged

@@ -2,7 +2,14 @@ from enum import StrEnum
 from typing import Annotated, Final, Literal
 from urllib.parse import urlparse
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
 
 GrantType = Literal["authorization_code", "refresh_token"]
 ResponseType = Literal["code"]
@@ -15,7 +22,7 @@ class AuthMethod(StrEnum):
     NONE = "none"
 
 
-def _is_allowed_redirect(uri: str) -> bool:
+def is_allowed_redirect(uri: str) -> bool:
     parsed = urlparse(uri)
     if parsed.fragment:
         return False
@@ -28,6 +35,42 @@ def _is_allowed_redirect(uri: str) -> bool:
     if parsed.scheme == "http":
         return parsed.hostname in {"localhost", "127.0.0.1", "::1"}
     return False
+
+
+class ClientMetadataDocument(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    client_id: str
+    client_name: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)
+    ]
+    redirect_uris: list[str]
+    token_endpoint_auth_method: str = AuthMethod.NONE
+    token_endpoint_auth_methods_supported: list[str] = []
+    client_secret: None = None
+    client_secret_expires_at: None = None
+
+    @field_validator("client_name")
+    @classmethod
+    def _reject_invisible_characters(cls, value: str) -> str:
+        if not value.isprintable():
+            raise ValueError("must not contain control or invisible characters")
+        return value
+
+    @field_validator("redirect_uris")
+    @classmethod
+    def _keep_allowed_redirects(cls, value: list[str]) -> list[str]:
+        allowed = [uri for uri in value if is_allowed_redirect(uri)]
+        if not allowed:
+            raise ValueError("must list at least one https or loopback http address")
+        return allowed
+
+    @model_validator(mode="after")
+    def _require_public_client(self) -> "ClientMetadataDocument":
+        offered = {self.token_endpoint_auth_method, *self.token_endpoint_auth_methods_supported}
+        if AuthMethod.NONE not in offered:
+            raise ValueError("token_endpoint_auth_method must be 'none'")
+        return self
 
 
 class ClientRegistrationRequest(BaseModel):
@@ -47,7 +90,7 @@ class ClientRegistrationRequest(BaseModel):
     @classmethod
     def _validate_redirect_uris(cls, value: list[str]) -> list[str]:
         for uri in value:
-            if not _is_allowed_redirect(uri):
+            if not is_allowed_redirect(uri):
                 raise ValueError(f"redirect_uri must use https or be loopback http: {uri}")
         return value
 
