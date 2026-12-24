@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import secrets
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -18,6 +19,9 @@ log = structlog.get_logger()
 REQUEST_TTL: Final = timedelta(minutes=10)
 PKCE_MIN_LEN: Final = 43
 PKCE_MAX_LEN: Final = 128
+_LOOPBACK_PORT: Final = re.compile(
+    r"^(http://(?:localhost|127\.0\.0\.1|\[::1\])):[0-9]{1,5}(?=[/?]|\Z)"
+)
 
 
 class AuthorizeError(Exception):
@@ -49,13 +53,29 @@ def _generate_request_id() -> str:
     return secrets.token_urlsafe(32)
 
 
+def is_url_client(client_id: str) -> bool:
+    return "://" in client_id
+
+
+def _without_loopback_port(uri: str) -> str:
+    return _LOOPBACK_PORT.sub(r"\1", uri)
+
+
+def _is_registered_redirect(client: OAuthClient, redirect_uri: str) -> bool:
+    if redirect_uri in client.redirect_uris:
+        return True
+    return is_url_client(client.client_id) and _without_loopback_port(redirect_uri) in map(
+        _without_loopback_port, client.redirect_uris
+    )
+
+
 async def _registered_client(session: AsyncSession, params: AuthorizeParams) -> OAuthClient:
     client = (
         await session.execute(select(OAuthClient).where(OAuthClient.client_id == params.client_id))
     ).scalar_one_or_none()
     if client is None:
         raise AuthorizeError("invalid_client", "unknown client_id")
-    if params.redirect_uri not in client.redirect_uris:
+    if not _is_registered_redirect(client, params.redirect_uri):
         raise AuthorizeError("invalid_request", "redirect_uri does not match a registered value")
     return client
 

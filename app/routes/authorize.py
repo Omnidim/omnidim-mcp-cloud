@@ -10,7 +10,9 @@ from app.services.authorize import (
     AuthorizeError,
     AuthorizeParams,
     begin_authorization,
+    is_url_client,
 )
+from app.services.client_metadata import refresh_url_client
 
 router = APIRouter(tags=["oauth"])
 
@@ -40,14 +42,14 @@ async def authorize(
     )
 
     try:
+        if is_url_client(client_id):
+            await refresh_url_client(factory, client_id)
         async with factory() as session:
             issued = await begin_authorization(
                 session, params, dashboard_base_url=settings.dashboard_base_url
             )
             await session.commit()
     except AuthorizeError as exc:
-        # Never redirect before consent: any caller can register a redirect URI
-        # through DCR, so none is trusted for an automatic redirect (RFC 9700 4.11.2).
         return JSONResponse(
             status_code=status.HTTP_400_BAD_REQUEST,
             content={"error": exc.code, "error_description": exc.description},

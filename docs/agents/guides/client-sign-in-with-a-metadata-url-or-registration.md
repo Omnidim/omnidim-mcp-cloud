@@ -1,0 +1,58 @@
+# How an MCP client identifies itself at sign-in
+
+> **Read this when:** An AI app cannot start sign-in ("unknown client_id", "client metadata document ...", "redirect_uri does not match"), someone asks about CIMD, Client ID Metadata Documents, dynamic client registration (DCR) or the app name on the consent page, or you change `app/services/client_metadata.py`, `app/services/authorize.py` or `/register`.
+
+A client names itself in one of two ways. Both end as a row in `oauth_client`, so consent, `/token`, refresh, revocation and `/mcp` treat them the same.
+
+| | Metadata URL (CIMD) | Registration (DCR) |
+|---|---|---|
+| `client_id` | an HTTPS URL the client owns | a random string from `POST /register` |
+| Who uses it | Claude, Claude Code, ChatGPT, VS Code | clients without a metadata document |
+| Name and redirect addresses | read from the document at that URL | sent to `/register` |
+| Redirect check | exact match, except the port of a loopback address | exact match |
+| Name on the consent page | `Claude Code (claude.ai)` | the registered name |
+
+A `client_id` that contains `://` is a metadata URL. Clients choose this way when `/.well-known/oauth-authorization-server` has `"client_id_metadata_document_supported": true` and lists `none` in `token_endpoint_auth_methods_supported`.
+
+## What happens on `/authorize` with a metadata URL
+
+1. If the saved row is still inside its cache time, no request goes out.
+2. The URL must start with `https://`, be at most 512 characters, be in its normal form, and have a path. A user, a port or a fragment is refused.
+3. The host is resolved to IPv4. Every address must be public, or the sign-in is refused. The request goes to the address that was checked, and the certificate is verified against the host name.
+4. The whole fetch has 5 seconds and 5120 bytes. Only HTTP 200 counts, and redirects are not followed.
+5. The document must be JSON with a `client_id` equal to the URL, a `client_name` of 1 to 100 visible characters, and at least one redirect address that is https or loopback http. It must not hold a `client_secret`. It must allow `none` in `token_endpoint_auth_method` or `token_endpoint_auth_methods_supported`.
+6. The name and redirect addresses are saved in `oauth_client`. `metadata_json.metadata_expires_at` holds the end of the cache time.
+
+Any failure answers 400 with `{"error": "invalid_client", "error_description": "<what is wrong>"}` and never redirects. A redirect address that is not in the document answers `invalid_request`.
+
+**Cache time** is the document's `Cache-Control: max-age`, at most 1 hour. Without a `max-age`, or with `no-store`, `no-cache` or `private`, the document is read on every sign-in. A failure is never saved, and an expired copy is never used in its place.
+
+**Existing sign-ins** do not depend on the document. `/token` and `/mcp` use the saved row, so a client whose document goes offline keeps its tokens and only new sign-ins fail.
+
+## Check it
+
+```bash
+curl -s https://mcp.omnidim.io/.well-known/oauth-authorization-server | grep -o '"client_id_metadata_document_supported":true'
+claude mcp add --transport http omnidim https://mcp.omnidim.io/mcp
+claude mcp login omnidim
+```
+
+The sign-in address Claude Code opens has `client_id=https%3A%2F%2Fclaude.ai%2Foauth%2Fclaude-code-client-metadata`. The log has `client_metadata_document_fetched`, or `client_metadata_document_refused` with the `reason`.
+
+## Turn it off
+
+Remove `client_id_metadata_document_supported` from `app/routes/wellknown.py`. Clients go back to registration once their copy of the metadata expires (1 hour). Tokens already issued keep working. Leave migration `0007_client_id_url_length` in place: its downgrade fails while a `client_id` longer than 64 characters exists.
+
+## Decisions
+
+- 2026-12-24: The internal consent endpoint returns the host inside `client_name`, so a consent page that shows only the name shows the host too. Anyone can write "Claude" in a document, but not host it on claude.ai. The saved name has no host, so connection lists group as before.
+- 2026-12-24: The saved copy lives in Postgres, not in memory, because app servers are stateless.
+- 2026-12-24: IPv4 only. IPv6 has several forms that embed a private IPv4 address, and every known client document is on IPv4. A host with only IPv6 is refused.
+- 2026-12-24: The first resolved address is used, with no retry on the others. The user can start sign-in again.
+- 2026-12-24: Only port 443, so a `client_id` cannot be used to probe other ports.
+- 2026-12-24: "Does not resolve" and "resolves to a private address" give the same error, so the endpoint does not reveal internal names.
+- 2026-12-24: Any port matches for loopback redirects of metadata URL clients, because native apps pick a free port at each sign-in (RFC 8252 section 7.3). Registered clients keep the exact match, since they register the port they use.
+- 2026-12-24: A document that offers `none` beside `private_key_jwt` is accepted and used with `none`. ChatGPT's document is like this. PKCE protects the code.
+- 2026-12-24: Unknown fields, extra grant types and unusable redirect addresses in a document are ignored, because real documents describe the client for every server it talks to.
+- 2026-12-24: `/authorize` has no rate limit in this app, so each call with an uncached URL can cause one small outgoing request. The time, size, port and address limits bound it.
+- 2026-12-24: `/authorize` never redirects on an error, because any caller can choose a redirect address through registration or a document (RFC 9700 section 4.11.2).

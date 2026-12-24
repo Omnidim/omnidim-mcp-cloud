@@ -1,16 +1,18 @@
 from datetime import datetime
-from typing import Any
+from typing import Any, Final
 
 from sqlalchemy import JSON, CheckConstraint, DateTime, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, TimestampMixin
 
+CLIENT_ID_LENGTH: Final = 512
+
 
 class OAuthClient(Base, TimestampMixin):
     __tablename__ = "oauth_client"
 
-    client_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    client_id: Mapped[str] = mapped_column(String(CLIENT_ID_LENGTH), primary_key=True)
     client_secret_hash: Mapped[str | None] = mapped_column(Text, nullable=True)
     client_name: Mapped[str] = mapped_column(String(255), nullable=False)
     redirect_uris: Mapped[list[str]] = mapped_column(JSON, nullable=False)
@@ -33,7 +35,7 @@ class AuthorizationCode(Base, TimestampMixin):
 
     code_hash: Mapped[str] = mapped_column(Text, primary_key=True)
     client_id: Mapped[str] = mapped_column(
-        String(64), ForeignKey("oauth_client.client_id"), nullable=False, index=True
+        String(CLIENT_ID_LENGTH), ForeignKey("oauth_client.client_id"), nullable=False, index=True
     )
     odoo_user_id: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
     odoo_api_key_id: Mapped[int] = mapped_column(Integer, nullable=False)
@@ -58,7 +60,7 @@ class AuthorizationRequest(Base, TimestampMixin):
 
     request_id_hash: Mapped[str] = mapped_column(Text, primary_key=True)
     client_id: Mapped[str] = mapped_column(
-        String(64), ForeignKey("oauth_client.client_id"), nullable=False, index=True
+        String(CLIENT_ID_LENGTH), ForeignKey("oauth_client.client_id"), nullable=False, index=True
     )
     redirect_uri: Mapped[str] = mapped_column(Text, nullable=False)
     scope: Mapped[str] = mapped_column(Text, nullable=False)
@@ -77,7 +79,7 @@ class AccessToken(Base, TimestampMixin):
 
     token_hash: Mapped[str] = mapped_column(Text, primary_key=True)
     client_id: Mapped[str] = mapped_column(
-        String(64), ForeignKey("oauth_client.client_id"), nullable=False, index=True
+        String(CLIENT_ID_LENGTH), ForeignKey("oauth_client.client_id"), nullable=False, index=True
     )
     odoo_user_id: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
     odoo_api_key_id: Mapped[int] = mapped_column(Integer, nullable=False)
@@ -96,7 +98,7 @@ class RefreshToken(Base, TimestampMixin):
 
     token_hash: Mapped[str] = mapped_column(Text, primary_key=True)
     client_id: Mapped[str] = mapped_column(
-        String(64), ForeignKey("oauth_client.client_id"), nullable=False, index=True
+        String(CLIENT_ID_LENGTH), ForeignKey("oauth_client.client_id"), nullable=False, index=True
     )
     odoo_user_id: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
     grant_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)

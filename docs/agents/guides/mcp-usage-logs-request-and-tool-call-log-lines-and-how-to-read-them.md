@@ -17,7 +17,7 @@ query spans at most 31 days. The Grafana board is "MCP cloud" (`/d/mcp-overview`
 | `tool_upstream_5xx` | dispatcher | tool, status, body (first 500 chars of the API's error) |
 | `mcp_error` | `app/routes/mcp.py` | method, tool, code, message, read_only, ids |
 | `mcp_auth_failed`, `tool_call_denied` | `app/routes/mcp.py` | reason / tool |
-| OAuth: `oauth_client_registered`, `authorization_request_created`, `authorization_code_issued`, `tokens_issued`, `token_revoked`, `grant_replaced`, `authorization_request_denied` | `app/services/` | client_id, grant_id |
+| OAuth: `oauth_client_registered`, `client_metadata_document_fetched`, `client_metadata_document_refused` (with `reason`), `authorization_request_created`, `authorization_code_issued`, `tokens_issued`, `token_revoked`, `grant_replaced`, `authorization_request_denied` | `app/services/` | client_id, grant_id |
 | npm package telemetry: `install`, `session_start`, `session_end` (with `tools_called`), `session_crash`, `setup_*` | `app/routes/telemetry.py` | install_id, package_version, os, node |
 
 `tool_call` is not written for `readGuide` and the docs tools (`searchDocs`, `readDoc`); they write only `tool_result`.
