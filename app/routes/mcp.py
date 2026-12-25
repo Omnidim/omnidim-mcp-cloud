@@ -171,6 +171,10 @@ async def _serve(
     *,
     read_only: bool,
 ) -> Response:
+    if authorization is None and get_settings().public_tool_list:
+        public = await _answer_public(request, read_only=read_only)
+        if public is not None:
+            return public
     try:
         async with factory() as session:
             token: ResolvedToken = await resolve_bearer(session, authorization)
@@ -335,13 +339,17 @@ class Call:
 Handler = Callable[[Call], Awaitable[dict[str, Any]]]
 
 
-async def _initialize(call: Call) -> dict[str, Any]:
+def _hello(instructions: str) -> dict[str, Any]:
     return {
         "protocolVersion": PROTOCOL_VERSION,
         "serverInfo": server_info(),
         "capabilities": _CAPABILITIES,
-        "instructions": call.instructions,
+        "instructions": instructions,
     }
+
+
+async def _initialize(call: Call) -> dict[str, Any]:
+    return _hello(call.instructions)
 
 
 async def _discover(call: Call) -> dict[str, Any]:
@@ -485,6 +493,49 @@ _HANDLERS: dict[str, Handler] = {
     "skills/list": _list_skills,
     "skills/get": _get_skill,
 }
+
+
+def _public_resource(params: dict[str, Any]) -> dict[str, Any]:
+    uri = params.get("uri")
+    resource = read_resource(uri) if isinstance(uri, str) else None
+    if resource is None:
+        raise RpcError(-32602, "unknown resource")
+    return resource
+
+
+PublicAnswer = Callable[[dict[str, Any], bool], dict[str, Any]]
+PUBLIC_ANSWERS: Final[dict[str, PublicAnswer]] = {
+    "initialize": lambda params, read_only: _hello(INSTRUCTIONS),
+    "ping": lambda params, read_only: {},
+    "tools/list": lambda params, read_only: {"tools": _tools_for_listing(read_only)},
+    "prompts/list": lambda params, read_only: {"prompts": prompts_for_listing()},
+    "resources/list": lambda params, read_only: {"resources": resources_for_listing()},
+    "resources/templates/list": lambda params, read_only: {"resourceTemplates": []},
+    "resources/read": lambda params, read_only: _public_resource(params),
+}
+
+
+async def _answer_public(request: Request, *, read_only: bool) -> Response | None:
+    try:
+        body = await request.json()
+    except ValueError:
+        return None
+    method = body.get("method") if isinstance(body, dict) else None
+    if method == "notifications/initialized":
+        return Response(status_code=202)
+    answer = PUBLIC_ANSWERS.get(method) if isinstance(method, str) else None
+    if answer is None:
+        return None
+    req_id, params = body.get("id"), body.get("params") or {}
+    if not isinstance(params, dict):
+        return JSONResponse(content=_error(req_id, -32602, "params must be an object"))
+    if _requested_version(params) is not None:
+        return None
+    log.info("mcp_public_request", method=method, read_only=read_only)
+    try:
+        return JSONResponse(content=_result(req_id, answer(params, read_only)))
+    except RpcError as exc:
+        return _rpc_failure(req_id, exc, not_found_status=400)
 
 
 async def _call(method: str, call: Call) -> dict[str, Any]:
