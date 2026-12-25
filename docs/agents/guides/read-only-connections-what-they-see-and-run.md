@@ -5,8 +5,13 @@
 
 ## What it does
 
-A connection holds one scope: `omnidim:all` or `omnidim:read`. The upstream API key is a full
-key, so this server is the only thing that makes a connection read only.
+A connection holds one scope: `omnidim:all` or `omnidim:read`. Two things keep an `omnidim:read`
+connection read only:
+
+- This server allows only the tools and fields below.
+- The API refuses a change made with the connection's upstream key, because consent makes that
+  key read only too. A connection approved before 2026-12-25 keeps its full access key until the
+  person connects again, so for those this server is the only guard.
 
 | App asks for | Consent offers | Person can grant |
 |---|---|---|
@@ -59,6 +64,8 @@ and a request for `omnidim:read` gets `invalid_scope`, so apps behave as before.
 
 ## Decisions
 
+- 2026-12-25: a read only connection gets a read only upstream key, so a missed tool or field here
+  cannot change an account. If consent cannot get such a key, it refuses the connection.
 - 2026-12-23: `scopes_supported` lists `omnidim:all` first and `omnidim:read` second. Clients that
   get no `scope` in the 401 challenge ask for every listed scope, so a request for both counts
   as a full request.
