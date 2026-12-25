@@ -6,6 +6,7 @@ from app.tool_hints import (
     ALWAYS_LOADED,
     CALLER_TEXT_NOTE,
     CONTACTS_AGREED_NOTE,
+    KEYS_STAY_OUT_NOTE,
     NOTED_TOOLS,
 )
 
@@ -46,6 +47,10 @@ def test_only_the_bulk_list_tools_ask_if_the_contacts_agreed() -> None:
         "addBulkCallContacts",
         "addWhatsappCampaignContacts",
     }
+
+
+def test_the_custom_api_tools_send_the_user_to_the_dashboard_for_keys() -> None:
+    assert _told(KEYS_STAY_OUT_NOTE) == {"createCustomApiIntegration", "agentIntegrationActions"}
 
 
 def test_every_hinted_tool_is_served_so_a_rename_fails_here() -> None:
