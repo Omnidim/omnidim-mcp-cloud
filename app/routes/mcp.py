@@ -456,14 +456,23 @@ async def _list_resource_templates(call: Call) -> dict[str, Any]:
     return {"resourceTemplates": []}
 
 
-async def _read_resource(call: Call) -> dict[str, Any]:
-    uri = call.params.get("uri")
+def _resource_uri(params: dict[str, Any]) -> str:
+    uri = params.get("uri")
     if not isinstance(uri, str):
         raise RpcError(-32602, "resources/read requires uri (str)")
+    return uri
+
+
+def _unknown_resource(uri: str) -> RpcError:
+    return RpcError(-32602, f"unknown resource: {uri}")
+
+
+async def _read_resource(call: Call) -> dict[str, Any]:
+    uri = _resource_uri(call.params)
     skill_file = read_skill_file(uri, read_only=call.sees_read_only) if call.modern else None
     resource = read_resource(uri) or skill_file
     if resource is None:
-        raise RpcError(-32602, f"unknown resource: {uri}")
+        raise _unknown_resource(uri)
     return resource
 
 
@@ -496,10 +505,10 @@ _HANDLERS: dict[str, Handler] = {
 
 
 def _public_resource(params: dict[str, Any]) -> dict[str, Any]:
-    uri = params.get("uri")
-    resource = read_resource(uri) if isinstance(uri, str) else None
+    uri = _resource_uri(params)
+    resource = read_resource(uri)
     if resource is None:
-        raise RpcError(-32602, "unknown resource")
+        raise _unknown_resource(uri)
     return resource
 
 
@@ -516,22 +525,43 @@ PUBLIC_ANSWERS: Final[dict[str, PublicAnswer]] = {
 
 
 async def _answer_public(request: Request, *, read_only: bool) -> Response | None:
+    if request.headers.get("mcp-protocol-version") == MODERN_VERSION:
+        return None
     try:
-        body = await request.json()
-    except ValueError:
+        return _public_reply(await request.json(), read_only=read_only)
+    except (ValueError, RecursionError):
         return None
-    method = body.get("method") if isinstance(body, dict) else None
-    if method == "notifications/initialized":
-        return Response(status_code=202)
-    answer = PUBLIC_ANSWERS.get(method) if isinstance(method, str) else None
+
+
+def _public_reply(body: object, *, read_only: bool) -> Response | None:
+    if not isinstance(body, dict) or not isinstance(body.get("method"), str):
+        return None
+    method, req_id, params = body["method"], body.get("id"), body.get("params") or {}
+    ready = method == "notifications/initialized" and req_id is None
+    answer = PUBLIC_ANSWERS.get(method)
+    if answer is None and not ready:
+        return None
+    if isinstance(params, dict) and _requested_version(params) is not None:
+        return None
+    client_app, client_version = _client_app(method, params if isinstance(params, dict) else {})
+    reply = _public_response(answer, req_id, params, read_only)
+    log.info(
+        "mcp_public_request",
+        method=method,
+        read_only=read_only,
+        client_app=client_app,
+        client_version=client_version,
+    )
+    return reply
+
+
+def _public_response(
+    answer: PublicAnswer | None, req_id: object, params: object, read_only: bool
+) -> Response:
     if answer is None:
-        return None
-    req_id, params = body.get("id"), body.get("params") or {}
+        return Response(status_code=202)
     if not isinstance(params, dict):
         return JSONResponse(content=_error(req_id, -32602, "params must be an object"))
-    if _requested_version(params) is not None:
-        return None
-    log.info("mcp_public_request", method=method, read_only=read_only)
     try:
         return JSONResponse(content=_result(req_id, answer(params, read_only)))
     except RpcError as exc:

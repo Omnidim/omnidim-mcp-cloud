@@ -14,7 +14,8 @@ the tools. Operator tools are never listed.
 |---|---|
 | `initialize`, `ping`, a list, `resources/read` | 200, the same for everyone |
 | `tools/call`, the docs tools included | 401 with the sign-in challenge |
-| Any request in the newest protocol (2026-07-28) | 401 with the sign-in challenge |
+| Any request in the newest protocol (2026-07-28), in the body or the header | 401 with the sign-in challenge |
+| A body it cannot read or answer | 401 with the sign-in challenge |
 
 A token that is wrong, expired or revoked gets 401 on every method, so the app refreshes it.
 
@@ -24,8 +25,9 @@ method whose reply is the same for everyone.
 
 ## Verify
 
-`uv run pytest tests/test_public_tool_list.py`. In prod, each answer logs `mcp_public_request`
-with the method. It carries no person or app, and `mcp_request` does not count it.
+`uv run pytest tests/test_public_tool_list.py`. In prod, each answer logs `mcp_public_request` with
+`method`, `read_only`, `client_app` and `client_version`. The app names itself in `initialize` only.
+`mcp_request` counts signed-in requests and leaves these out.
 
 ## Turning it on and off
 
@@ -34,9 +36,10 @@ to put the lists back behind sign-in.
 
 ## Decisions
 
-- 2026-12-25: the newest protocol signs in first. Claude, Claude Code and ChatGPT use it, and its
-  401 is what makes them show the sign-in page when a person adds the server.
+- 2026-12-25: the newest protocol signs in first. Its 401 is what makes
+  an app show the sign-in page when a person adds the server.
 - 2026-12-25: `initialize` is open. Scanners stop when it answers 401 and never ask for the tools.
-  An app on the older protocol, such as Cursor, connects first and signs in at its first tool.
+  An app on the older protocol may connect first and ask for sign-in at its first tool. Before you
+  turn this on, try it in each app that people use.
 - 2026-12-25: the sign-in server's metadata lists `protected_resources` (RFC 9728 section 4) with
-  the one resource its tokens open. The REST API is not in it, because it takes API keys.
+  the one resource its tokens open. The REST API is not in it, because it takes API keys. The switch does not change this field.
