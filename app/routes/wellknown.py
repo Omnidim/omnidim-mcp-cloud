@@ -36,6 +36,7 @@ async def authorization_server_metadata(
         "introspection_endpoint_auth_methods_supported": auth_methods,
         "code_challenge_methods_supported": ["S256"],
         "scopes_supported": offered_scopes(settings.publish_read_scope),
+        "protected_resources": [base],
         "authorization_response_iss_parameter_supported": True,
         "service_documentation": "https://docs.omnidim.io/docs/get-started/authentication",
     }

@@ -28,8 +28,9 @@ class Settings(BaseSettings):
 
     openai_apps_challenge: str = ""
     publish_read_scope: bool = False
+    public_tool_list: bool = False
 
-    @field_validator("publish_read_scope", mode="before")
+    @field_validator("publish_read_scope", "public_tool_list", mode="before")
     @classmethod
     def _blank_is_off(cls, value: object) -> object:
         return value.strip() or False if isinstance(value, str) else value

@@ -124,3 +124,9 @@ async def test_canvas_resource_is_an_mcp_app(client: AsyncClient) -> None:
     assert "ui/initialize" in content["text"]
     assert "const editArgs = " in content["text"]
     assert "if (event.source !== window.parent) return;" in content["text"]
+
+
+def test_the_canvas_tells_the_app_it_supports_light_and_dark() -> None:
+    page = (Path(__file__).parent.parent / "app" / "views" / "workflow_canvas.html").read_text()
+
+    assert '<meta name="color-scheme" content="light dark">' in page

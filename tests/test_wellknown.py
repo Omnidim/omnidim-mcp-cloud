@@ -90,3 +90,10 @@ async def test_server_card_carries_an_icon_this_server_serves(client: AsyncClien
     icon = await client.get(f"/{path}")
     assert icon.status_code == 200
     assert icon.headers["content-type"] == "image/png"
+
+
+async def test_the_sign_in_server_names_the_resource_its_tokens_open(client: AsyncClient) -> None:
+    server = (await client.get("/.well-known/oauth-authorization-server")).json()
+    resource = (await client.get("/.well-known/oauth-protected-resource")).json()
+
+    assert server["protected_resources"] == [resource["resource"]]
