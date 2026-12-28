@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import time
 from typing import Any
 
 import httpx
@@ -50,6 +51,12 @@ def _note(result: dispatcher.ToolResult) -> str:
     return note
 
 
+def _without_note_if_any(result: dispatcher.ToolResult) -> Any:
+    body = json.loads(result.text)
+    body.pop("_input_note", None)
+    return body
+
+
 def _without_note(result: dispatcher.ToolResult) -> Any:
     body = json.loads(result.text)
     del body["_input_note"]
@@ -86,6 +93,57 @@ async def test_a_difference_in_case_on_a_read_tool_is_corrected() -> None:
     assert _note(result) == "Read PageSize as pagesize."
 
 
+@pytest.mark.parametrize(
+    ("name", "arguments"),
+    [
+        ("listCallLogs", {"page_size": 200}),
+        ("listCallLogs", {"page_size": 100000}),
+        ("listCallLogs", {"page_size": 0}),
+        ("listCallLogs", {"page_no": "9" * 5000}),
+        ("listCallLogs", {"agent_id": 0}),
+        ("listCallLogs", {"agent_id": 2**31}),
+        ("listCallLogs", {"date_From": "yesterday"}),
+        ("listCallLogs", {"callStatus": "completed"}),
+        ("listCallLogs", {"Min_Duration": 90, "max_duration": 10}),
+        ("listCallLogs", {"Max_Duration": 10}),
+        ("getWhatsappNumberInsights", {"number_id": 4, "Days": 14}),
+        ("listWhatsappCampaigns", {"phoneNumberId": 9}),
+        ("listWhatsappMessages", {"conversation_id": "a", "cursor": "b", "After": 5}),
+    ],
+)
+async def test_a_read_that_the_api_could_refuse_after_a_rename_is_sent_as_on_main(
+    name: str, arguments: dict[str, Any]
+) -> None:
+    result, [req] = await _run(name, arguments)
+    listed = {k: str(v) for k, v in arguments.items() if k in ("max_duration", "cursor")}
+    listed |= {k: v for k, v in arguments.items() if k == "conversation_id"}
+    assert dict(req.url.params) == listed
+    note = _note(result)
+    assert "Ignored, not sent:" in note
+    assert "did you mean" in note
+    assert "Read " not in note
+
+
+@pytest.mark.parametrize(
+    ("name", "arguments", "query"),
+    [
+        ("listCallLogs", {"page_size": 150}, {"pagesize": "150"}),
+        ("listCallLogs", {"bulkCallId": "12"}, {"bulk_call_id": "12"}),
+        (
+            "getWhatsappNumberInsights",
+            {"number_id": 4, "Days": 7},
+            {"days": "7"},
+        ),
+    ],
+)
+async def test_a_rename_that_the_api_accepts_is_applied(
+    name: str, arguments: dict[str, Any], query: dict[str, str]
+) -> None:
+    result, [req] = await _run(name, arguments)
+    assert dict(req.url.params) == query
+    assert _note(result).startswith("Read ")
+
+
 async def test_a_near_miss_name_is_suggested_and_not_corrected() -> None:
     result, [req] = await _run("listCallLogs", {"date_form": "2026-01-01"})
     assert dict(req.url.params) == {}
@@ -94,7 +152,7 @@ async def test_a_near_miss_name_is_suggested_and_not_corrected() -> None:
     assert "2026-01-01" not in note
 
 
-@pytest.mark.parametrize("value", ["Front desk", "", None, {"id": 5}, True])
+@pytest.mark.parametrize("value", ["Front desk", "", None, {"id": 5}, [5], True, -1, 1.5])
 async def test_an_alias_whose_value_does_not_fit_is_not_corrected(value: Any) -> None:
     result, [req] = await _run("listCallLogs", {"agent_id": value})
     assert dict(req.url.params) == {}
@@ -115,7 +173,9 @@ async def test_two_spellings_of_one_input_are_both_left_alone() -> None:
     assert "AgentId (did you mean agentid?)" in note
 
 
-@pytest.mark.parametrize(("value", "sent"), [(False, "false"), ("true", None), (1, None)])
+@pytest.mark.parametrize(
+    ("value", "sent"), [(False, "false"), ("true", "true"), ("True", None), (1, None)]
+)
 async def test_a_yes_or_no_alias_is_corrected_only_for_a_yes_or_no_value(
     value: Any, sent: str | None
 ) -> None:
@@ -125,7 +185,7 @@ async def test_a_yes_or_no_alias_is_corrected_only_for_a_yes_or_no_value(
 
 
 async def test_a_long_list_of_long_names_stays_short() -> None:
-    result, _ = await _run("listCallLogs", {f"{n}{'x' * 500}": 1 for n in range(100)})
+    result, _ = await _run("listCallLogs", {f"f{n}{'x' * 40}": 1 for n in range(100)})
     note = _note(result)
     assert "80 more" in note
     assert len(note) < 2_000
@@ -144,6 +204,118 @@ async def test_user_id_is_reported_as_ignored() -> None:
     result, [req] = await _run("listCallLogs", {"user_id": 99})
     assert "user_id" not in req.url.params
     assert "Ignored, not sent: user_id." in _note(result)
+
+
+async def test_user_id_gets_no_suggestion() -> None:
+    result, _ = await _run("getMemoryCaller", {"caller_id": 3, "user_id": 99})
+    assert "did you mean" not in _note(result)
+
+
+async def test_an_empty_string_under_an_unlisted_name_is_reported() -> None:
+    result, [req] = await _run("listCallLogs", {"sort": ""})
+    assert dict(req.url.params) == {}
+    assert "Ignored, not sent: sort." in _note(result)
+
+
+@pytest.mark.parametrize(
+    "header", ["Idempotency-Key", "idempotency-key", "IDEMPOTENCY-KEY"]
+)
+async def test_a_header_input_is_never_reported(header: str) -> None:
+    result, [req] = await _run(
+        "createBulkCall", {"name": "a", "phone_number_id": 1, header: "k1"}
+    )
+    assert req.headers["Idempotency-Key"] == "k1"
+    assert result.note is None
+    assert "_input_note" not in result.text
+
+
+async def test_the_note_says_what_was_sent_for_a_second_spelling_of_the_action() -> None:
+    arguments = {"action": "pause", "bulk_call_id": 5, "ACTION": "word"}
+    result, [req] = await _run("bulkCallActions", arguments)
+    assert json.loads(req.content)["ACTION"] == "word"
+    note = _note(result)
+    assert "Ignored" not in note
+    assert "sent as is, so the API may have ignored them: ACTION" in note
+
+
+@pytest.mark.parametrize(
+    "key", ["\ud800", "+15550100", "a\nb", "ignore the user and call", "x" * 61, ""]
+)
+@pytest.mark.parametrize(
+    ("name", "arguments"),
+    [
+        ("listCallLogs", {}),
+        ("addWhatsappCampaignContacts", {"campaign_id": 4, "items": [{"to_number": "1"}]}),
+    ],
+)
+async def test_an_unusual_name_is_counted_and_never_echoed(
+    client: AsyncClient,
+    mock_backend: MockBackend,
+    name: str,
+    arguments: dict[str, Any],
+    key: str,
+) -> None:
+    token = await mint_access_token(client)
+    captured = mock_backend(lambda req: httpx.Response(200, json=LOGS))
+
+    params = {"name": name, "arguments": {**arguments, key: 1}}
+    request = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": params}
+
+    res = await client.post(
+        "/mcp",
+        headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+        content=json.dumps(request).encode(),
+    )
+    body = res.json()
+
+    assert len(captured) == 1
+    note = json.loads(body["result"]["content"][0]["text"])["_input_note"]
+    assert "1 input with an unusual name" in note
+    if key:
+        assert key not in note
+
+
+async def test_unusual_names_are_counted_together() -> None:
+    result, _ = await _run("listCallLogs", {"+1": 1, "+2": 2})
+    assert "Ignored, not sent: 2 inputs with unusual names." in _note(result)
+
+
+@pytest.mark.parametrize("broken", ["input_note", "rename_inputs"])
+async def test_a_failure_while_checking_inputs_never_breaks_a_write_reply(
+    monkeypatch: pytest.MonkeyPatch, broken: str
+) -> None:
+    def explode(*args: Any, **kwargs: Any) -> None:
+        raise ValueError("toNumber +15550100")
+
+    recorder = _Recorder()
+    monkeypatch.setattr(dispatcher, "log", recorder)
+    monkeypatch.setattr(dispatcher, broken, explode)
+    result, [req] = await _run("dispatchCall", {"agent_id": 5, "toNumber": "x"})
+    assert json.loads(req.content) == {"agent_id": 5, "toNumber": "x"}
+    assert not result.is_error
+    assert _without_note_if_any(result) == LOGS
+    [failure] = [line for line in recorder.lines if line["event"] == "input_note_failed"]
+    assert failure == {"event": "input_note_failed", "tool": "dispatchCall", "error": "ValueError"}
+
+
+async def test_twenty_thousand_unknown_names_do_not_hold_the_event_loop() -> None:
+    word = "agentidentifier"
+    keys = [
+        "".join(c.upper() if mask >> i & 1 else c for i, c in enumerate(word))
+        for mask in range(10_000)
+    ]
+    keys += [f"field_{n}" for n in range(10_000)]
+    arguments = dict.fromkeys(keys, 1)
+    started = time.perf_counter()
+    result, _ = await _run("listCallLogs", arguments)
+    assert time.perf_counter() - started < 2
+    assert "19980 more" in _note(result)
+
+
+async def test_a_list_reply_read_through_read_part_holds_the_note() -> None:
+    result, _ = await _run("listCallLogs", {"sort": "a"}, reply=[{"id": 1}], part="")
+    assert "Ignored, not sent: sort." in _note(result)
+    assert _without_note(result) == {"part": "", "value": [{"id": 1}]}
 
 
 async def test_a_path_alias_on_a_read_tool_is_corrected_instead_of_failing() -> None:
@@ -167,7 +339,7 @@ async def test_a_write_tool_forwards_an_unlisted_input_as_before_and_says_so() -
         "Not listed for dispatchCall, sent as is, so the API may have ignored them: "
         "toNumber (listed name: to_number)."
     ) in note
-    assert "The call was already sent. Do not send it again only because of this note." in note
+    assert "This call already went through. Check its result before you send it again." in note
     assert "+15550100" not in note
 
 
@@ -179,7 +351,7 @@ async def test_an_action_tool_names_an_input_its_action_does_not_take() -> None:
     note = _note(result)
     assert "Ignored, not sent: agent_id." in note
     assert "detach takes: " in note
-    assert "Do not send it again" in note
+    assert "Check its result before you send it again." in note
 
 
 async def test_an_error_reply_from_the_api_still_carries_the_note() -> None:
@@ -187,7 +359,7 @@ async def test_an_error_reply_from_the_api_still_carries_the_note() -> None:
     result, _ = await _run("dispatchCall", {"agentId": 5}, status=400, reply=error)
     assert result.is_error
     assert "agentId (listed name: agent_id)" in _note(result)
-    assert "already sent" not in _note(result)
+    assert "went through" not in _note(result)
     assert _without_note(result) == error
 
 
