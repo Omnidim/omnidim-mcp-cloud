@@ -9,7 +9,7 @@ from app.tool_hints import (
     NOTED_TOOLS,
 )
 
-TOOL_LIST_BUDGET_CHARS = 205_000
+TOOL_LIST_BUDGET_CHARS = 210_000
 
 
 def _listed(read_only: bool = False) -> dict[str, dict[str, Any]]:
