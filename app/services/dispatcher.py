@@ -5,7 +5,7 @@ import json
 import re
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Final, Literal
 from urllib.parse import quote
 
@@ -20,6 +20,7 @@ from app.config import get_settings
 from app.procedures import EXTRA_TOOLS
 from app.read_grant import is_read_grant, read_view
 from app.services.bearer import ResolvedToken
+from app.services.input_notes import NOTE_KEY, CheckedInputs, Delivery, check_inputs
 
 log = structlog.get_logger()
 
@@ -95,6 +96,7 @@ class ToolResult:
     is_error: bool = False
     trimmed: Trimmed | None = None
     full_chars: int | None = None
+    note: str | None = None
 
 
 _SENSITIVE_KEY_RE = re.compile(
@@ -792,6 +794,17 @@ def _refuse_before_sending(
     return None
 
 
+def _with_input_note(result: ToolResult, inputs: CheckedInputs, delivery: Delivery) -> ToolResult:
+    note = inputs.note(delivery)
+    if note is None:
+        return result
+    body = _decoded(result.text)
+    if not isinstance(body, dict):
+        return replace(result, note=note)
+    text = json.dumps({NOTE_KEY: note, **body}, indent=2, ensure_ascii=False)
+    return replace(result, text=text)
+
+
 async def dispatch_tool(
     *,
     name: str,
@@ -806,9 +819,10 @@ async def dispatch_tool(
     if not token.odoo_api_key_value:
         raise DispatchError(-32000, "missing upstream credential")
 
-    call = _build_call(tool, arguments, token)
+    inputs = check_inputs(tool, arguments)
+    call = _build_call(tool, inputs.arguments, token)
     if (refused := _refuse_before_sending(name, call, token, part)) is not None:
-        return refused
+        return _with_input_note(refused, inputs, "unsent")
 
     log.info(
         "tool_call",
@@ -831,7 +845,7 @@ async def dispatch_tool(
         result = _shape(tool, name, res, part, offset, read_grant)
         attempt.outcome = _status_outcome(res.status_code)
         attempt.trimmed, attempt.full_chars = result.trimmed, result.full_chars
-        return result
+        return _with_input_note(result, inputs, "failed" if result.is_error else "succeeded")
     finally:
         span = trace.get_current_span()
         span.set_attributes(
