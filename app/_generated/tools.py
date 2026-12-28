@@ -1896,6 +1896,40 @@ _TOOLS_JSON = r"""[
                         "null"
                     ],
                     "description": "Caller-memory pool id; `null` turns memory off."
+                },
+                "pre_call": {
+                    "type": [
+                        "object",
+                        "null"
+                    ],
+                    "description": "Looks up an incoming caller in your API before the agent speaks, to fill `{{variables}}` in its welcome and instructions. An update keeps keys you leave out; `null` removes it all. On Jump Starter, Growth and Reseller plans. See [Set up with code](/docs/agent/call-behavior/pre-call-api/set-up-with-code).",
+                    "properties": {
+                        "integration_id": {
+                            "type": "integer",
+                            "description": "A Custom API that finds a customer by phone number. Required to turn it on. Runs on every incoming call, so it must only read data."
+                        },
+                        "inputs": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "object"
+                            },
+                            "description": "What each API input gets: `{\"from\": \"caller\"}` (their number), `{\"from\": \"called\"}` or `{\"value\": \"text\"}`. Inputs named like a phone number get the caller's number anyway."
+                        },
+                        "variables": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            },
+                            "description": "Variable to reply path: `{\"name\": \"customer.name\"}` fills `{{name}}`. Skip it when the names match."
+                        },
+                        "unknown_caller_welcome": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "description": "Said instead of `welcome_message` when one of its variables has no value. Use no variables here."
+                        }
+                    }
                 }
             },
             "required": [
@@ -2007,6 +2041,11 @@ _TOOLS_JSON = r"""[
         "input_schema": {
             "type": "object",
             "properties": {
+                "Idempotency-Key": {
+                    "type": "string",
+                    "maxLength": 255,
+                    "description": "Your own unique key for this campaign, for example a fresh UUID.\nSend the same key when you retry. If the first request already\ncreated the campaign, you get that campaign back instead of a second\none, so nobody is called twice. The same key with a different request\nbody is refused. Keys are kept for 24 hours.\n"
+                },
                 "name": {
                     "type": "string",
                     "description": "Name of the bulk call campaign.",
@@ -2322,7 +2361,9 @@ _TOOLS_JSON = r"""[
         "path": "/calls/bulk_call/create",
         "path_params": [],
         "query_params": [],
-        "header_params": [],
+        "header_params": [
+            "Idempotency-Key"
+        ],
         "annotations": {
             "title": "Create bulk campaign",
             "readOnlyHint": false,
@@ -2397,7 +2438,7 @@ _TOOLS_JSON = r"""[
     },
     {
         "name": "createCustomApiIntegration",
-        "description": "Create a custom API integration. Save a call to your own HTTP endpoint as an integration.\n\nAttach it to an agent with `agentIntegrationActions` with `action` `attach`. The agent calls the\nendpoint during a call when the conversation needs it, then uses the\nresponse in its reply. The agent fills parameters marked `isLLMGenerated`\nfrom the conversation.",
+        "description": "Create a custom API integration. Save a call to your own HTTP endpoint as an integration.\n\nAttach it to an agent with `agentIntegrationActions` with `action` `attach`. The agent calls the\nendpoint during a call when the conversation needs it, then uses the\nresponse in its reply. The agent fills parameters marked `isLLMGenerated`\nfrom the conversation.\n\nTo look up callers before the agent speaks, do not attach it. Send its id as\n`pre_call.integration_id` when you create or update the agent.",
         "input_schema": {
             "type": "object",
             "properties": {
@@ -6479,6 +6520,31 @@ _TOOLS_JSON = r"""[
                     "type": "string",
                     "example": "Asia/Kolkata",
                     "description": "Timezone for the start time."
+                },
+                "working_days": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                        "type": "string",
+                        "enum": [
+                            "monday",
+                            "tuesday",
+                            "wednesday",
+                            "thursday",
+                            "friday",
+                            "saturday",
+                            "sunday"
+                        ]
+                    },
+                    "example": [
+                        "monday",
+                        "tuesday",
+                        "wednesday",
+                        "thursday",
+                        "friday",
+                        "saturday"
+                    ],
+                    "description": "Weekdays the campaign may call on, in the calling window's\ntimezone. On other days it pauses, then resumes by itself on\nthe next working day. Leaving a day out needs both\n`enable_daily_hard_stop` and `enable_daily_auto_start` on.\nHours that run past midnight belong to the day they began.\nOmit to keep the saved days. Turning either switch off\nsets every day again.\n"
                 }
             },
             "required": [
@@ -7176,6 +7242,40 @@ _TOOLS_JSON = r"""[
                         "null"
                     ],
                     "description": "Caller-memory pool id; `null` turns memory off."
+                },
+                "pre_call": {
+                    "type": [
+                        "object",
+                        "null"
+                    ],
+                    "description": "Looks up an incoming caller in your API before the agent speaks, to fill `{{variables}}` in its welcome and instructions. An update keeps keys you leave out; `null` removes it all. On Jump Starter, Growth and Reseller plans. See [Set up with code](/docs/agent/call-behavior/pre-call-api/set-up-with-code).",
+                    "properties": {
+                        "integration_id": {
+                            "type": "integer",
+                            "description": "A Custom API that finds a customer by phone number. Required to turn it on. Runs on every incoming call, so it must only read data."
+                        },
+                        "inputs": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "object"
+                            },
+                            "description": "What each API input gets: `{\"from\": \"caller\"}` (their number), `{\"from\": \"called\"}` or `{\"value\": \"text\"}`. Inputs named like a phone number get the caller's number anyway."
+                        },
+                        "variables": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            },
+                            "description": "Variable to reply path: `{\"name\": \"customer.name\"}` fills `{{name}}`. Skip it when the names match."
+                        },
+                        "unknown_caller_welcome": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "description": "Said instead of `welcome_message` when one of its variables has no value. Use no variables here."
+                        }
+                    }
                 }
             },
             "required": [
