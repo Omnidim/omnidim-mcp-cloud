@@ -26,7 +26,6 @@ _RENAMABLE: Final[Mapping[str, frozenset[str]]] = {
     "listBulkCallLines": frozenset({"pagesize", "include_total"}),
     "listCallLogs": _PAGED | {"agentid", "bulk_call_id", "transferred", "include_details"},
     "listClonedVoices": _LIMIT,
-    "listIntegrations": _PAGED,
     "listMemoryCallers": frozenset({"offset"}),
     "listPayments": _PAGED,
     "listPhoneNumbers": _PAGED | {"include_whatsapp_only"},
@@ -147,8 +146,6 @@ def _split_by_name(names: Iterable[str]) -> Unmatched:
 
 
 def _closest(sent: str, free: Mapping[str, str]) -> str | None:
-    if sent == "user_id":
-        return None
     if exact := free.get(_plain(sent)):
         return exact
     close = difflib.get_close_matches(_plain(sent), free, n=1, cutoff=0.75)

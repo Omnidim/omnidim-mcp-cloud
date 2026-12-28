@@ -29,7 +29,7 @@ The two names match after removing case, `_` and `-`, and all of these hold:
 
 Text, dates, lists and objects are never renamed.
 
-`_RENAMABLE` is an allow list. A new tool or input gets suggestions only until someone reads its API handler and adds it. Left out on purpose, because the API can refuse them next to other inputs or for an unknown id: `min_duration`, `max_duration` (`listCallLogs`), `after` (`listWhatsappMessages`), `phone_number_id` (`listWhatsappCampaigns`), `depends` (`listWorkflowFieldOptions`).
+`_RENAMABLE` is an allow list. A new tool or input gets suggestions only until someone reads its API handler and adds it. Left out on purpose, because the API can refuse them next to other inputs or for an unknown id: `min_duration`, `max_duration` (`listCallLogs`), `after` (`listWhatsappMessages`), `phone_number_id` (`listWhatsappCampaigns`), `depends` (`listWorkflowFieldOptions`). Also left out: `pageno` and `pagesize` on `listIntegrations`, because that API returns every row when neither is sent, so a rename would hide rows.
 
 A renamed id that does not exist is not refused: `listCallLogs` answers with an empty `call_log_data` and `total_records` 0.
 
