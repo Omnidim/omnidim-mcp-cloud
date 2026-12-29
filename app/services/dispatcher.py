@@ -716,19 +716,31 @@ def _decoded(text: str) -> Any:
         return None
 
 
+type _Steps = tuple[_Steps, str | int] | None
+
+
+def _path_of(steps: _Steps) -> str:
+    keys: list[str | int] = []
+    while steps is not None:
+        steps, key = steps
+        keys.append(key)
+    return "".join(_pointer("", key) for key in reversed(keys))
+
+
 def _placeholder_at(value: Any) -> str | None:
-    waiting = [("", value)]
+    waiting: list[tuple[_Steps, Any]] = [(None, value)]
     while waiting:
-        ptr, current = waiting.pop()
+        steps, current = waiting.pop()
         if isinstance(current, str):
             if _PLACEHOLDER_RE.search(current):
-                return ptr
+                return _path_of(steps)
             if (inner := _decoded(current)) is not None:
-                waiting.append((ptr, inner))
+                waiting.append((steps, inner))
         elif isinstance(current, dict):
-            waiting += [(_pointer(ptr, k), v) for k, v in reversed(current.items())]
+            waiting += [((steps, key), child) for key, child in reversed(current.items())]
         elif isinstance(current, list):
-            waiting += [(_pointer(ptr, i), v) for i, v in reversed(list(enumerate(current)))]
+            last = len(current) - 1
+            waiting += [((steps, last - i), child) for i, child in enumerate(reversed(current))]
     return None
 
 

@@ -1,5 +1,6 @@
 import json
 import re
+import tracemalloc
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -15,6 +16,7 @@ from app.procedures import EXTRA_TOOLS
 from app.routes import mcp
 from app.routes.mcp import _tools_for_listing
 from app.services import dispatcher
+from app.services.dispatcher import _placeholder_at
 from tests.oauth_flow import mint_access_token
 from tests.test_read_only_grant import READ, _connect
 from tests.test_tool_call_arg_names import _Recorder
@@ -532,7 +534,6 @@ async def test_a_body_that_cannot_be_sent_on_is_a_parse_error(
         ("createAgent", {"name": "A", "context_breakdown": [], "model": '{"temperature": NaN}'}),
         ("dispatchCall", {"agent_id": 1, "to_number": 9876543210}),
         ("listAgents", {"name": True}),
-        ("runSensitiveTool", {"tool": "createBulkCall", "arguments": {"phone_number_id": True}}),
         ("listAgents", {"pageno": "9" * 5000}),
         ("listAgents", {"pageno": "\u0665"}),
     ],
@@ -733,7 +734,7 @@ async def test_a_runner_names_the_actions_inside_a_tool(client: AsyncClient) -> 
     assert not [t["name"] for t in TOOLS if t["name"] not in behind and f"{t['name']}:" in shown]
 
 
-@pytest.mark.parametrize("depth", [990, 5000, 9000])
+@pytest.mark.parametrize("depth", [990, 5000, 9000, 100_000])
 async def test_text_that_looks_like_deep_json_is_only_text(
     client: AsyncClient, mock_backend: MockBackend, depth: int
 ) -> None:
@@ -745,3 +746,55 @@ async def test_text_that_looks_like_deep_json_is_only_text(
 
     assert "error" not in body
     assert len(captured) == 1
+
+
+def test_looking_for_a_placeholder_does_not_copy_a_long_key_per_item() -> None:
+    value = {"k" * 100_000: [0] * 2_000}
+    tracemalloc.start()
+    try:
+        assert _placeholder_at(value) is None
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+
+    assert peak < 5_000_000
+
+
+@pytest.mark.parametrize("depth", [900, 5000, 35_000])
+@pytest.mark.parametrize("field", ["name", "requestBody"])
+async def test_a_deep_value_gets_an_answer(
+    client: AsyncClient, mock_backend: MockBackend, field: str, depth: int
+) -> None:
+    token = await mint_access_token(client)
+    captured = mock_backend(lambda req: httpx.Response(200, json={"id": 1}))
+    deep = "[" * depth + "]" * depth
+    arguments = f'{{"context_breakdown": [], "{field}": {deep}}}'
+    params = f'{{"name": "createAgent", "arguments": {arguments}}}'
+
+    response = await client.post(
+        "/mcp/compact",
+        content=f'{{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {params}}}',
+        headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+    )
+
+    assert response.status_code in (200, 400)
+    assert captured == []
+
+
+@pytest.mark.parametrize(("number_id", "sent"), [("11", True), (11, True), (True, False)])
+async def test_an_id_may_be_a_number_but_not_yes_or_no(
+    client: AsyncClient, mock_backend: MockBackend, number_id: Any, sent: bool
+) -> None:
+    token = await mint_access_token(client)
+    captured = mock_backend(lambda req: httpx.Response(200, json={"id": 1}))
+    campaign = {
+        "name": "Plan check",
+        "bot_id": 102,
+        "phone_number_id": number_id,
+        "contact_list": [{"phone_number": "+14155550311"}],
+    }
+
+    call = {"tool": "createBulkCall", "arguments": campaign}
+    await _call(client, token, "runSensitiveTool", call)
+
+    assert len(captured) == sent

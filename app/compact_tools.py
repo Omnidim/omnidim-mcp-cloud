@@ -395,12 +395,18 @@ def _tidied(tool: dict[str, Any], sent: dict[str, Any]) -> dict[str, Any]:
 
 
 def checked_inputs(picked: Picked) -> Picked | Refusal:
-    tool = _TOOLS_BY_NAME[picked.tool]
-    arguments = _tidied(tool, picked.arguments)
     try:
+        tool = _TOOLS_BY_NAME[picked.tool]
+        arguments = _tidied(tool, picked.arguments)
         refuse_unsendable(arguments)
+        return _matching_inputs(picked, tool, arguments)
     except (ValueError, RecursionError):
         return _refusal("Nothing was run. The inputs hold text or a number that cannot be sent.")
+
+
+def _matching_inputs(
+    picked: Picked, tool: dict[str, Any], arguments: dict[str, Any]
+) -> Picked | Refusal:
     schema = _inputs_of(tool, arguments)
     missing = [name for name in schema.get("required", []) if name not in arguments]
     not_an_input = sorted(set(arguments) - set(schema.get("properties", {})))
