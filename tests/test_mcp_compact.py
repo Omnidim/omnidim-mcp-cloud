@@ -389,6 +389,13 @@ async def test_logs_name_the_inner_tool_and_no_value(
     monkeypatch.setattr(get_settings(), "publish_read_scope", True)
     reader = (await _connect(client, READ, READ))["access_token"]
     await _call(client, reader, "+14155550123 Sam", {})
+    await _call(client, token, "readPart", {"tool": "+14155550123 Sam", "part": ""})
+    await _call(
+        client,
+        token,
+        "runChangeTool",
+        {"tool": "readPart", "arguments": {"tool": "+14155550123 Sam", "part": ""}},
+    )
     await _call(client, reader, "runChangeTool", {"tool": "+14155550123 Sam", "arguments": {}})
 
     called = [e for e in logs.lines if e["event"] == "tool_call"]
@@ -401,6 +408,9 @@ async def test_logs_name_the_inner_tool_and_no_value(
         (None, None, 0),
     ]
     assert {"mcp_error", "tool_search", "tool_call_denied"} <= {e["event"] for e in logs.lines}
+    failed = {e["tool"] for e in logs.lines if e["event"] == "mcp_error"}
+    assert failed == {"unknown", "readPart", "runChangeTool"}
+    assert all(e["compact"] is True for e in logs.lines if e["event"] == "mcp_request")
     everything = json.dumps(logs.lines, default=str)
     assert "4155550123" not in everything
     assert "Sam" not in everything
@@ -488,7 +498,6 @@ async def test_an_action_is_told_only_its_own_inputs(
 _DEEP = "[" * 100_000
 
 
-@pytest.mark.parametrize("address", [COMPACT, "/mcp"])
 @pytest.mark.parametrize(
     "body",
     [
@@ -499,13 +508,13 @@ _DEEP = "[" * 100_000
     ],
 )
 async def test_a_body_that_cannot_be_sent_on_is_a_parse_error(
-    client: AsyncClient, mock_backend: MockBackend, address: str, body: str
+    client: AsyncClient, mock_backend: MockBackend, body: str
 ) -> None:
     token = await mint_access_token(client)
     captured = mock_backend(lambda req: httpx.Response(200, json={"ok": True}))
 
     res = await client.post(
-        address,
+        COMPACT,
         headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
         content='{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": ' + body + "}",
     )
@@ -519,6 +528,10 @@ async def test_a_body_that_cannot_be_sent_on_is_a_parse_error(
     [
         ("runChangeTool", {"tool": "listVoices", "arguments": _DEEP}),
         ("createAgent", {"name": "A", "context_breakdown": [], "transcriber": _DEEP}),
+        ("runChangeTool", {"tool": "createWorkflow", "arguments": '{"name": "\\ud800"}'}),
+        ("createAgent", {"name": "A", "context_breakdown": [], "model": '{"temperature": NaN}'}),
+        ("dispatchCall", {"agent_id": 1, "to_number": 9876543210}),
+        ("listAgents", {"name": True}),
         ("listAgents", {"pageno": "9" * 5000}),
         ("listAgents", {"pageno": "\u0665"}),
     ],
@@ -660,3 +673,39 @@ async def test_a_number_sent_for_a_text_input_runs(
     )
 
     assert json.loads(captured[0].content)["phone_number_id"] == "11"
+
+
+@pytest.mark.parametrize("ignored", ["NaN", "1e400", '"\\ud800"'])
+async def test_the_other_addresses_still_take_an_odd_value_they_ignore(
+    client: AsyncClient, ignored: str
+) -> None:
+    token = await mint_access_token(client)
+
+    for address in ("/mcp", "/mcp/readonly"):
+        res = await client.post(
+            address,
+            headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+            content='{"jsonrpc": "2.0", "id": 1, "method": "ping", "params": {"x": '
+            + ignored
+            + "}}",
+        )
+        assert (res.status_code, res.json()["result"]) == (200, {})
+
+
+async def test_the_other_addresses_log_what_they_always_logged(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    token = await mint_access_token(client)
+    logs = _Recorder()
+    monkeypatch.setattr(mcp, "log", logs)
+
+    await client.post(
+        "/mcp",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "nope"}},
+    )
+
+    [asked] = [e for e in logs.lines if e["event"] == "mcp_request"]
+    [failed] = [e for e in logs.lines if e["event"] == "mcp_error"]
+    assert "compact" not in asked
+    assert (failed["tool"], failed["message"]) == ("nope", "unknown tool: nope")

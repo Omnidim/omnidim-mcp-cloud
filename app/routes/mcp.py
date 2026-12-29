@@ -24,6 +24,7 @@ from app.compact_tools import (
     inner_call,
     known_name,
     name_to_log,
+    refuse_unsendable,
     refuse_wrong_runner,
 )
 from app.config import get_settings
@@ -237,7 +238,7 @@ async def _log_error(
             else None
         ),
         code=error.get("code"),
-        message=str(error.get("message"))[:200],
+        message=None if compact else str(error.get("message"))[:200],
         read_only=read_only,
         client_id=token.client_id,
         client_name=token.client_name,
@@ -712,17 +713,13 @@ async def _answer_modern(
     return JSONResponse(content=_result(req_id, shaped))
 
 
-async def _sendable_json(request: Request) -> object:
-    body = await request.json()
-    json.dumps(body, ensure_ascii=False, allow_nan=False).encode()
-    return body
-
-
 async def _answer(
     request: Request, token: ResolvedToken, *, read_only: bool, compact: bool = False
 ) -> Response:
     try:
-        body = await _sendable_json(request)
+        body = await request.json()
+        if compact:
+            refuse_unsendable(body)
     except (ValueError, RecursionError):
         return JSONResponse(
             status_code=400,
@@ -760,7 +757,7 @@ async def _answer(
         protocol_version=version,
         uri=str(uri)[:200] if uri is not None else None,
         read_only=read_only,
-        compact=compact,
+        **({"compact": True} if compact else {}),
         client_id=token.client_id,
         client_name=token.client_name,
         client_app=client_app,

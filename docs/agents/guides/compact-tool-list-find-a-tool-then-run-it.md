@@ -24,7 +24,8 @@ and `/mcp/readonly` are unchanged.
 - A missing, unlisted, misplaced or wrong input runs nothing. The reply names the problem and shows
   the inputs. For a tool with an `action`, it shows the inputs of that action only.
 - A whole number or a true or false sent as text is converted, and so is a number sent for a text
-  input. A value inside another input is not converted.
+  id. A number sent for a phone number is refused, because it may lack the country code. A value
+  inside another input is not converted.
 - An empty (`null`) input of a read is left out. In a change it is refused, because it may mean
   "clear this".
 - `findTool` and the runners see only what the connection may use: read only connections and operator
@@ -51,6 +52,8 @@ a word pair to `_SAME_WORD`.
 
 `uv run pytest tests/test_mcp_compact.py`. In prod, `mcp_request` carries `compact: true`. A search logs
 `tool_search` with the tools found, never the words searched. A refused call logs `tool_refused`.
+An error on this address logs its code without its message, because the message can repeat what the
+caller typed.
 
 ## Turning it off
 

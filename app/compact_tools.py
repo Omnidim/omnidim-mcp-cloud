@@ -354,8 +354,13 @@ def _repeats(copy: object, arguments: dict[str, Any]) -> bool:
     )
 
 
-def _as_declared(value: object, rule: dict[str, Any]) -> object:
-    if rule.get("type") == "string" and isinstance(value, int) and not isinstance(value, bool):
+def refuse_unsendable(value: object) -> None:
+    json.dumps(value, ensure_ascii=False, allow_nan=False).encode()
+
+
+def _as_declared(name: str, value: object, rule: dict[str, Any]) -> object:
+    a_number = isinstance(value, int) and not isinstance(value, bool)
+    if a_number and rule.get("type") == "string" and name.endswith("_id"):
         return str(value)
     if not isinstance(value, str):
         return value
@@ -369,7 +374,7 @@ def _as_declared(value: object, rule: dict[str, Any]) -> object:
 def _tidied(tool: dict[str, Any], sent: dict[str, Any]) -> dict[str, Any]:
     rules = tool["input_schema"].get("properties", {})
     arguments = {
-        name: _as_declared(value, rules.get(name, {}))
+        name: _as_declared(name, value, rules.get(name, {}))
         for name, value in coerce_args(sent, tool["input_schema"]).items()
         if value is not None or name not in rules or _RISK_OF_TOOL[tool["name"]] > Risk.READ
     }
@@ -381,6 +386,10 @@ def _tidied(tool: dict[str, Any], sent: dict[str, Any]) -> dict[str, Any]:
 def checked_inputs(picked: Picked) -> Picked | Refusal:
     tool = _TOOLS_BY_NAME[picked.tool]
     arguments = _tidied(tool, picked.arguments)
+    try:
+        refuse_unsendable(arguments)
+    except (ValueError, RecursionError):
+        return _refusal("Nothing was run. The inputs hold text or a number that cannot be sent.")
     schema = _inputs_of(tool, arguments)
     missing = [name for name in schema.get("required", []) if name not in arguments]
     not_an_input = sorted(set(arguments) - set(schema.get("properties", {})))
