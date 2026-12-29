@@ -15,29 +15,13 @@ from app.procedures import EXTRA_TOOLS
 from app.services.dispatcher import coerce_args
 
 FIND_TOOL: Final = "findTool"
-CANVAS_TOOLS: Final = frozenset({"editWorkflow", "getWorkflow", "showWorkflow", "validateWorkflow"})
-EVERYDAY_TOOLS: Final = CANVAS_TOOLS | frozenset(
-    {
-        "createAgent",
-        "dispatchCall",
-        "fetchBulkCalls",
-        "getAccountBalance",
-        "getAgent",
-        "getCallLog",
-        "listAgents",
-        "listCallLogs",
-        "listPhoneNumbers",
-        "readGuide",
-        "readPart",
-        "sendChatMessage",
-        "updateAgent",
-    }
+LISTED_CHANGES: Final = frozenset(
+    {"createAgent", "dispatchCall", "editWorkflow", "sendChatMessage", "updateAgent"}
 )
 COMPACT_NOTE: Final = (
-    "Only the most used tools are listed. For anything else, call findTool with what you want to "
-    "do, or with a tool name that a guide or this text gives. Then run it with the runner that "
-    "findTool names, using only the inputs it shows. Before you say that something cannot be done "
-    "or seen, look for it with findTool. "
+    "Every tool that reads is listed, but only the most used tools that change something. For any "
+    "other change, or a tool name that a guide gives and you do not see, call findTool. Then run "
+    "the tool with the runner that findTool names, using only the inputs it shows. "
 )
 MAX_MATCHES: Final = 5
 MAX_MORE_NAMES: Final = 8
@@ -59,11 +43,6 @@ class Runner:
 
 
 RUNNERS: Final[dict[Risk, Runner]] = {
-    Risk.READ: Runner(
-        "runReadTool",
-        "Look something up",
-        "Run a tool that only reads. First give findTool its exact name to see its inputs.",
-    ),
     Risk.CHANGE: Runner(
         "runChangeTool",
         "Change something",
@@ -111,18 +90,20 @@ def _risk(tool: dict[str, Any]) -> Risk:
 _RISK_OF_TOOL: Final = {name: _risk(tool) for name, tool in _TOOLS_BY_NAME.items()}
 
 
+LISTED_TOOLS: Final = LISTED_CHANGES | {n for n, risk in _RISK_OF_TOOL.items() if risk is Risk.READ}
+
+
 def _run_with(name: str) -> str:
-    return name if name in EVERYDAY_TOOLS else RUNNERS[_RISK_OF_TOOL[name]].name
+    return name if name in LISTED_TOOLS else RUNNERS[_RISK_OF_TOOL[name]].name
 
 
 _FIND_TOOL_LISTING: Final[dict[str, Any]] = {
     "name": FIND_TOOL,
     "description": (
-        "Find an OmniDimension tool by what you want to do, such as `pause a campaign`, or by its "
-        "exact name. Returns the best matches, the inputs each one takes, and which runner runs "
-        "it. It covers the whole account: agents, campaigns, calls, phone numbers, payments, plan, "
-        "referrals, support tickets, WhatsApp, workflows, integrations, voices, files and caller "
-        "memory."
+        "Find a tool that is not in your list, by what you want to do, such as `pause a campaign`, "
+        "or by its exact name. Returns the best matches, the inputs each one takes, and which "
+        "runner runs it. The tools not listed change campaigns, phone numbers, WhatsApp, "
+        "workflows, integrations, voices, files, post-call actions and agent versions."
     ),
     "inputSchema": {
         "type": "object",
@@ -162,23 +143,21 @@ def _runner_listing(risk: Risk, names: list[str]) -> dict[str, Any]:
         },
         "annotations": {
             "title": runner.title,
-            "readOnlyHint": risk is Risk.READ,
-            "destructiveHint": risk is not Risk.READ,
+            "readOnlyHint": False,
+            "destructiveHint": True,
             "openWorldHint": risk is Risk.SENSITIVE,
         },
     }
 
 
 def compact_listing(visible: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    behind: dict[Risk, list[str]] = {risk: [] for risk in Risk}
+    listed = [tool for tool in visible if tool["name"] in LISTED_TOOLS]
+    behind: dict[Risk, list[str]] = {risk: [] for risk in RUNNERS}
     for tool in visible:
-        if tool["name"] not in EVERYDAY_TOOLS:
+        if tool["name"] not in LISTED_TOOLS:
             behind[_RISK_OF_TOOL[tool["name"]]].append(tool["name"])
-    return [
-        _FIND_TOOL_LISTING,
-        *(_runner_listing(risk, sorted(names)) for risk, names in behind.items() if names),
-        *(tool for tool in visible if tool["name"] in EVERYDAY_TOOLS),
-    ]
+    runners = [_runner_listing(risk, sorted(names)) for risk, names in behind.items() if names]
+    return [_FIND_TOOL_LISTING, *runners, *listed] if runners else listed
 
 
 _WORD_RE: Final = re.compile(r"[A-Z]?[a-z]+|[A-Z]+(?![a-z])")
@@ -376,6 +355,8 @@ def _repeats(copy: object, arguments: dict[str, Any]) -> bool:
 
 
 def _as_declared(value: object, rule: dict[str, Any]) -> object:
+    if rule.get("type") == "string" and isinstance(value, int) and not isinstance(value, bool):
+        return str(value)
     if not isinstance(value, str):
         return value
     if rule.get("type") == "integer" and _WHOLE_NUMBER.fullmatch(value):

@@ -206,12 +206,12 @@ async def _serve(
         return _bearer_challenge(exc)
 
     response = await _answer(request, token, read_only=read_only, compact=compact)
-    await _log_error(request, response, token, read_only=read_only)
+    await _log_error(request, response, token, read_only=read_only, compact=compact)
     return response
 
 
 async def _log_error(
-    request: Request, response: Response, token: ResolvedToken, *, read_only: bool
+    request: Request, response: Response, token: ResolvedToken, *, read_only: bool, compact: bool
 ) -> None:
     if not response.body:
         return
@@ -227,11 +227,12 @@ async def _log_error(
     method = body.get("method")
     raw_params = body.get("params")
     params: dict[str, Any] = raw_params if isinstance(raw_params, dict) else {}
+    name = params.get("name")
     log.warning(
         "mcp_error",
         method=str(method)[:100] if method is not None else None,
         tool=(
-            name_to_log(params.get("name"), params.get("arguments"))
+            (name_to_log(name, params.get("arguments")) if compact else str(name)[:100])
             if method == "tools/call"
             else None
         ),
@@ -361,7 +362,8 @@ class Call:
 
     @property
     def instructions(self) -> str:
-        notes = (COMPACT_NOTE if self.compact else "") + (READ_ONLY_NOTE if self.read_grant else "")
+        searches = self.compact and not self.scope_read_only
+        notes = (COMPACT_NOTE if searches else "") + (READ_ONLY_NOTE if self.read_grant else "")
         return notes + INSTRUCTIONS
 
 
@@ -407,7 +409,7 @@ def _refuse_tool(tool_name: str, call: Call) -> None:
     if not call.operator and tool_name in _OPERATOR_ONLY_TOOLS:
         raise RpcError(-32602, f"unknown tool: {tool_name}")
     if call.scope_read_only and tool_name not in (call.allowed_tools or _READ_ONLY_TOOLS):
-        denied = known_name(tool_name) or "unknown"
+        denied = (known_name(tool_name) or "unknown") if call.compact else tool_name
         log.info("tool_call_denied", tool=denied, client_id=call.token.client_id)
         raise RpcError(
             -32003, "insufficient_scope", {"tool": tool_name, "required_scope": DEFAULT_SCOPE}

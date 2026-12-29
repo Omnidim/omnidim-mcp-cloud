@@ -9,7 +9,7 @@ import pytest
 from httpx import AsyncClient
 
 from app._generated.tools import TOOLS
-from app.compact_tools import EVERYDAY_TOOLS, find_tools
+from app.compact_tools import LISTED_TOOLS, find_tools
 from app.config import get_settings
 from app.procedures import EXTRA_TOOLS
 from app.routes import mcp
@@ -21,7 +21,7 @@ from tests.test_tool_call_arg_names import _Recorder
 
 MockBackend = Callable[[Callable[[httpx.Request], httpx.Response]], list[httpx.Request]]
 COMPACT = "/mcp/compact"
-RUNNERS = {"runReadTool", "runChangeTool", "runSensitiveTool"}
+RUNNERS = {"runChangeTool", "runSensitiveTool"}
 EVERY_TOOL = [t for t in (*TOOLS, *EXTRA_TOOLS) if not t.get("operator_only")]
 
 
@@ -50,28 +50,25 @@ def _choices(tool: Any) -> set[str]:
 async def test_every_tool_is_listed_once_directly_or_under_a_runner(client: AsyncClient) -> None:
     tools = await _listed(client, await mint_access_token(client))
 
-    assert set(tools) == EVERYDAY_TOOLS | RUNNERS | {"findTool"}
-    reachable = [n for n in tools if n in EVERYDAY_TOOLS]
+    assert set(tools) == LISTED_TOOLS | RUNNERS | {"findTool"}
+    reachable = [n for n in tools if n in LISTED_TOOLS]
     for runner in sorted(RUNNERS):
         reachable += _choices(tools[runner])
     assert sorted(reachable) == sorted(t["name"] for t in EVERY_TOOL)
 
 
-async def test_the_list_is_under_a_third_of_the_full_one(client: AsyncClient) -> None:
+async def test_the_list_is_under_three_fifths_of_the_full_one(client: AsyncClient) -> None:
     tools = await _listed(client, await mint_access_token(client))
 
     full = len(json.dumps(_tools_for_listing(read_only=False)))
-    assert len(json.dumps(list(tools.values()))) * 3 < full
+    assert len(json.dumps(list(tools.values()))) * 5 < full * 3
 
 
 async def test_reads_changes_and_sensitive_tools_never_share_a_runner(client: AsyncClient) -> None:
     tools = await _listed(client, await mint_access_token(client))
     by_name = {t["name"]: t for t in EVERY_TOOL}
 
-    assert all(
-        by_name[n]["annotations"]["readOnlyHint"] for n in _choices(tools["runReadTool"])
-    )
-    assert tools["runReadTool"]["annotations"]["readOnlyHint"] is True
+    assert {n for n, t in by_name.items() if t["annotations"]["readOnlyHint"]} <= set(tools)
     assert tools["runChangeTool"]["annotations"]["readOnlyHint"] is False
     assert tools["runSensitiveTool"]["annotations"]["destructiveHint"] is True
     assert tools["runSensitiveTool"]["annotations"]["openWorldHint"] is True
@@ -197,10 +194,8 @@ async def test_an_input_of_another_action_is_refused(
 @pytest.mark.parametrize(
     ("runner", "tool", "right"),
     [
-        ("runReadTool", "setBulkCallConcurrency", "runChangeTool"),
-        ("runReadTool", "deleteAgent", "runSensitiveTool"),
         ("runChangeTool", "deleteAgent", "runSensitiveTool"),
-        ("runReadTool", "dispatchCall", "dispatchCall"),
+        ("runChangeTool", "dispatchCall", "dispatchCall"),
     ],
 )
 async def test_a_runner_refuses_a_riskier_tool_and_names_the_right_one(
@@ -223,7 +218,7 @@ async def test_a_runner_refuses_a_name_that_is_not_a_tool(
     token = await mint_access_token(client)
     captured = mock_backend(lambda req: httpx.Response(200, json={"ok": True}))
 
-    body = await _call(client, token, "runReadTool", {"tool": tool, "arguments": {}})
+    body = await _call(client, token, "runChangeTool", {"tool": tool, "arguments": {}})
 
     assert body["result"]["isError"] is True
     assert "findTool" in _reply(body)["error"]
@@ -237,7 +232,8 @@ async def test_a_runner_refuses_arguments_that_are_not_an_object(
     token = await mint_access_token(client)
     captured = mock_backend(lambda req: httpx.Response(200, json={"bots": []}))
 
-    body = await _call(client, token, "runReadTool", {"tool": "listVoices", "arguments": arguments})
+    call = {"tool": "listVoices", "arguments": arguments}
+    body = await _call(client, token, "runChangeTool", call)
 
     assert body["result"]["isError"] is True
     assert captured == []
@@ -250,7 +246,7 @@ async def test_arguments_sent_as_json_text_still_run(
     captured = mock_backend(lambda req: httpx.Response(200, json={"id": 7}))
 
     body = await _call(
-        client, token, "runReadTool", {"tool": "getBulkCall", "arguments": '{"bulk_call_id": 7}'}
+        client, token, "runChangeTool", {"tool": "getBulkCall", "arguments": '{"bulk_call_id": 7}'}
     )
 
     assert body["result"]["isError"] is False
@@ -283,7 +279,7 @@ async def test_a_read_only_connection_cannot_find_list_or_run_a_change(
     tools = await _listed(client, token)
     found = _reply(await _call(client, token, "findTool", {"query": "deleteAgent"}))
     ran = await _call(
-        client, token, "runReadTool", {"tool": "deleteAgent", "arguments": {"agent_id": 1}}
+        client, token, "runChangeTool", {"tool": "deleteAgent", "arguments": {"agent_id": 1}}
     )
 
     assert not {"runChangeTool", "runSensitiveTool", "dispatchCall"} & set(tools)
@@ -376,32 +372,32 @@ async def test_logs_name_the_inner_tool_and_no_value(
     monkeypatch.setattr(dispatcher, "log", logs)
 
     await _call(
-        client, token, "runReadTool", {"tool": "getBulkCall", "arguments": {"bulk_call_id": 7}}
+        client, token, "runChangeTool", {"tool": "getBulkCall", "arguments": {"bulk_call_id": 7}}
     )
     await _call(
         client,
         token,
-        "runReadTool",
+        "runChangeTool",
         {"tool": "getBulkCall", "arguments": {"bulk_call_id": "x", "+14155550123": "Sam"}},
     )
 
     for secret in ({"tool": "+14155550123 Sam", "arguments": {}}, {"tool": 5, "arguments": {}}):
-        await _call(client, token, "runReadTool", secret)
+        await _call(client, token, "runChangeTool", secret)
     await _call(client, token, "+14155550123 Sam", {})
     await _call(client, token, "+14155550123 Sam", "not an object")
     await _call(client, token, "findTool", {"query": "call Sam on +14155550123"})
     monkeypatch.setattr(get_settings(), "publish_read_scope", True)
     reader = (await _connect(client, READ, READ))["access_token"]
     await _call(client, reader, "+14155550123 Sam", {})
-    await _call(client, reader, "runReadTool", {"tool": "+14155550123 Sam", "arguments": {}})
+    await _call(client, reader, "runChangeTool", {"tool": "+14155550123 Sam", "arguments": {}})
 
     called = [e for e in logs.lines if e["event"] == "tool_call"]
     refused = [e for e in logs.lines if e["event"] == "tool_refused"]
     assert [e["tool"] for e in called] == ["getBulkCall"]
     assert [(e["tool"], e["via"], e["not_an_input_count"]) for e in refused] == [
-        ("getBulkCall", "runReadTool", 1),
-        (None, "runReadTool", 0),
-        (None, "runReadTool", 0),
+        ("getBulkCall", "runChangeTool", 1),
+        (None, "runChangeTool", 0),
+        (None, "runChangeTool", 0),
         (None, None, 0),
     ]
     assert {"mcp_error", "tool_search", "tool_call_denied"} <= {e["event"] for e in logs.lines}
@@ -426,8 +422,7 @@ async def test_the_instructions_say_how_to_reach_an_unlisted_tool(client: AsyncC
 
     hello = await _rpc(client, token, "initialize")
 
-    assert hello["result"]["instructions"].startswith("Only the most used tools are listed.")
-    assert "Before you say that something cannot be done" in hello["result"]["instructions"]
+    assert hello["result"]["instructions"].startswith("Every tool that reads is listed")
 
 
 @pytest.mark.parametrize("misplaced", [{"dry_run": True}, {"bulk_call_id": 502}, {"limit": 1}])
@@ -522,7 +517,7 @@ async def test_a_body_that_cannot_be_sent_on_is_a_parse_error(
 @pytest.mark.parametrize(
     ("name", "arguments"),
     [
-        ("runReadTool", {"tool": "listVoices", "arguments": _DEEP}),
+        ("runChangeTool", {"tool": "listVoices", "arguments": _DEEP}),
         ("createAgent", {"name": "A", "context_breakdown": [], "transcriber": _DEEP}),
         ("listAgents", {"pageno": "9" * 5000}),
         ("listAgents", {"pageno": "\u0665"}),
@@ -588,7 +583,7 @@ async def test_harmless_spellings_of_a_right_value_run(
     captured = mock_backend(lambda req: httpx.Response(200, json={"bots": []}))
 
     await _call(client, token, "listAgents", {"pageno": "2", "name": None})
-    await _call(client, token, "runReadTool", {"tool": "listIntegrations", "arguments": None})
+    await _call(client, token, "runChangeTool", {"tool": "listIntegrations", "arguments": None})
     number = {"phone_number": "+14155550110", "auto_renew": "false"}
     await _call(
         client, token, "runSensitiveTool", {"tool": "setPhoneNumberAutoRenew", "arguments": number}
@@ -636,3 +631,32 @@ async def test_the_agent_tools_show_their_inputs_without_a_search(client: AsyncC
 
     for name in ("createAgent", "updateAgent"):
         assert "pre_call" in tools[name]["inputSchema"]["properties"], name
+
+
+async def test_a_connection_that_can_only_read_needs_no_search(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(get_settings(), "publish_read_scope", True)
+    token = (await _connect(client, READ, READ))["access_token"]
+    tools = await _listed(client, token)
+    hello = await _rpc(client, token, "initialize")
+
+    assert "diffAgentVersion" in tools
+    assert not {"findTool", *RUNNERS} & set(tools)
+    assert "findTool" not in hello["result"]["instructions"]
+
+
+async def test_a_number_sent_for_a_text_input_runs(
+    client: AsyncClient, mock_backend: MockBackend
+) -> None:
+    token = await mint_access_token(client)
+    captured = mock_backend(lambda req: httpx.Response(200, json={"id": 1}))
+    contact = {"phone_number": "+14155550311", "name": "Ann"}
+    campaign = {"name": "A", "phone_number_id": 11, "bot_id": 1, "contact_list": [contact]}
+    campaign["concurrent_call_limit"] = 1
+
+    await _call(
+        client, token, "runSensitiveTool", {"tool": "createBulkCall", "arguments": campaign}
+    )
+
+    assert json.loads(captured[0].content)["phone_number_id"] == "11"
