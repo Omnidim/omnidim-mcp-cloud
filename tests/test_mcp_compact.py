@@ -798,3 +798,34 @@ async def test_an_id_may_be_a_number_but_not_yes_or_no(
     await _call(client, token, "runSensitiveTool", call)
 
     assert len(captured) == sent
+
+
+@pytest.mark.parametrize("depth", [900, 30_000, 40_000])
+@pytest.mark.parametrize("path", ["/mcp", "/mcp/readonly", COMPACT])
+@pytest.mark.parametrize(
+    "fields",
+    [
+        '"method": DEEP',
+        '"method": "tools/call", "params": {"name": DEEP, "arguments": {}}',
+        '"method": "tools/call", "params": {"name": "runChangeTool", "arguments": {"tool": DEEP}}',
+        '"method": "resources/read", "params": {"uri": DEEP}',
+        '"method": "tools/list", "params": {"_meta": DEEP}',
+    ],
+    ids=["method", "tool", "runner_tool", "uri", "meta"],
+)
+async def test_a_deep_name_gets_an_answer(
+    client: AsyncClient, mock_backend: MockBackend, path: str, fields: str, depth: int
+) -> None:
+    token = await mint_access_token(client)
+    captured = mock_backend(lambda req: httpx.Response(200, json={"id": 1}))
+
+    body = f'{{"jsonrpc": "2.0", "id": 1, {fields}}}'.replace("DEEP", "[" * depth + "]" * depth)
+    headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
+
+    try:
+        response = await client.post(path, content=body, headers=headers)
+    except RecursionError:
+        response = httpx.Response(500)
+
+    assert response.status_code in (200, 400)
+    assert captured == []

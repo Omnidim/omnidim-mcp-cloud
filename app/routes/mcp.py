@@ -231,9 +231,9 @@ async def _log_error(
     name = params.get("name")
     log.warning(
         "mcp_error",
-        method=str(method)[:100] if method is not None else None,
+        method=_as_text(method)[:100] if method is not None else None,
         tool=(
-            (name_to_log(name, params.get("arguments")) if compact else str(name)[:100])
+            (name_to_log(name, params.get("arguments")) if compact else _as_text(name)[:100])
             if method == "tools/call"
             else None
         ),
@@ -283,6 +283,13 @@ class RpcError(Exception):
         self.data = data
 
 
+def _as_text(value: object) -> str:
+    try:
+        return str(value)
+    except RecursionError:
+        return type(value).__name__
+
+
 class MethodNotFound(RpcError):
     def __init__(self, method: str) -> None:
         super().__init__(-32601, f"method not supported: {method}")
@@ -292,7 +299,7 @@ def _requested_version(params: dict[str, Any]) -> str | None:
     meta = params.get("_meta")
     if not isinstance(meta, dict) or meta.get(_VERSION_KEY) is None:
         return None
-    return str(meta[_VERSION_KEY])
+    return _as_text(meta[_VERSION_KEY])
 
 
 def _client_app(method: object, params: dict[str, Any]) -> tuple[str | None, str | None]:
@@ -474,7 +481,7 @@ def _find_tool(call: Call, arguments: dict[str, Any]) -> dict[str, Any]:
     return _json_reply(found)
 
 
-def _refused(call: Call, via: str, tool: str, refusal: Refusal) -> dict[str, Any]:
+def _refused(call: Call, via: str, tool: object, refusal: Refusal) -> dict[str, Any]:
     log.info(
         "tool_refused",
         tool=known_name(tool),
@@ -494,7 +501,7 @@ async def _call_compact(call: Call, name: str, arguments: dict[str, Any]) -> dic
         return _find_tool(call, arguments)
     inner = inner_call(name, arguments)
     if isinstance(inner, Refusal):
-        return _refused(call, name, str(arguments.get("tool")), inner)
+        return _refused(call, name, arguments.get("tool"), inner)
     picked = Picked(*unfold(inner.tool, inner.arguments))
     _refuse_tool(picked.tool, call)
     if refusal := refuse_wrong_runner(name, picked.tool):
@@ -753,9 +760,9 @@ async def _answer(
     client_app, client_version = _client_app(method, params)
     log.info(
         "mcp_request",
-        method=method,
+        method=_as_text(method)[:100] if isinstance(method, list | dict) else method,
         protocol_version=version,
-        uri=str(uri)[:200] if uri is not None else None,
+        uri=_as_text(uri)[:200] if uri is not None else None,
         read_only=read_only,
         **({"compact": True} if compact else {}),
         client_id=token.client_id,
@@ -770,5 +777,5 @@ async def _answer(
 
     call = Call(params, token, read_only, modern=version is not None, compact=compact)
     if version is None:
-        return await _answer_legacy(str(method), req_id, call)
-    return await _answer_modern(request, str(method), req_id, version, call)
+        return await _answer_legacy(_as_text(method), req_id, call)
+    return await _answer_modern(request, _as_text(method), req_id, version, call)
