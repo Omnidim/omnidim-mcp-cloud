@@ -509,7 +509,7 @@ def _split_args(
     return query, headers, body
 
 
-def _coerce_args(args: dict[str, Any], schema: dict[str, Any]) -> dict[str, Any]:
+def coerce_args(args: dict[str, Any], schema: dict[str, Any]) -> dict[str, Any]:
     props = schema.get("properties", {})
     out = dict(args)
     for k, v in args.items():
@@ -613,7 +613,7 @@ def _build_call(
         action, route, arguments = _pick_action(tool, arguments)
     if "user_id" not in tool["input_schema"].get("properties", {}):
         arguments = {k: v for k, v in arguments.items() if k != "user_id"}
-    arguments = _coerce_args(arguments, tool["input_schema"])
+    arguments = coerce_args(arguments, tool["input_schema"])
     path = _substitute_path(route["path"], arguments, route["path_params"], tool["input_schema"])
     query, spec_headers, body = _split_args(
         arguments, route["path_params"], route["query_params"], route["header_params"]
