@@ -40,7 +40,8 @@ that its hints are right, because they decide what an "always allow" in the app 
 `editWorkflow` must stay in `LISTED_CHANGES`: the workflow canvas calls it by name.
 
 `findTool` returns five matches and the names of the next eight. It leaves out inputs that do not fit
-in `MAX_SCHEMA_CHARS`; an exact name always returns them.
+in `MAX_SCHEMA_CHARS`; an exact name always returns them, with
+the names of tools close to it.
 
 `createAgent` and `updateAgent` are the longest tools and must stay in the list. When they were
 behind a runner, a small model skipped the search, left out the caller lookup and said it was set.

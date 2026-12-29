@@ -633,6 +633,13 @@ def test_an_exact_name_returns_only_that_tool() -> None:
     assert [t["tool"] for t in found["tools"]] == ["getBulkCall"]
 
 
+def test_an_exact_name_also_names_the_tools_close_to_it() -> None:
+    found = find_tools("requestDemo", _tools_for_listing(read_only=False))
+
+    assert "bookDemo" in found["more_tools"]
+    assert "requestDemo" not in found["more_tools"]
+
+
 def test_a_search_gives_five_tools_and_names_a_few_more() -> None:
     found = find_tools("campaign", _tools_for_listing(read_only=False))
 

@@ -103,7 +103,8 @@ _FIND_TOOL_LISTING: Final[dict[str, Any]] = {
         "Find a tool that is not in your list, by what you want to do, such as `pause a campaign`, "
         "or by its exact name. Returns the best matches, the inputs each one takes, and which "
         "runner runs it. The tools not listed change campaigns, phone numbers, WhatsApp, "
-        "workflows, integrations, voices, files, post-call actions and agent versions."
+        "workflows, integrations, voices, files, post-call actions and agent versions, or book a "
+        "demo."
     ),
     "inputSchema": {
         "type": "object",
@@ -232,10 +233,11 @@ def _ranked(query: str, visible: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 def find_tools(query: str, visible: list[dict[str, Any]]) -> dict[str, Any]:
     exact = [t for t in visible if t["name"].lower() == query.strip().lower()]
-    matches = exact or _ranked(query, visible)
+    matches = [*exact, *(t for t in _ranked(query, visible) if t not in exact)]
+    shown = len(exact) or MAX_MATCHES
     found: list[dict[str, Any]] = []
     room = MAX_SCHEMA_CHARS
-    for tool in matches[:MAX_MATCHES]:
+    for tool in matches[:shown]:
         entry = {
             "tool": tool["name"],
             "run_with": _run_with(tool["name"]),
@@ -251,7 +253,7 @@ def find_tools(query: str, visible: list[dict[str, Any]]) -> dict[str, Any]:
     if not found:
         hint = "Nothing matched. Try other words, or read omnidim://guide/routing."
         return {"tools": [], "hint": hint}
-    more = [tool["name"] for tool in matches[MAX_MATCHES:]]
+    more = [tool["name"] for tool in matches[shown : shown + MAX_MORE_NAMES]]
     return {"tools": found, "more_tools": more} if more else {"tools": found}
 
 
