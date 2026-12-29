@@ -42,7 +42,7 @@ COMPACT_NOTE: Final = (
 MAX_MATCHES: Final = 5
 MAX_MORE_NAMES: Final = 8
 MAX_SCHEMA_CHARS: Final = 12_000
-MAX_DIGITS: Final = 18
+_WHOLE_NUMBER: Final = re.compile(r"[0-9]{1,18}")
 
 
 class Risk(IntEnum):
@@ -85,11 +85,15 @@ _TOOLS_BY_NAME: Final = {t["name"]: t for t in (*TOOLS, *EXTRA_TOOLS)}
 _SENSITIVE_IN_EFFECT: Final = frozenset(
     {
         "activateWorkflow",
+        "addPostCallAction",
+        "cancelWorkflowExecutions",
         "createAgentDemoLink",
         "createSupportCase",
         "endChatSession",
         "publishWorkflow",
+        "setBulkCallDailyTimeControl",
         "setPhoneNumberAutoRenew",
+        "updatePostCallAction",
     }
 )
 
@@ -286,15 +290,24 @@ class Refusal:
     wrong_value: list[dict[str, str]]
 
 
+_KNOWN_NAMES: Final = frozenset(
+    {
+        FIND_TOOL,
+        *_RISK_OF_RUNNER,
+        *_TOOLS_BY_NAME,
+        *(r["operation"] for t in TOOLS for r in t.get("actions", {}).values()),
+    }
+)
+
+
 def known_name(name: object) -> str | None:
-    known = isinstance(name, str) and (name in _RISK_OF_TOOL or name in _RISK_OF_RUNNER)
-    return str(name) if known else None
+    return name if isinstance(name, str) and name in _KNOWN_NAMES else None
 
 
 def name_to_log(name: object, arguments: object) -> str | None:
     if isinstance(name, str) and name in _RISK_OF_RUNNER and isinstance(arguments, dict):
         return known_name(arguments.get("tool")) or name
-    return str(name)[:100]
+    return known_name(name) or "unknown"
 
 
 def _refusal(error: str) -> Refusal:
@@ -365,8 +378,8 @@ def _repeats(copy: object, arguments: dict[str, Any]) -> bool:
 def _as_declared(value: object, rule: dict[str, Any]) -> object:
     if not isinstance(value, str):
         return value
-    if rule.get("type") == "integer" and value.isascii() and value.isdigit():
-        return int(value) if len(value) <= MAX_DIGITS else value
+    if rule.get("type") == "integer" and _WHOLE_NUMBER.fullmatch(value):
+        return int(value)
     if rule.get("type") == "boolean":
         return {"true": True, "false": False}.get(value.lower(), value)
     return value

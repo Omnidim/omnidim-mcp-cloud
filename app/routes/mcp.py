@@ -221,7 +221,7 @@ async def _log_error(
         return
     try:
         raw = await request.json()
-    except ValueError:
+    except (ValueError, RecursionError):
         raw = None
     body: dict[str, Any] = raw if isinstance(raw, dict) else {}
     method = body.get("method")
@@ -407,7 +407,8 @@ def _refuse_tool(tool_name: str, call: Call) -> None:
     if not call.operator and tool_name in _OPERATOR_ONLY_TOOLS:
         raise RpcError(-32602, f"unknown tool: {tool_name}")
     if call.scope_read_only and tool_name not in (call.allowed_tools or _READ_ONLY_TOOLS):
-        log.info("tool_call_denied", tool=tool_name, client_id=call.token.client_id)
+        denied = known_name(tool_name) or "unknown"
+        log.info("tool_call_denied", tool=denied, client_id=call.token.client_id)
         raise RpcError(
             -32003, "insufficient_scope", {"tool": tool_name, "required_scope": DEFAULT_SCOPE}
         )
@@ -709,12 +710,18 @@ async def _answer_modern(
     return JSONResponse(content=_result(req_id, shaped))
 
 
+async def _sendable_json(request: Request) -> object:
+    body = await request.json()
+    json.dumps(body, ensure_ascii=False, allow_nan=False).encode()
+    return body
+
+
 async def _answer(
     request: Request, token: ResolvedToken, *, read_only: bool, compact: bool = False
 ) -> Response:
     try:
-        body = await request.json()
-    except ValueError:
+        body = await _sendable_json(request)
+    except (ValueError, RecursionError):
         return JSONResponse(
             status_code=400,
             content=_error(None, -32700, "parse error"),

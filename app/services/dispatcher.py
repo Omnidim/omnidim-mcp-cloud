@@ -518,7 +518,7 @@ def coerce_args(args: dict[str, Any], schema: dict[str, Any]) -> dict[str, Any]:
             continue
         try:
             parsed = json.loads(v)
-        except ValueError:
+        except (ValueError, RecursionError):
             continue
         if (declared == "object" and isinstance(parsed, dict)) or (
             declared == "array" and isinstance(parsed, list)

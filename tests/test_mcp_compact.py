@@ -90,6 +90,11 @@ async def test_reads_changes_and_sensitive_tools_never_share_a_runner(client: As
         "publishWorkflow",
         "setPhoneNumberAutoRenew",
         "createAgentDemoLink",
+        "addPostCallAction",
+        "updatePostCallAction",
+        "setBulkCallDailyTimeControl",
+        "cancelWorkflowExecutions",
+        "endChatSession",
     }
     assert risky <= _choices(tools["runSensitiveTool"])
     for name in _choices(tools["runChangeTool"]):
@@ -383,6 +388,12 @@ async def test_logs_name_the_inner_tool_and_no_value(
     for secret in ({"tool": "+14155550123 Sam", "arguments": {}}, {"tool": 5, "arguments": {}}):
         await _call(client, token, "runReadTool", secret)
     await _call(client, token, "+14155550123 Sam", {})
+    await _call(client, token, "+14155550123 Sam", "not an object")
+    await _call(client, token, "findTool", {"query": "call Sam on +14155550123"})
+    monkeypatch.setattr(get_settings(), "publish_read_scope", True)
+    reader = (await _connect(client, READ, READ))["access_token"]
+    await _call(client, reader, "+14155550123 Sam", {})
+    await _call(client, reader, "runReadTool", {"tool": "+14155550123 Sam", "arguments": {}})
 
     called = [e for e in logs.lines if e["event"] == "tool_call"]
     refused = [e for e in logs.lines if e["event"] == "tool_refused"]
@@ -393,8 +404,10 @@ async def test_logs_name_the_inner_tool_and_no_value(
         (None, "runReadTool", 0),
         (None, None, 0),
     ]
-    assert "4155550123" not in json.dumps(refused, default=str)
-    assert "Sam" not in json.dumps(refused, default=str)
+    assert {"mcp_error", "tool_search", "tool_call_denied"} <= {e["event"] for e in logs.lines}
+    everything = json.dumps(logs.lines, default=str)
+    assert "4155550123" not in everything
+    assert "Sam" not in everything
 
 
 async def test_it_needs_a_sign_in_even_when_the_list_is_public(
@@ -477,31 +490,53 @@ async def test_an_action_is_told_only_its_own_inputs(
     assert captured == []
 
 
+_DEEP = "[" * 100_000
+
+
+@pytest.mark.parametrize("address", [COMPACT, "/mcp"])
 @pytest.mark.parametrize(
-    "arguments",
+    "body",
     [
-        {"tool": "listVoices", "arguments": "[" * 100_000},
-        {"tool": "\ud800", "arguments": {}},
-        {"tool": "listVoices", "arguments": {"\ud800": 1}},
-        {"tool": "listVoices", "arguments": {}, "\ud800": 1},
+        '{"name": "listAgents", "arguments": {"name": "\\ud800"}}',
+        '{"name": "\\ud800", "arguments": {}}',
+        '{"name": "createAgent", "arguments": {"model": {"temperature": NaN}}}',
+        '{"name": "listAgents", "arguments": {"name": ' + _DEEP + "}}",
     ],
 )
-async def test_text_no_app_should_send_is_refused_not_a_crash(
-    client: AsyncClient, mock_backend: MockBackend, arguments: Any
+async def test_a_body_that_cannot_be_sent_on_is_a_parse_error(
+    client: AsyncClient, mock_backend: MockBackend, address: str, body: str
 ) -> None:
     token = await mint_access_token(client)
     captured = mock_backend(lambda req: httpx.Response(200, json={"ok": True}))
-    call = {"name": "runReadTool", "arguments": arguments}
-    body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": call})
 
     res = await client.post(
-        COMPACT,
+        address,
         headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
-        content=body,
+        content='{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": ' + body + "}",
     )
 
-    assert res.status_code == 200
-    assert res.json()["result"]["isError"] is True
+    assert (res.status_code, res.json()["error"]["code"]) == (400, -32700)
+    assert captured == []
+
+
+@pytest.mark.parametrize(
+    ("name", "arguments"),
+    [
+        ("runReadTool", {"tool": "listVoices", "arguments": _DEEP}),
+        ("createAgent", {"name": "A", "context_breakdown": [], "transcriber": _DEEP}),
+        ("listAgents", {"pageno": "9" * 5000}),
+        ("listAgents", {"pageno": "\u0665"}),
+    ],
+)
+async def test_text_that_is_not_the_right_value_is_refused_not_a_crash(
+    client: AsyncClient, mock_backend: MockBackend, name: str, arguments: Any
+) -> None:
+    token = await mint_access_token(client)
+    captured = mock_backend(lambda req: httpx.Response(200, json={"ok": True}))
+
+    body = await _call(client, token, name, arguments)
+
+    assert body["result"]["isError"] is True
     assert captured == []
 
 
@@ -575,8 +610,8 @@ async def test_a_null_in_a_change_is_never_dropped_quietly(
         token,
         "runChangeTool",
         {
-            "tool": "setBulkCallConcurrency",
-            "arguments": {"bulk_call_id": 1, "concurrent_call_limit": None},
+            "tool": "updateClonedVoice",
+            "arguments": {"voice_id": 1, "name": "A", "description": None},
         },
     )
 

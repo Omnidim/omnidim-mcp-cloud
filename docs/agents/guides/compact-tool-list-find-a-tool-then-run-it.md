@@ -24,7 +24,7 @@ and `/mcp/readonly` are unchanged.
 - A tool that is not listed runs only through its runner, so the app always asks for the right risk.
 - A missing, unlisted, misplaced or wrong input runs nothing. The reply names the problem and shows
   the inputs. For a tool with an `action`, it shows the inputs of that action only.
-- A number or a true or false sent as text is converted. An empty (`null`) input of a read is left
+- A whole number or a true or false sent as text is converted, but not one inside another input. An empty (`null`) input of a read is left
   out. In a change it is refused, because it may mean "clear this".
 - `findTool` and the runners see only what the connection may use: read only connections and operator
   tools follow the same checks as `/mcp`.
