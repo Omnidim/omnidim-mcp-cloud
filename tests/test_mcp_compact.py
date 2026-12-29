@@ -1,5 +1,7 @@
 import json
+import re
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -8,6 +10,7 @@ from httpx import AsyncClient
 
 from app._generated.tools import TOOLS
 from app.compact_tools import EVERYDAY_TOOLS, find_tools
+from app.config import get_settings
 from app.procedures import EXTRA_TOOLS
 from app.routes import mcp
 from app.routes.mcp import _tools_for_listing
@@ -54,11 +57,11 @@ async def test_every_tool_is_listed_once_directly_or_under_a_runner(client: Asyn
     assert sorted(reachable) == sorted(t["name"] for t in EVERY_TOOL)
 
 
-async def test_the_list_is_under_a_sixth_of_the_full_one(client: AsyncClient) -> None:
+async def test_the_list_is_under_a_third_of_the_full_one(client: AsyncClient) -> None:
     tools = await _listed(client, await mint_access_token(client))
 
     full = len(json.dumps(_tools_for_listing(read_only=False)))
-    assert len(json.dumps(list(tools.values()))) * 6 < full
+    assert len(json.dumps(list(tools.values()))) * 3 < full
 
 
 async def test_reads_changes_and_sensitive_tools_never_share_a_runner(client: AsyncClient) -> None:
@@ -83,6 +86,10 @@ async def test_reads_changes_and_sensitive_tools_never_share_a_runner(client: As
         "agentVersionActions",
         "whatsappCampaignActions",
         "liftWhatsappOptOut",
+        "activateWorkflow",
+        "publishWorkflow",
+        "setPhoneNumberAutoRenew",
+        "createAgentDemoLink",
     }
     assert risky <= _choices(tools["runSensitiveTool"])
     for name in _choices(tools["runChangeTool"]):
@@ -185,7 +192,7 @@ async def test_an_input_of_another_action_is_refused(
 @pytest.mark.parametrize(
     ("runner", "tool", "right"),
     [
-        ("runReadTool", "updateAgent", "runChangeTool"),
+        ("runReadTool", "setBulkCallConcurrency", "runChangeTool"),
         ("runReadTool", "deleteAgent", "runSensitiveTool"),
         ("runChangeTool", "deleteAgent", "runSensitiveTool"),
         ("runReadTool", "dispatchCall", "dispatchCall"),
@@ -264,8 +271,6 @@ async def test_a_tool_name_from_before_the_merge_still_runs(
 async def test_a_read_only_connection_cannot_find_list_or_run_a_change(
     client: AsyncClient, mock_backend: MockBackend, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from app.config import get_settings
-
     monkeypatch.setattr(get_settings(), "publish_read_scope", True)
     token = (await _connect(client, READ, READ))["access_token"]
     captured = mock_backend(lambda req: httpx.Response(200, json={"ok": True}))
@@ -300,12 +305,12 @@ async def test_an_operator_tool_stays_unknown(
 async def test_finding_a_tool_by_its_name_gives_its_whole_input_list(client: AsyncClient) -> None:
     token = await mint_access_token(client)
 
-    found = _reply(await _call(client, token, "findTool", {"query": "createAgent"}))
+    found = _reply(await _call(client, token, "findTool", {"query": "createWhatsappTemplate"}))
 
     by_name = {t["name"]: t for t in _tools_for_listing(read_only=False)}
-    assert found["tools"][0]["tool"] == "createAgent"
+    assert found["tools"][0]["tool"] == "createWhatsappTemplate"
     assert found["tools"][0]["run_with"] == "runChangeTool"
-    assert found["tools"][0]["inputs"] == by_name["createAgent"]["inputSchema"]
+    assert found["tools"][0]["inputs"] == by_name["createWhatsappTemplate"]["inputSchema"]
 
 
 @pytest.mark.parametrize(
@@ -326,6 +331,19 @@ async def test_finding_a_tool_by_its_name_gives_its_whole_input_list(client: Asy
         ("remove an agent", "deleteAgent"),
         ("launch a whatsapp campaign", "whatsappCampaignActions"),
         ("invoices and payments", "listPayments"),
+        ("make me a new voice bot", "createAgent"),
+        ("get rid of this bot", "deleteAgent"),
+        ("start a new campaign", "createBulkCall"),
+        ("redial the people who did not pick up", "retryBulkCall"),
+        ("only call between 9am and 6pm", "setBulkCallDailyTimeControl"),
+        ("rotate caller ID", "setBulkCallRotation"),
+        ("cancel my phone number", "releasePhoneNumber"),
+        ("show my whatsapp conversations", "listWhatsappConversations"),
+        ("build an automation", "createWorkflow"),
+        ("how much did I spend last month", "getBalanceHistory"),
+        ("refer a friend", "getReferrals"),
+        ("save call results to a google sheet", "addPostCallAction"),
+        ("talk to a human salesperson", "requestDemo"),
         ("make more calls at once in a campaign", "setBulkCallConcurrency"),
     ],
 )
@@ -362,17 +380,27 @@ async def test_logs_name_the_inner_tool_and_no_value(
         {"tool": "getBulkCall", "arguments": {"bulk_call_id": "x", "+14155550123": "Sam"}},
     )
 
+    for secret in ({"tool": "+14155550123 Sam", "arguments": {}}, {"tool": 5, "arguments": {}}):
+        await _call(client, token, "runReadTool", secret)
+    await _call(client, token, "+14155550123 Sam", {})
+
     called = [e for e in logs.lines if e["event"] == "tool_call"]
     refused = [e for e in logs.lines if e["event"] == "tool_refused"]
     assert [e["tool"] for e in called] == ["getBulkCall"]
     assert [(e["tool"], e["via"], e["not_an_input_count"]) for e in refused] == [
-        ("getBulkCall", "runReadTool", 1)
+        ("getBulkCall", "runReadTool", 1),
+        (None, "runReadTool", 0),
+        (None, "runReadTool", 0),
+        (None, None, 0),
     ]
     assert "4155550123" not in json.dumps(refused, default=str)
     assert "Sam" not in json.dumps(refused, default=str)
 
 
-async def test_it_needs_a_sign_in(client: AsyncClient) -> None:
+async def test_it_needs_a_sign_in_even_when_the_list_is_public(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(get_settings(), "public_tool_list", True)
     body = {"jsonrpc": "2.0", "id": 1, "method": "tools/list"}
     res = await client.post(COMPACT, json=body)
 
@@ -386,3 +414,190 @@ async def test_the_instructions_say_how_to_reach_an_unlisted_tool(client: AsyncC
     hello = await _rpc(client, token, "initialize")
 
     assert hello["result"]["instructions"].startswith("Only the most used tools are listed.")
+    assert "Before you say that something cannot be done" in hello["result"]["instructions"]
+
+
+@pytest.mark.parametrize("misplaced", [{"dry_run": True}, {"bulk_call_id": 502}, {"limit": 1}])
+async def test_an_input_beside_arguments_runs_nothing(
+    client: AsyncClient, mock_backend: MockBackend, misplaced: Any
+) -> None:
+    token = await mint_access_token(client)
+    captured = mock_backend(lambda req: httpx.Response(200, json={"ok": True}))
+
+    body = await _call(
+        client,
+        token,
+        "runSensitiveTool",
+        {"tool": "retryBulkCall", "arguments": {"bulk_call_id": 502}, **misplaced},
+    )
+
+    assert body["result"]["isError"] is True
+    assert _reply(body)["move_into_arguments"] == list(misplaced)
+    assert captured == []
+
+
+@pytest.mark.parametrize(
+    ("tool", "runner"),
+    [
+        ("setPhoneNumberAutoRenew", "runSensitiveTool"),
+        ("deleteAgent", "runSensitiveTool"),
+        ("setBulkCallConcurrency", "runChangeTool"),
+    ],
+)
+async def test_an_unlisted_tool_runs_only_through_its_runner(
+    client: AsyncClient, mock_backend: MockBackend, tool: str, runner: str
+) -> None:
+    token = await mint_access_token(client)
+    captured = mock_backend(lambda req: httpx.Response(200, json={"ok": True}))
+
+    body = await _call(client, token, tool, {"agent_id": 5})
+
+    assert body["result"]["isError"] is True
+    assert runner in _reply(body)["error"]
+    assert captured == []
+
+
+async def test_an_action_is_told_only_its_own_inputs(
+    client: AsyncClient, mock_backend: MockBackend
+) -> None:
+    token = await mint_access_token(client)
+    captured = mock_backend(lambda req: httpx.Response(200, json={"ok": True}))
+
+    body = await _call(
+        client,
+        token,
+        "runSensitiveTool",
+        {"tool": "agentVersionActions", "arguments": {"action": "restore", "agent_id": 1}},
+    )
+
+    reply = _reply(body)
+    assert reply["missing"] == ["version_number"]
+    assert "version_number" in reply["inputs"]["properties"]
+    assert "name" not in reply["inputs"]["properties"]
+    assert captured == []
+
+
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        {"tool": "listVoices", "arguments": "[" * 100_000},
+        {"tool": "\ud800", "arguments": {}},
+        {"tool": "listVoices", "arguments": {"\ud800": 1}},
+        {"tool": "listVoices", "arguments": {}, "\ud800": 1},
+    ],
+)
+async def test_text_no_app_should_send_is_refused_not_a_crash(
+    client: AsyncClient, mock_backend: MockBackend, arguments: Any
+) -> None:
+    token = await mint_access_token(client)
+    captured = mock_backend(lambda req: httpx.Response(200, json={"ok": True}))
+    call = {"name": "runReadTool", "arguments": arguments}
+    body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": call})
+
+    res = await client.post(
+        COMPACT,
+        headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+        content=body,
+    )
+
+    assert res.status_code == 200
+    assert res.json()["result"]["isError"] is True
+    assert captured == []
+
+
+def test_a_search_reply_stays_small_and_an_exact_name_shows_everything() -> None:
+    visible = _tools_for_listing(read_only=False)
+
+    searched = find_tools("create or update an agent", visible)
+    named = find_tools("createAgent", visible)
+
+    assert len(json.dumps(searched)) < 25_000
+    assert "createAgent" in [t["tool"] for t in searched["tools"]]
+    assert "inputs" in named["tools"][0]
+
+
+async def test_the_workflow_canvas_can_read_check_and_edit(
+    client: AsyncClient, mock_backend: MockBackend
+) -> None:
+    token = await mint_access_token(client)
+    captured = mock_backend(lambda req: httpx.Response(200, json={"workflow": {"id": 7}}))
+    html = (Path(mcp.__file__).parents[1] / "views" / "workflow_canvas.html").read_text()
+    edit = {"revision": "r1", "ops": [{"op": "delete_node", "id": "a"}]}
+
+    for name in sorted(set(re.findall(r'callTool\("(\w+)"', html))):
+        extra = {**edit, "requestBody": edit} if name == "editWorkflow" else {}
+        body = await _call(client, token, name, {"workflow_id": 7, **extra})
+        assert body["result"]["isError"] is False, name
+
+    assert [r.method for r in captured] == ["PATCH", "GET", "POST"]
+    assert json.loads(captured[0].content) == edit
+
+
+async def test_a_request_body_that_says_something_else_is_refused(
+    client: AsyncClient, mock_backend: MockBackend
+) -> None:
+    token = await mint_access_token(client)
+    captured = mock_backend(lambda req: httpx.Response(200, json={"ok": True}))
+    sent = {"workflow_id": 7, "revision": "r1", "ops": [], "requestBody": {"revision": "r2"}}
+
+    body = await _call(client, token, "editWorkflow", sent)
+
+    assert _reply(body)["not_an_input"] == ["requestBody"]
+    assert captured == []
+
+
+async def test_harmless_spellings_of_a_right_value_run(
+    client: AsyncClient, mock_backend: MockBackend
+) -> None:
+    token = await mint_access_token(client)
+    captured = mock_backend(lambda req: httpx.Response(200, json={"bots": []}))
+
+    await _call(client, token, "listAgents", {"pageno": "2", "name": None})
+    await _call(client, token, "runReadTool", {"tool": "listIntegrations", "arguments": None})
+    number = {"phone_number": "+14155550110", "auto_renew": "false"}
+    await _call(
+        client, token, "runSensitiveTool", {"tool": "setPhoneNumberAutoRenew", "arguments": number}
+    )
+
+    assert dict(captured[0].url.params) == {"pageno": "2"}
+    assert len(captured) == 3
+    assert json.loads(captured[2].content)["auto_renew"] is False
+
+
+async def test_a_null_in_a_change_is_never_dropped_quietly(
+    client: AsyncClient, mock_backend: MockBackend
+) -> None:
+    token = await mint_access_token(client)
+    captured = mock_backend(lambda req: httpx.Response(200, json={"ok": True}))
+
+    body = await _call(
+        client,
+        token,
+        "runChangeTool",
+        {
+            "tool": "setBulkCallConcurrency",
+            "arguments": {"bulk_call_id": 1, "concurrent_call_limit": None},
+        },
+    )
+
+    assert body["result"]["isError"] is True
+    assert captured == []
+
+
+def test_an_exact_name_returns_only_that_tool() -> None:
+    found = find_tools("getBulkCall", _tools_for_listing(read_only=False))
+
+    assert [t["tool"] for t in found["tools"]] == ["getBulkCall"]
+
+
+def test_a_search_gives_five_tools_and_names_a_few_more() -> None:
+    found = find_tools("campaign", _tools_for_listing(read_only=False))
+
+    assert (len(found["tools"]), len(found["more_tools"])) == (5, 8)
+
+
+async def test_the_agent_tools_show_their_inputs_without_a_search(client: AsyncClient) -> None:
+    tools = await _listed(client, await mint_access_token(client))
+
+    for name in ("createAgent", "updateAgent"):
+        assert "pre_call" in tools[name]["inputSchema"]["properties"], name

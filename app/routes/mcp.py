@@ -18,11 +18,13 @@ from app.compact_tools import (
     FIND_TOOL,
     Picked,
     Refusal,
+    checked_inputs,
     compact_listing,
     find_tools,
     inner_call,
-    refuse_unknown_or_riskier,
-    refuse_wrong_inputs,
+    known_name,
+    name_to_log,
+    refuse_wrong_runner,
 )
 from app.config import get_settings
 from app.demo import DEMO_OFFER_RULE
@@ -228,7 +230,11 @@ async def _log_error(
     log.warning(
         "mcp_error",
         method=str(method)[:100] if method is not None else None,
-        tool=str(params.get("name"))[:100] if method == "tools/call" else None,
+        tool=(
+            name_to_log(params.get("name"), params.get("arguments"))
+            if method == "tools/call"
+            else None
+        ),
         code=error.get("code"),
         message=str(error.get("message"))[:200],
         read_only=read_only,
@@ -446,8 +452,7 @@ async def _run_allowed(call: Call, tool_name: str, arguments: dict[str, Any]) ->
 
 
 def _json_reply(reply: dict[str, Any], *, is_error: bool = False) -> dict[str, Any]:
-    text = json.dumps(reply, ensure_ascii=False)
-    return {"content": [{"type": "text", "text": text}], "isError": is_error}
+    return {"content": [{"type": "text", "text": json.dumps(reply)}], "isError": is_error}
 
 
 def _find_tool(call: Call, arguments: dict[str, Any]) -> dict[str, Any]:
@@ -465,11 +470,11 @@ def _find_tool(call: Call, arguments: dict[str, Any]) -> dict[str, Any]:
     return _json_reply(found)
 
 
-def _refused(call: Call, via: str, tool: str | None, refusal: Refusal) -> dict[str, Any]:
+def _refused(call: Call, via: str, tool: str, refusal: Refusal) -> dict[str, Any]:
     log.info(
         "tool_refused",
-        tool=tool,
-        via=via,
+        tool=known_name(tool),
+        via=known_name(via),
         missing=refusal.missing,
         not_an_input_count=len(refusal.not_an_input),
         wrong_value_count=len(refusal.wrong_value),
@@ -485,14 +490,15 @@ async def _call_compact(call: Call, name: str, arguments: dict[str, Any]) -> dic
         return _find_tool(call, arguments)
     inner = inner_call(name, arguments)
     if isinstance(inner, Refusal):
-        return _refused(call, name[:100], None, inner)
+        return _refused(call, name, str(arguments.get("tool")), inner)
     picked = Picked(*unfold(inner.tool, inner.arguments))
     _refuse_tool(picked.tool, call)
-    if refusal := refuse_unknown_or_riskier(name, picked.tool):
-        return _refused(call, name[:100], picked.tool[:100], refusal)
-    if refusal := refuse_wrong_inputs(picked):
-        return _refused(call, name[:100], picked.tool, refusal)
-    return await _run_allowed(call, picked.tool, picked.arguments)
+    if refusal := refuse_wrong_runner(name, picked.tool):
+        return _refused(call, name, picked.tool, refusal)
+    checked = checked_inputs(picked)
+    if isinstance(checked, Refusal):
+        return _refused(call, name, picked.tool, checked)
+    return await _run_allowed(call, checked.tool, checked.arguments)
 
 
 async def _read_part(call: Call, arguments: dict[str, Any]) -> dict[str, Any]:

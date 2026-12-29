@@ -15,8 +15,10 @@ from app.procedures import EXTRA_TOOLS
 from app.services.dispatcher import coerce_args
 
 FIND_TOOL: Final = "findTool"
-EVERYDAY_TOOLS: Final = frozenset(
+CANVAS_TOOLS: Final = frozenset({"editWorkflow", "getWorkflow", "showWorkflow", "validateWorkflow"})
+EVERYDAY_TOOLS: Final = CANVAS_TOOLS | frozenset(
     {
+        "createAgent",
         "dispatchCall",
         "fetchBulkCalls",
         "getAccountBalance",
@@ -28,16 +30,19 @@ EVERYDAY_TOOLS: Final = frozenset(
         "readGuide",
         "readPart",
         "sendChatMessage",
-        "showWorkflow",
+        "updateAgent",
     }
 )
 COMPACT_NOTE: Final = (
     "Only the most used tools are listed. For anything else, call findTool with what you want to "
     "do, or with a tool name that a guide or this text gives. Then run it with the runner that "
-    "findTool names, using only the inputs it shows. "
+    "findTool names, using only the inputs it shows. Before you say that something cannot be done "
+    "or seen, look for it with findTool. "
 )
 MAX_MATCHES: Final = 5
+MAX_MORE_NAMES: Final = 8
 MAX_SCHEMA_CHARS: Final = 12_000
+MAX_DIGITS: Final = 18
 
 
 class Risk(IntEnum):
@@ -57,23 +62,36 @@ RUNNERS: Final[dict[Risk, Runner]] = {
     Risk.READ: Runner(
         "runReadTool",
         "Look something up",
-        "Run a tool that only reads. Get its inputs from findTool first.",
+        "Run a tool that only reads. First give findTool its exact name to see its inputs.",
     ),
     Risk.CHANGE: Runner(
         "runChangeTool",
         "Change something",
-        "Run a tool that creates or edits something in the account. Get its inputs from findTool "
-        "first.",
+        "Run a tool that creates or edits something in the account. First give findTool its exact "
+        "name: it shows inputs that a guide may leave out, and one of them may be what was asked.",
     ),
     Risk.SENSITIVE: Runner(
         "runSensitiveTool",
         "Contact people, spend money or delete",
         "Run a tool that can contact people, spend money or delete something. Make sure the user "
-        "asked for exactly this. Get its inputs from findTool first.",
+        "asked for exactly this. First give findTool its exact name to see its inputs. One with a "
+        "dry_run input tells you exactly what it would do, without doing it.",
     ),
 }
 _RISK_OF_RUNNER: Final = {runner.name: risk for risk, runner in RUNNERS.items()}
 _TOOLS_BY_NAME: Final = {t["name"]: t for t in (*TOOLS, *EXTRA_TOOLS)}
+
+
+_SENSITIVE_IN_EFFECT: Final = frozenset(
+    {
+        "activateWorkflow",
+        "createAgentDemoLink",
+        "createSupportCase",
+        "endChatSession",
+        "publishWorkflow",
+        "setPhoneNumberAutoRenew",
+    }
+)
 
 
 def _risk(tool: dict[str, Any]) -> Risk:
@@ -82,7 +100,8 @@ def _risk(tool: dict[str, Any]) -> Risk:
         return Risk.READ
     routes = tool.get("actions", {"": tool}).values()
     deletes = tool["name"].startswith("delete") or any(r.get("method") == "DELETE" for r in routes)
-    return Risk.SENSITIVE if deletes or hints.get("openWorldHint") else Risk.CHANGE
+    sensitive = deletes or hints.get("openWorldHint") or tool["name"] in _SENSITIVE_IN_EFFECT
+    return Risk.SENSITIVE if sensitive else Risk.CHANGE
 
 
 _RISK_OF_TOOL: Final = {name: _risk(tool) for name, tool in _TOOLS_BY_NAME.items()}
@@ -96,7 +115,10 @@ _FIND_TOOL_LISTING: Final[dict[str, Any]] = {
     "name": FIND_TOOL,
     "description": (
         "Find an OmniDimension tool by what you want to do, such as `pause a campaign`, or by its "
-        "exact name. Returns the best matches, the inputs each one takes, and which runner runs it."
+        "exact name. Returns the best matches, the inputs each one takes, and which runner runs "
+        "it. It covers the whole account: agents, campaigns, calls, phone numbers, payments, plan, "
+        "referrals, support tickets, WhatsApp, workflows, integrations, voices, files and caller "
+        "memory."
     ),
     "inputSchema": {
         "type": "object",
@@ -158,24 +180,52 @@ def compact_listing(visible: list[dict[str, Any]]) -> list[dict[str, Any]]:
 _WORD_RE: Final = re.compile(r"[A-Z]?[a-z]+|[A-Z]+(?![a-z])")
 _SAME_WORD: Final = {
     "after": "post",
+    "assistant": "agent",
+    "automation": "workflow",
+    "bot": "agent",
+    "build": "create",
     "buy": "purchase",
     "campaign": "bulk",
+    "chat": "conversation",
     "document": "file",
+    "flow": "workflow",
+    "friend": "referral",
     "greeting": "welcome",
     "history": "log",
+    "hour": "time",
+    "human": "demo",
     "invoice": "payment",
+    "make": "create",
+    "message": "conversation",
+    "money": "balance",
+    "new": "create",
     "once": "concurrency",
     "pdf": "file",
+    "redial": "retry",
+    "refer": "referral",
     "remove": "delete",
+    "rid": "delete",
+    "rotate": "rotation",
     "run": "execution",
+    "salesperson": "demo",
+    "save": "post",
     "speed": "concurrency",
+    "spend": "balance",
+    "spent": "balance",
+    "start": "create",
+    "step": "node",
     "stop": "pause",
+    "between": "time",
+    "cancel": "release",
+    "try": "test",
 }
+_EMPTY_WORDS: Final = frozenset({"and", "can", "for", "get", "how", "show", "the", "what", "with"})
 _NAME_WEIGHT: Final = 3.0
 
 
 def _words(text: str) -> set[str]:
-    found = {w.lower().rstrip("s") for w in _WORD_RE.findall(text) if len(w) > 2}
+    words = _WORD_RE.findall(text.replace("WhatsApp", "whatsapp"))
+    found = {w.lower().rstrip("s") for w in words if len(w) > 2} - _EMPTY_WORDS
     return found | {_SAME_WORD[w] for w in found if w in _SAME_WORD}
 
 
@@ -194,7 +244,7 @@ def _ranked(query: str, visible: list[dict[str, Any]]) -> list[dict[str, Any]]:
         for n, d in zip(names, texts, strict=True)
     ]
     order = sorted(range(len(visible)), key=lambda i: -scores[i])
-    return [visible[i] for i in order[:MAX_MATCHES] if scores[i] > 0]
+    return [visible[i] for i in order[: MAX_MATCHES + MAX_MORE_NAMES] if scores[i] > 0]
 
 
 def find_tools(query: str, visible: list[dict[str, Any]]) -> dict[str, Any]:
@@ -202,14 +252,14 @@ def find_tools(query: str, visible: list[dict[str, Any]]) -> dict[str, Any]:
     matches = exact or _ranked(query, visible)
     found: list[dict[str, Any]] = []
     room = MAX_SCHEMA_CHARS
-    for tool in matches:
+    for tool in matches[:MAX_MATCHES]:
         entry = {
             "tool": tool["name"],
             "run_with": _run_with(tool["name"]),
             "description": tool["description"],
         }
         size = len(json.dumps(tool["inputSchema"]))
-        if not found or size <= room:
+        if exact or size <= room:
             entry["inputs"] = tool["inputSchema"]
             room -= size
         else:
@@ -218,7 +268,8 @@ def find_tools(query: str, visible: list[dict[str, Any]]) -> dict[str, Any]:
     if not found:
         hint = "Nothing matched. Try other words, or read omnidim://guide/routing."
         return {"tools": [], "hint": hint}
-    return {"tools": found}
+    more = [tool["name"] for tool in matches[MAX_MATCHES:]]
+    return {"tools": found, "more_tools": more} if more else {"tools": found}
 
 
 @dataclass(frozen=True)
@@ -235,6 +286,17 @@ class Refusal:
     wrong_value: list[dict[str, str]]
 
 
+def known_name(name: object) -> str | None:
+    known = isinstance(name, str) and (name in _RISK_OF_TOOL or name in _RISK_OF_RUNNER)
+    return str(name) if known else None
+
+
+def name_to_log(name: object, arguments: object) -> str | None:
+    if isinstance(name, str) and name in _RISK_OF_RUNNER and isinstance(arguments, dict):
+        return known_name(arguments.get("tool")) or name
+    return str(name)[:100]
+
+
 def _refusal(error: str) -> Refusal:
     return Refusal({"error": error}, [], [], [])
 
@@ -243,7 +305,7 @@ def _as_object(arguments: object) -> dict[str, Any] | None:
     if isinstance(arguments, str):
         try:
             arguments = json.loads(arguments)
-        except ValueError:
+        except (ValueError, RecursionError):
             return None
     return arguments if isinstance(arguments, dict) else None
 
@@ -251,7 +313,12 @@ def _as_object(arguments: object) -> dict[str, Any] | None:
 def inner_call(name: str, arguments: dict[str, Any]) -> Picked | Refusal:
     if name not in _RISK_OF_RUNNER:
         return Picked(name, arguments)
-    inner = _as_object(arguments.get("arguments", {}))
+    misplaced = [key for key in arguments if key not in ("tool", "arguments")]
+    if misplaced:
+        error = f"Nothing was run. {name} takes only tool and arguments."
+        return Refusal({"error": error, "move_into_arguments": misplaced}, [], misplaced, [])
+    sent = arguments.get("arguments")
+    inner = {} if sent is None else _as_object(sent)
     if inner is None:
         return _refusal("Nothing was run. arguments must be an object of the tool's inputs.")
     tool = arguments.get("tool")
@@ -260,21 +327,27 @@ def inner_call(name: str, arguments: dict[str, Any]) -> Picked | Refusal:
     return Picked(tool, inner)
 
 
-def refuse_unknown_or_riskier(name: str, tool: str) -> Refusal | None:
+def refuse_wrong_runner(name: str, tool: str) -> Refusal | None:
     if tool not in _RISK_OF_TOOL:
-        return _refusal(f"Nothing was run. There is no tool named {tool[:100]}. Use findTool.")
-    if name in _RISK_OF_RUNNER and _RISK_OF_TOOL[tool] > _RISK_OF_RUNNER[name]:
-        right = _run_with(tool)
-        how = f"Call {tool} itself." if right == tool else f"Run it with {right}."
-        return _refusal(f"Nothing was run. {name} does not run {tool}. {how}")
-    return None
+        return _refusal("Nothing was run. There is no tool with that name. Use findTool.")
+    right = _run_with(tool)
+    if name == right:
+        return None
+    if name in _RISK_OF_RUNNER and _RISK_OF_TOOL[tool] <= _RISK_OF_RUNNER[name]:
+        return None
+    how = f"Call {tool} itself." if right == tool else f"Run {tool} with {right}."
+    return _refusal(f"Nothing was run. {how}")
 
 
-def _inputs_in_use(tool: dict[str, Any], arguments: dict[str, Any]) -> set[str]:
-    declared = set(tool["input_schema"].get("properties", {}))
+def _inputs_of(tool: dict[str, Any], arguments: dict[str, Any]) -> dict[str, Any]:
+    schema: dict[str, Any] = tool["input_schema"]
     action = arguments.get(tool.get("field", ""))
     route = tool.get("actions", {}).get(action) if isinstance(action, str) else None
-    return declared & {*route["inputs"], tool["field"]} if route else declared
+    if route is None:
+        return schema
+    taken = {tool["field"], *route["inputs"]}
+    properties = {name: rule for name, rule in schema["properties"].items() if name in taken}
+    return {**schema, "properties": properties, "required": [tool["field"], *route["required"]]}
 
 
 def _expected(rule: str, value: object) -> str:
@@ -283,12 +356,40 @@ def _expected(rule: str, value: object) -> str:
     return f"{rule}: {json.dumps(value)[:200]}".replace('"', "")
 
 
-def refuse_wrong_inputs(picked: Picked) -> Refusal | None:
+def _repeats(copy: object, arguments: dict[str, Any]) -> bool:
+    return isinstance(copy, dict) and all(
+        name in arguments and arguments[name] == value for name, value in copy.items()
+    )
+
+
+def _as_declared(value: object, rule: dict[str, Any]) -> object:
+    if not isinstance(value, str):
+        return value
+    if rule.get("type") == "integer" and value.isascii() and value.isdigit():
+        return int(value) if len(value) <= MAX_DIGITS else value
+    if rule.get("type") == "boolean":
+        return {"true": True, "false": False}.get(value.lower(), value)
+    return value
+
+
+def _tidied(tool: dict[str, Any], sent: dict[str, Any]) -> dict[str, Any]:
+    rules = tool["input_schema"].get("properties", {})
+    arguments = {
+        name: _as_declared(value, rules.get(name, {}))
+        for name, value in coerce_args(sent, tool["input_schema"]).items()
+        if value is not None or name not in rules or _RISK_OF_TOOL[tool["name"]] > Risk.READ
+    }
+    if "requestBody" not in rules and _repeats(arguments.get("requestBody"), arguments):
+        del arguments["requestBody"]
+    return arguments
+
+
+def checked_inputs(picked: Picked) -> Picked | Refusal:
     tool = _TOOLS_BY_NAME[picked.tool]
-    schema = tool["input_schema"]
-    arguments = coerce_args(picked.arguments, schema)
+    arguments = _tidied(tool, picked.arguments)
+    schema = _inputs_of(tool, arguments)
     missing = [name for name in schema.get("required", []) if name not in arguments]
-    not_an_input = sorted(set(arguments) - _inputs_in_use(tool, arguments))
+    not_an_input = sorted(set(arguments) - set(schema.get("properties", {})))
     wrong_value = [
         {
             "input": ".".join(str(step) for step in error.absolute_path) or "arguments",
@@ -298,7 +399,7 @@ def refuse_wrong_inputs(picked: Picked) -> Refusal | None:
         if error.absolute_path or error.validator not in ("required", "additionalProperties")
     ]
     if not (missing or not_an_input or wrong_value):
-        return None
+        return Picked(picked.tool, arguments)
     reply: dict[str, Any] = {
         "error": f"Nothing was run. Fix the inputs of {picked.tool} to match `inputs`."
     }
