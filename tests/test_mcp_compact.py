@@ -716,3 +716,15 @@ async def test_the_other_addresses_log_what_they_always_logged(
     [failed] = [e for e in logs.lines if e["event"] == "mcp_error"]
     assert "compact" not in asked
     assert (failed["tool"], failed["message"]) == ("nope", "unknown tool: nope")
+
+
+async def test_a_runner_names_the_actions_inside_a_tool(client: AsyncClient) -> None:
+    tools = await _listed(client, await mint_access_token(client))
+
+    shown = "".join(
+        tools[runner]["inputSchema"]["properties"]["tool"]["description"] for runner in RUNNERS
+    )
+    behind = {n for runner in RUNNERS for n in _choices(tools[runner])}
+    merged = [t for t in TOOLS if t["name"] in behind and "actions" in t]
+    assert "set_report_variables" in shown
+    assert all(action in shown for tool in merged for action in tool["actions"])

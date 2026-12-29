@@ -125,6 +125,15 @@ _FIND_TOOL_LISTING: Final[dict[str, Any]] = {
 }
 
 
+def _what_names_hide(names: list[str]) -> str:
+    does = [
+        f"{name}: {', '.join(_TOOLS_BY_NAME[name]['actions'])}."
+        for name in names
+        if "actions" in _TOOLS_BY_NAME[name]
+    ]
+    return " ".join(["The tool to run.", *(["Some do several things."] if does else []), *does])
+
+
 def _runner_listing(risk: Risk, names: list[str]) -> dict[str, Any]:
     runner = RUNNERS[risk]
     return {
@@ -133,7 +142,7 @@ def _runner_listing(risk: Risk, names: list[str]) -> dict[str, Any]:
         "inputSchema": {
             "type": "object",
             "properties": {
-                "tool": {"type": "string", "enum": names, "description": "The tool to run."},
+                "tool": {"type": "string", "enum": names, "description": _what_names_hide(names)},
                 "arguments": {
                     "type": "object",
                     "description": "That tool's inputs, exactly as findTool shows them.",

@@ -68,6 +68,7 @@ Nobody is moved to this address. An app that connected it goes back by connectin
 - 2026-12-30: every read is listed. With reads behind a runner, the list was half as long, but a
   small model answered from the reads it saw and never looked for the better one.
 - 2026-12-30: tool names go in the runner's `enum`, not in a description, because some apps cut
-  long descriptions.
+  long descriptions. The description of `tool` adds the actions inside tools such as
+  `bulkCallActions`: without them, models did not find the report fields of a campaign.
 - 2026-12-30: wrong inputs are refused here, while `/mcp` still passes unlisted ones on. This
   address has no users yet, so refusing breaks nobody.
