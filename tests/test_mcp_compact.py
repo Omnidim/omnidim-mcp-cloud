@@ -532,6 +532,7 @@ async def test_a_body_that_cannot_be_sent_on_is_a_parse_error(
         ("createAgent", {"name": "A", "context_breakdown": [], "model": '{"temperature": NaN}'}),
         ("dispatchCall", {"agent_id": 1, "to_number": 9876543210}),
         ("listAgents", {"name": True}),
+        ("runSensitiveTool", {"tool": "createBulkCall", "arguments": {"phone_number_id": True}}),
         ("listAgents", {"pageno": "9" * 5000}),
         ("listAgents", {"pageno": "\u0665"}),
     ],
@@ -638,6 +639,7 @@ def test_an_exact_name_also_names_the_tools_close_to_it() -> None:
 
     assert "bookDemo" in found["more_tools"]
     assert "requestDemo" not in found["more_tools"]
+    assert len(found["more_tools"]) == 8
 
 
 def test_a_search_gives_five_tools_and_names_a_few_more() -> None:
@@ -728,3 +730,18 @@ async def test_a_runner_names_the_actions_inside_a_tool(client: AsyncClient) -> 
     merged = [t for t in TOOLS if t["name"] in behind and "actions" in t]
     assert "set_report_variables" in shown
     assert all(action in shown for tool in merged for action in tool["actions"])
+    assert not [t["name"] for t in TOOLS if t["name"] not in behind and f"{t['name']}:" in shown]
+
+
+@pytest.mark.parametrize("depth", [990, 5000, 9000])
+async def test_text_that_looks_like_deep_json_is_only_text(
+    client: AsyncClient, mock_backend: MockBackend, depth: int
+) -> None:
+    token = await mint_access_token(client)
+    captured = mock_backend(lambda req: httpx.Response(200, json={"id": 1}))
+    name = "[" * depth + "]" * depth
+
+    body = await _call(client, token, "createAgent", {"name": name, "context_breakdown": []})
+
+    assert "error" not in body
+    assert len(captured) == 1

@@ -712,24 +712,23 @@ def _decoded(text: str) -> Any:
         return None
     try:
         return json.loads(text)
-    except ValueError:
+    except (ValueError, RecursionError):
         return None
 
 
-def _placeholder_at(value: Any, ptr: str = "") -> str | None:
-    if isinstance(value, str):
-        if _PLACEHOLDER_RE.search(value):
-            return ptr
-        inner = _decoded(value)
-        return None if inner is None else _placeholder_at(inner, ptr)
-    children: Any = ()
-    if isinstance(value, dict):
-        children = value.items()
-    elif isinstance(value, list):
-        children = enumerate(value)
-    for key, child in children:
-        if (hit := _placeholder_at(child, _pointer(ptr, key))) is not None:
-            return hit
+def _placeholder_at(value: Any) -> str | None:
+    waiting = [("", value)]
+    while waiting:
+        ptr, current = waiting.pop()
+        if isinstance(current, str):
+            if _PLACEHOLDER_RE.search(current):
+                return ptr
+            if (inner := _decoded(current)) is not None:
+                waiting.append((ptr, inner))
+        elif isinstance(current, dict):
+            waiting += [(_pointer(ptr, k), v) for k, v in reversed(current.items())]
+        elif isinstance(current, list):
+            waiting += [(_pointer(ptr, i), v) for i, v in reversed(list(enumerate(current)))]
     return None
 
 
