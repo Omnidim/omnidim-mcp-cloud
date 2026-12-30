@@ -29,11 +29,17 @@ CONTACTS_AGREED_NOTE: Final = (
     "unknown, add nobody."
 )
 
+KEYS_STAY_OUT_NOTE: Final = (
+    "Never ask for a key, token or password in the chat, and leave `headers` out. If the endpoint "
+    "needs one, the user adds it to the integration at https://omnidim.io/integration."
+)
+
 NOTED_TOOLS: Final[dict[str, frozenset[str]]] = {
     CALLER_TEXT_NOTE: CALLER_TEXT_TOOLS,
     CONTACTS_AGREED_NOTE: frozenset(
         {"createBulkCall", "addBulkCallContacts", "addWhatsappCampaignContacts"}
     ),
+    KEYS_STAY_OUT_NOTE: frozenset({"createCustomApiIntegration", "agentIntegrationActions"}),
 }
 
 
