@@ -511,7 +511,24 @@ def _split_args(
     return query, headers, body
 
 
-def _coerce_args(args: dict[str, Any], schema: dict[str, Any]) -> dict[str, Any]:
+MAX_NESTING: Final = 200
+
+
+def nested_too_deep(value: object) -> bool:
+    level: list[object] = [value]
+    for _ in range(MAX_NESTING + 1):
+        level = [
+            child
+            for item in level
+            if isinstance(item, dict | list)
+            for child in (item.values() if isinstance(item, dict) else item)
+        ]
+        if not level:
+            return False
+    return True
+
+
+def coerce_args(args: dict[str, Any], schema: dict[str, Any]) -> dict[str, Any]:
     props = schema.get("properties", {})
     out = dict(args)
     for k, v in args.items():
@@ -520,7 +537,9 @@ def _coerce_args(args: dict[str, Any], schema: dict[str, Any]) -> dict[str, Any]
             continue
         try:
             parsed = json.loads(v)
-        except ValueError:
+        except (ValueError, RecursionError):
+            continue
+        if nested_too_deep(parsed):
             continue
         if (declared == "object" and isinstance(parsed, dict)) or (
             declared == "array" and isinstance(parsed, list)
@@ -617,7 +636,7 @@ def _build_call(
         action, route, arguments = _pick_action(tool, arguments)
     if "user_id" not in tool["input_schema"].get("properties", {}):
         arguments = {k: v for k, v in arguments.items() if k != "user_id"}
-    arguments = _coerce_args(arguments, tool["input_schema"])
+    arguments = coerce_args(arguments, tool["input_schema"])
     path = _substitute_path(route["path"], arguments, route["path_params"], tool["input_schema"])
     query, spec_headers, body = _split_args(
         arguments, route["path_params"], route["query_params"], route["header_params"]
@@ -718,24 +737,35 @@ def _decoded(text: str) -> Any:
         return None
     try:
         return json.loads(text)
-    except ValueError:
+    except (ValueError, RecursionError):
         return None
 
 
-def _placeholder_at(value: Any, ptr: str = "") -> str | None:
-    if isinstance(value, str):
-        if _PLACEHOLDER_RE.search(value):
-            return ptr
-        inner = _decoded(value)
-        return None if inner is None else _placeholder_at(inner, ptr)
-    children: Any = ()
-    if isinstance(value, dict):
-        children = value.items()
-    elif isinstance(value, list):
-        children = enumerate(value)
-    for key, child in children:
-        if (hit := _placeholder_at(child, _pointer(ptr, key))) is not None:
-            return hit
+type _Steps = tuple[_Steps, str | int] | None
+
+
+def _path_of(steps: _Steps) -> str:
+    keys: list[str | int] = []
+    while steps is not None:
+        steps, key = steps
+        keys.append(key)
+    return "".join(_pointer("", key) for key in reversed(keys))
+
+
+def _placeholder_at(value: Any) -> str | None:
+    waiting: list[tuple[_Steps, Any]] = [(None, value)]
+    while waiting:
+        steps, current = waiting.pop()
+        if isinstance(current, str):
+            if _PLACEHOLDER_RE.search(current):
+                return _path_of(steps)
+            if (inner := _decoded(current)) is not None:
+                waiting.append((steps, inner))
+        elif isinstance(current, dict):
+            waiting += [((steps, key), child) for key, child in reversed(current.items())]
+        elif isinstance(current, list):
+            last = len(current) - 1
+            waiting += [((steps, last - i), child) for i, child in enumerate(reversed(current))]
     return None
 
 

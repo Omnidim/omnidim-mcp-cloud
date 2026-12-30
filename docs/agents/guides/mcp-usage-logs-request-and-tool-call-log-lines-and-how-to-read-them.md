@@ -11,10 +11,12 @@ query spans at most 31 days. The Grafana board is "MCP cloud" (`/d/mcp-overview`
 
 | event | written by | fields |
 |---|---|---|
-| `mcp_request` | `app/routes/mcp.py` | method, protocol_version, uri (resources/read, skills/get), read_only, client_id, client_name, **client_app**, **client_version**, odoo_user_id |
+| `mcp_request` | `app/routes/mcp.py` | method, protocol_version, uri (resources/read, skills/get), read_only, compact (true on `/mcp/compact`), client_id, client_name, **client_app**, **client_version**, odoo_user_id |
 | `mcp_public_request` | `app/routes/mcp.py` | method, read_only, client_app, client_version. A request with no token, answered because `PUBLIC_TOOL_LIST` is on |
 | `tool_call` | `dispatch_tool` in `app/services/dispatcher.py`, before the upstream request | tool, action, method, path, **arg_names**, **unknown_arg_count**, read_part (true when the call came through `readPart`), client_id, client_name, odoo_user_id |
 | `tool_result` | `_log_result` (dispatcher) and `app/services/docs.py` | tool, action, outcome (ok, client_error, server_error, bad_response, timeout, network_error, no_fields, placeholder_refused, bad_arguments), status, **trimmed** (turn_detail, rows, parts_left_out, too_large or null: how a reply over 25,000 chars was fitted, see [long replies](long-replies-left-out-parts-and-readpart.md)), **full_chars**, duration_ms, ids |
+| `tool_search` | `_find_tool` in `app/routes/mcp.py`, `/mcp/compact` only | found (tool names), ids. The words searched are not logged |
+| `tool_refused` | `_refused` in `app/routes/mcp.py`, `/mcp/compact` only | tool, via (the runner or the tool itself), missing, not_an_input_count, wrong_value_count, ids |
 | `input_note_failed` | dispatcher | tool, error (exception type only). The reply went back without its [input note](inputs-a-tool-does-not-list-and-the-note-in-the-reply.md) |
 | `tool_upstream_5xx` | dispatcher | tool, status, body (first 500 chars of the API's error) |
 | `event_poll` | `_poll_event` in `app/routes/mcp.py`, once per `events/poll`, failed ones included | event_name (null when unknown), starting (true for a first poll), outcome (ok, error), error_code, delivered, truncated, has_more, duration_ms, ids. See [events](events-tell-an-ai-app-when-a-call-or-campaign-finishes.md) |

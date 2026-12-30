@@ -14,6 +14,20 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app import __version__
 from app._generated.tools import TOOLS
+from app.compact_tools import (
+    COMPACT_NOTE,
+    FIND_TOOL,
+    Picked,
+    Refusal,
+    checked_inputs,
+    compact_listing,
+    find_tools,
+    inner_call,
+    known_name,
+    name_to_log,
+    refuse_unsendable,
+    refuse_wrong_runner,
+)
 from app.config import get_settings
 from app.demo import DEMO_OFFER_RULE
 from app.dependencies import get_session_factory
@@ -30,7 +44,13 @@ from app.routes.icons import server_icons
 from app.scopes import DEFAULT_SCOPE, can_write
 from app.services.bearer import BearerError, ResolvedToken, resolve_bearer
 from app.services.connect import connect_integration, connect_phone_number
-from app.services.dispatcher import DispatchError, ToolResult, dispatch_tool, unfold
+from app.services.dispatcher import (
+    DispatchError,
+    ToolResult,
+    dispatch_tool,
+    nested_too_deep,
+    unfold,
+)
 from app.services.docs import DOCS_TOOL_NAMES, call_docs_tool
 from app.services.events import EVENTS, EVENTS_EXTENSION, events_for_listing, parse_poll
 from app.services.guides import read_guide
@@ -166,14 +186,24 @@ async def mcp_readonly_endpoint(
     return await _serve(request, factory, authorization, read_only=True)
 
 
+@router.post("/mcp/compact")
+async def mcp_compact_endpoint(
+    request: Request,
+    factory: Annotated[async_sessionmaker[AsyncSession], Depends(get_session_factory)],
+    authorization: Annotated[str | None, Header(alias="Authorization")] = None,
+) -> Response:
+    return await _serve(request, factory, authorization, read_only=False, compact=True)
+
+
 async def _serve(
     request: Request,
     factory: async_sessionmaker[AsyncSession],
     authorization: str | None,
     *,
     read_only: bool,
+    compact: bool = False,
 ) -> Response:
-    if authorization is None and get_settings().public_tool_list:
+    if authorization is None and get_settings().public_tool_list and not compact:
         public = await _answer_public(request, read_only=read_only)
         if public is not None:
             return public
@@ -184,13 +214,13 @@ async def _serve(
         log.info("mcp_auth_failed", reason=exc.description)
         return _bearer_challenge(exc)
 
-    response = await _answer(request, token, read_only=read_only)
-    await _log_error(request, response, token, read_only=read_only)
+    response = await _answer(request, token, read_only=read_only, compact=compact)
+    await _log_error(request, response, token, read_only=read_only, compact=compact)
     return response
 
 
 async def _log_error(
-    request: Request, response: Response, token: ResolvedToken, *, read_only: bool
+    request: Request, response: Response, token: ResolvedToken, *, read_only: bool, compact: bool
 ) -> None:
     if not response.body:
         return
@@ -199,19 +229,24 @@ async def _log_error(
     if not isinstance(error, dict):
         return
     try:
-        raw = await request.json()
-    except ValueError:
+        raw = await _body_of(request)
+    except (ValueError, RecursionError):
         raw = None
     body: dict[str, Any] = raw if isinstance(raw, dict) else {}
     method = body.get("method")
     raw_params = body.get("params")
     params: dict[str, Any] = raw_params if isinstance(raw_params, dict) else {}
+    name = params.get("name")
     log.warning(
         "mcp_error",
         method=str(method)[:100] if method is not None else None,
-        tool=str(params.get("name"))[:100] if method == "tools/call" else None,
+        tool=(
+            (name_to_log(name, params.get("arguments")) if compact else str(name)[:100])
+            if method == "tools/call"
+            else None
+        ),
         code=error.get("code"),
-        message=str(error.get("message"))[:200],
+        message=None if compact else str(error.get("message"))[:200],
         read_only=read_only,
         client_id=token.client_id,
         client_name=token.client_name,
@@ -319,6 +354,7 @@ class Call:
     token: ResolvedToken
     read_only: bool
     modern: bool
+    compact: bool = False
 
     @property
     def operator(self) -> bool:
@@ -342,7 +378,9 @@ class Call:
 
     @property
     def instructions(self) -> str:
-        return READ_ONLY_NOTE + INSTRUCTIONS if self.read_grant else INSTRUCTIONS
+        searches = self.compact and not self.scope_read_only
+        notes = (COMPACT_NOTE if searches else "") + (READ_ONLY_NOTE if self.read_grant else "")
+        return notes + INSTRUCTIONS
 
 
 Handler = Callable[[Call], Awaitable[dict[str, Any]]]
@@ -376,16 +414,22 @@ async def _ping(call: Call) -> dict[str, Any]:
     return {}
 
 
-async def _list_tools(call: Call) -> dict[str, Any]:
+def _visible_tools(call: Call) -> list[dict[str, Any]]:
     read_only = call.read_only or call.scope_read_only
-    return {"tools": _tools_for_listing(read_only, call.operator, call.allowed_tools)}
+    return _tools_for_listing(read_only, call.operator, call.allowed_tools)
+
+
+async def _list_tools(call: Call) -> dict[str, Any]:
+    visible = _visible_tools(call)
+    return {"tools": compact_listing(visible) if call.compact else visible}
 
 
 def _refuse_tool(tool_name: str, call: Call) -> None:
     if not call.operator and tool_name in _OPERATOR_ONLY_TOOLS:
         raise RpcError(-32602, f"unknown tool: {tool_name}")
     if call.scope_read_only and tool_name not in (call.allowed_tools or _READ_ONLY_TOOLS):
-        log.info("tool_call_denied", tool=tool_name, client_id=call.token.client_id)
+        denied = (known_name(tool_name) or "unknown") if call.compact else tool_name
+        log.info("tool_call_denied", tool=denied, client_id=call.token.client_id)
         raise RpcError(
             -32003, "insufficient_scope", {"tool": tool_name, "required_scope": DEFAULT_SCOPE}
         )
@@ -418,8 +462,14 @@ async def _call_tool(call: Call) -> dict[str, Any]:
     arguments = call.params.get("arguments") or {}
     if not isinstance(tool_name, str) or not isinstance(arguments, dict):
         raise RpcError(-32602, "tools/call requires name (str) + arguments (object)")
+    if call.compact:
+        return await _call_compact(call, tool_name, arguments)
     tool_name, arguments = unfold(tool_name, arguments)
     _refuse_tool(tool_name, call)
+    return await _run_allowed(call, tool_name, arguments)
+
+
+async def _run_allowed(call: Call, tool_name: str, arguments: dict[str, Any]) -> dict[str, Any]:
     if tool_name == "readPart":
         return await _read_part(call, arguments)
     try:
@@ -427,6 +477,56 @@ async def _call_tool(call: Call) -> dict[str, Any]:
     except DispatchError as exc:
         raise RpcError(exc.code, exc.message, exc.data) from exc
     return _tool_reply(result)
+
+
+def _json_reply(reply: dict[str, Any], *, is_error: bool = False) -> dict[str, Any]:
+    return {"content": [{"type": "text", "text": json.dumps(reply)}], "isError": is_error}
+
+
+def _find_tool(call: Call, arguments: dict[str, Any]) -> dict[str, Any]:
+    query = arguments.get("query")
+    if not isinstance(query, str) or not query.strip():
+        return _json_reply({"error": "query must say what you want to do."}, is_error=True)
+    found = find_tools(query, _visible_tools(call))
+    log.info(
+        "tool_search",
+        found=[t["tool"] for t in found["tools"]],
+        client_id=call.token.client_id,
+        client_name=call.token.client_name,
+        odoo_user_id=call.token.odoo_user_id,
+    )
+    return _json_reply(found)
+
+
+def _refused(call: Call, via: str, tool: str, refusal: Refusal) -> dict[str, Any]:
+    log.info(
+        "tool_refused",
+        tool=known_name(tool),
+        via=known_name(via),
+        missing=refusal.missing,
+        not_an_input_count=len(refusal.not_an_input),
+        wrong_value_count=len(refusal.wrong_value),
+        client_id=call.token.client_id,
+        client_name=call.token.client_name,
+        odoo_user_id=call.token.odoo_user_id,
+    )
+    return _json_reply(refusal.reply, is_error=True)
+
+
+async def _call_compact(call: Call, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
+    if name == FIND_TOOL:
+        return _find_tool(call, arguments)
+    inner = inner_call(name, arguments)
+    if isinstance(inner, Refusal):
+        return _refused(call, name, str(arguments.get("tool")), inner)
+    picked = Picked(*unfold(inner.tool, inner.arguments))
+    _refuse_tool(picked.tool, call)
+    if refusal := refuse_wrong_runner(name, picked.tool):
+        return _refused(call, name, picked.tool, refusal)
+    checked = checked_inputs(picked)
+    if isinstance(checked, Refusal):
+        return _refused(call, name, picked.tool, checked)
+    return await _run_allowed(call, checked.tool, checked.arguments)
 
 
 async def _read_part(call: Call, arguments: dict[str, Any]) -> dict[str, Any]:
@@ -584,11 +684,18 @@ PUBLIC_ANSWERS: Final[dict[str, PublicAnswer]] = {
 }
 
 
+async def _body_of(request: Request) -> Any:
+    body = await request.json()
+    if nested_too_deep(body):
+        raise ValueError("the request is nested too deep")
+    return body
+
+
 async def _answer_public(request: Request, *, read_only: bool) -> Response | None:
     if request.headers.get("mcp-protocol-version") == MODERN_VERSION:
         return None
     try:
-        return _public_reply(await request.json(), read_only=read_only)
+        return _public_reply(await _body_of(request), read_only=read_only)
     except (ValueError, RecursionError):
         return None
 
@@ -679,10 +786,14 @@ async def _answer_modern(
     return JSONResponse(content=_result(req_id, shaped))
 
 
-async def _answer(request: Request, token: ResolvedToken, *, read_only: bool) -> Response:
+async def _answer(
+    request: Request, token: ResolvedToken, *, read_only: bool, compact: bool = False
+) -> Response:
     try:
-        body = await request.json()
-    except ValueError:
+        body = await _body_of(request)
+        if compact:
+            refuse_unsendable(body)
+    except (ValueError, RecursionError):
         return JSONResponse(
             status_code=400,
             content=_error(None, -32700, "parse error"),
@@ -719,6 +830,7 @@ async def _answer(request: Request, token: ResolvedToken, *, read_only: bool) ->
         protocol_version=version,
         uri=str(uri)[:200] if uri is not None else None,
         read_only=read_only,
+        **({"compact": True} if compact else {}),
         client_id=token.client_id,
         client_name=token.client_name,
         client_app=client_app,
@@ -729,7 +841,7 @@ async def _answer(request: Request, token: ResolvedToken, *, read_only: bool) ->
     if is_notification:
         return Response(status_code=202)
 
-    call = Call(params=params, token=token, read_only=read_only, modern=version is not None)
+    call = Call(params, token, read_only, modern=version is not None, compact=compact)
     if version is None:
         return await _answer_legacy(str(method), req_id, call)
     return await _answer_modern(request, str(method), req_id, version, call)

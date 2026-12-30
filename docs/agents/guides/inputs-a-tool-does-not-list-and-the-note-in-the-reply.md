@@ -6,6 +6,8 @@ All guides: [README.md](README.md).
 
 ## What happens to each input
 
+This is for `/mcp` and `/mcp/readonly`. [`/mcp/compact`](compact-tool-list-find-a-tool-then-run-it.md) refuses an input the tool does not list and sends nothing, so its replies carry a note only through `readPart`.
+
 | Call | Input the tool does not list | Note |
 |---|---|---|
 | Read (GET), a different spelling of a number or yes/no input the API cannot refuse | Renamed and sent | `Read agent_id as agentid.` |
@@ -59,7 +61,7 @@ No tool declares an `outputSchema`, so an added key does not break reply validat
 
 ## Verify in prod
 
-Call `listCallLogs` with `agent_id`. The reply starts with `_input_note` and holds only that agent's calls.
+On `/mcp`, call `listCallLogs` with `agent_id`. The reply starts with `_input_note` and holds only that agent's calls.
 
 Revert: remove the `_with_input_note` and `_renamed_inputs` calls in `dispatch_tool`, then release as a `fix:`.
 
