@@ -51,8 +51,9 @@ connection's own access rules.
 
 - A call can appear a few seconds before its details are saved. An event read in that gap can show
   duration 0 and an early status, and no second event corrects it. `getCallLog` has the final values.
-- A call saved after more than 100 newer calls of the same account were already handled is not reported, and
-  `truncated` stays false. How often prod does this is not measured.
+- A call saved after more than 100 newer rows were already handled is not reported, and `truncated` stays
+  false. Chats and simulations count as rows here. How often prod does this is not measured.
+- An `agent_id` that this account does not have gives no events and no error, because the API only filters by it.
 - A finish that starts and ends between two polls is not seen. A campaign already reported as finished, then
   restarted and finished again inside one interval, sends no second event.
 - A small `maxEvents` costs more reads: each `hasMore` poll reads the waiting pages again.
@@ -63,7 +64,7 @@ connection's own access rules.
 | Code | Meaning |
 |---|---|
 | -32023 | No event has this name |
-| -32602 | Bad arguments, a bad cursor, or an id that this account does not have |
+| -32602 | Bad arguments, a bad cursor, or a campaign that this account does not have |
 | -32024 | The API answered 401 (the key was refused, so connect again) or 403 |
 | -32000 | The API failed or sent a reply we cannot read |
 
@@ -77,7 +78,7 @@ connection's own access rules.
 ## Verify and revert
 
 - Tests: `uv run pytest tests/test_mcp_events.py`.
-- In prod, each poll writes one `event_poll` line, and an API failure adds `event_upstream_error`. See
+- In prod, each poll writes one `event_poll` line, and an error status from the API adds `event_upstream_error`. See
   [the log guide](mcp-usage-logs-request-and-tool-call-log-lines-and-how-to-read-them.md).
 - To turn it off, remove `EVENTS_EXTENSION` from `_discover` and the two methods from `_HANDLERS` in
   `app/routes/mcp.py`. Nothing is stored, so there is no data to clean up.

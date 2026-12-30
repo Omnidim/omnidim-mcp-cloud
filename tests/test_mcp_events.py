@@ -184,18 +184,18 @@ async def test_a_call_saved_late_under_a_lower_id_is_still_reported(
     assert _call_ids(await _poll_ok(client, token, cursor=after_12["cursor"])) == [11]
 
 
-async def test_a_late_call_is_reported_after_ninety_nine_newer_ones(
+async def test_a_late_call_is_reported_after_a_hundred_newer_ones(
     client: AsyncClient, mock_backend: MockBackend
 ) -> None:
     token = await mint_access_token(client)
     calls = CallLog(10)
     mock_backend(calls)
     cursor = (await _poll_ok(client, token))["cursor"]
-    calls.add(*range(12, 111))
+    calls.add(*range(12, 112))
     newer = await _poll_ok(client, token, cursor=cursor)
     calls.add(11)
 
-    assert len(newer["events"]) == 99
+    assert len(newer["events"]) == 100
     assert _call_ids(await _poll_ok(client, token, cursor=newer["cursor"])) == [11]
 
 
@@ -544,3 +544,21 @@ async def test_an_api_failure_logs_its_status_and_not_its_body(
     (line,) = [line for line in _log_lines(caplog) if line["event"] == "event_upstream_error"]
     assert (line["tool"], line["status"]) == ("listCallLogs", status)
     assert CALLER not in str(_log_lines(caplog))
+
+
+@pytest.mark.parametrize(("status", "code"), [(401, -32024), (502, -32000)])
+async def test_an_html_error_page_counts_by_its_status(
+    client: AsyncClient,
+    mock_backend: MockBackend,
+    caplog: pytest.LogCaptureFixture,
+    status: int,
+    code: int,
+) -> None:
+    token = await mint_access_token(client)
+    mock_backend(lambda req: httpx.Response(status, text="<html>no</html>"))
+
+    payload = await _poll(client, token)
+
+    assert payload["error"]["code"] == code
+    (line,) = [line for line in _log_lines(caplog) if line["event"] == "event_upstream_error"]
+    assert line["status"] == status

@@ -861,8 +861,6 @@ async def fetch_payload(name: str, arguments: dict[str, Any], token: ResolvedTok
         raise DispatchError(-32000, "missing upstream credential")
     call = _build_call(_TOOLS_BY_NAME[name], arguments, token)
     res = await _send(call, name, _Attempt())
-    read_grant = is_read_grant(token.scope, token.client_id)
-    payload = _json_payload(res, read_grant)
     if res.status_code >= 400:
         log_event_upstream_error(name, res.status_code)
     if res.status_code == 401:
@@ -871,8 +869,13 @@ async def fetch_payload(name: str, arguments: dict[str, Any], token: ResolvedTok
         )
     if res.status_code == 403:
         raise DispatchError(-32024, "This account may not read what this event reports.")
-    if res.status_code == 404 or _says_no_record(payload):
-        raise DispatchError(-32602, "The id in arguments was not found on this account.")
+    unknown_id = DispatchError(-32602, "The id in arguments was not found on this account.")
+    if res.status_code == 404:
+        raise unknown_id
     if res.status_code >= 400:
         raise DispatchError(-32000, f"The OmniDimension API answered {res.status_code}.")
+    read_grant = is_read_grant(token.scope, token.client_id)
+    payload = _json_payload(res, read_grant)
+    if _says_no_record(payload):
+        raise unknown_id
     return read_view(payload, name) if read_grant else payload
