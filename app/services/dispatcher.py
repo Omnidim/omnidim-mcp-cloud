@@ -846,3 +846,19 @@ async def dispatch_tool(
         _log_result(
             name, call.action, attempt, round((time.monotonic() - started) * 1000), token
         )
+
+
+async def fetch_payload(name: str, arguments: dict[str, Any], token: ResolvedToken) -> Any:
+    if not token.odoo_api_key_value:
+        raise DispatchError(-32000, "missing upstream credential")
+    call = _build_call(_TOOLS_BY_NAME[name], arguments, token)
+    res = await _send(call, name, _Attempt())
+    read_grant = is_read_grant(token.scope, token.client_id)
+    payload = _json_payload(res, read_grant)
+    if res.status_code == 403:
+        raise DispatchError(-32024, "This account may not read what this event reports.")
+    if res.status_code == 404:
+        raise DispatchError(-32602, "The id in arguments was not found on this account.")
+    if res.status_code >= 400:
+        raise DispatchError(-32000, f"The OmniDimension API answered {res.status_code}.")
+    return read_view(payload, name) if read_grant else payload
