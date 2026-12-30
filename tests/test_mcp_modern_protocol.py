@@ -11,7 +11,12 @@ from tests.oauth_flow import mint_access_token
 
 MODERN = "2026-07-28"
 LEGACY = "2025-11-25"
-NAMED = {"tools/call": "name", "prompts/get": "name", "resources/read": "uri"}
+NAMED = {
+    "tools/call": "name",
+    "prompts/get": "name",
+    "resources/read": "uri",
+    "events/poll": "name",
+}
 
 
 def _meta(version: str) -> dict[str, Any]:
@@ -51,7 +56,7 @@ async def _modern(
     )
 
 
-async def test_discover_advertises_both_eras_and_the_skills_extension(
+async def test_discover_advertises_both_eras_and_the_extensions(
     client: AsyncClient,
 ) -> None:
     token = await mint_access_token(client)
@@ -61,7 +66,10 @@ async def test_discover_advertises_both_eras_and_the_skills_extension(
     result = res.json()["result"]
     assert res.status_code == 200
     assert result["supportedVersions"] == [MODERN, LEGACY]
-    assert result["capabilities"]["extensions"] == {"io.modelcontextprotocol/skills": {}}
+    assert result["capabilities"]["extensions"] == {
+        "io.modelcontextprotocol/skills": {},
+        "io.modelcontextprotocol/events": {},
+    }
     assert {"tools", "prompts", "resources"} <= set(result["capabilities"])
     assert "readGuide" in result["instructions"]
     assert result["resultType"] == "complete"
