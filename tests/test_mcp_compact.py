@@ -800,32 +800,83 @@ async def test_an_id_may_be_a_number_but_not_yes_or_no(
     assert len(captured) == sent
 
 
-@pytest.mark.parametrize("depth", [900, 30_000, 40_000])
-@pytest.mark.parametrize("path", ["/mcp", "/mcp/readonly", COMPACT])
+ADDRESSES = ["/mcp", "/mcp/readonly", COMPACT]
+
+
+async def _post_text(client: AsyncClient, path: str, body: str) -> httpx.Response:
+    token = await mint_access_token(client)
+    headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
+    try:
+        return await client.post(path, content=body, headers=headers)
+    except RecursionError:
+        return httpx.Response(500)
+
+
+@pytest.mark.parametrize("depth", [200, 900, 30_000, 40_000])
+@pytest.mark.parametrize("path", ADDRESSES)
+@pytest.mark.parametrize("unit", [("[", "]"), ('{"a":', "}")], ids=["lists", "objects"])
 @pytest.mark.parametrize(
     "fields",
     [
-        '"method": DEEP',
-        '"method": "tools/call", "params": {"name": DEEP, "arguments": {}}',
-        '"method": "tools/call", "params": {"name": "runChangeTool", "arguments": {"tool": DEEP}}',
-        '"method": "resources/read", "params": {"uri": DEEP}',
-        '"method": "tools/list", "params": {"_meta": DEEP}',
+        '"id": DEEP, "method": "tools/call", "params": {"name": "getAgent", "arguments": {}}',
+        '"id": 1, "method": DEEP',
+        '"id": 1, "method": "tools/call", "params": {"name": DEEP, "arguments": {}}',
+        '"id": 1, "method": "resources/read", "params": {"uri": DEEP}',
+        '"id": 1, "method": "tools/list", "params": {"_meta": DEEP}',
     ],
-    ids=["method", "tool", "runner_tool", "uri", "meta"],
+    ids=["id", "method", "tool", "uri", "meta"],
 )
-async def test_a_deep_name_gets_an_answer(
-    client: AsyncClient, mock_backend: MockBackend, path: str, fields: str, depth: int
+async def test_a_request_nested_too_deep_is_refused_before_anything_runs(
+    client: AsyncClient,
+    mock_backend: MockBackend,
+    path: str,
+    fields: str,
+    unit: tuple[str, str],
+    depth: int,
 ) -> None:
-    token = await mint_access_token(client)
     captured = mock_backend(lambda req: httpx.Response(200, json={"id": 1}))
+    deep = unit[0] * depth + "1" + unit[1] * depth
 
-    body = f'{{"jsonrpc": "2.0", "id": 1, {fields}}}'.replace("DEEP", "[" * depth + "]" * depth)
-    headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
+    response = await _post_text(
+        client, path, f'{{"jsonrpc": "2.0", {fields}}}'.replace("DEEP", deep)
+    )
 
-    try:
-        response = await client.post(path, content=body, headers=headers)
-    except RecursionError:
-        response = httpx.Response(500)
-
-    assert response.status_code in (200, 400)
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == -32700
     assert captured == []
+
+
+@pytest.mark.parametrize("depth", [150, 990, 5000, 30_000, 40_000])
+@pytest.mark.parametrize("path", ["/mcp", COMPACT])
+@pytest.mark.parametrize("field", ["name", "transcriber"])
+async def test_deep_json_sent_as_text_gets_an_answer(
+    client: AsyncClient, mock_backend: MockBackend, path: str, field: str, depth: int
+) -> None:
+    mock_backend(lambda req: httpx.Response(200, json={"id": 1}))
+    text = '{"a":' * depth + "1" + "}" * depth
+    arguments = {"name": "A", "context_breakdown": [], field: text}
+    params = {"name": "createAgent", "arguments": arguments}
+    call = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": params}
+
+    response = await _post_text(client, path, json.dumps(call))
+
+    assert response.status_code == 200
+
+
+@pytest.mark.parametrize("path", ["/mcp", COMPACT])
+async def test_a_request_at_the_nesting_limit_still_runs(
+    client: AsyncClient, mock_backend: MockBackend, path: str
+) -> None:
+    captured = mock_backend(lambda req: httpx.Response(200, json={"id": 1}))
+    levels = 197
+    transcriber = '{"a":' * levels + "1" + "}" * levels
+    arguments = f'{{"name": "A", "context_breakdown": [], "transcriber": {transcriber}}}'
+    params = f'{{"name": "createAgent", "arguments": {arguments}}}'
+
+    response = await _post_text(
+        client, path, f'{{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {params}}}'
+    )
+
+    assert response.status_code == 200
+    assert response.json()["result"]["isError"] is False
+    assert len(captured) == 1

@@ -509,6 +509,23 @@ def _split_args(
     return query, headers, body
 
 
+MAX_NESTING: Final = 200
+
+
+def nested_too_deep(value: object) -> bool:
+    level: list[object] = [value]
+    for _ in range(MAX_NESTING + 1):
+        level = [
+            child
+            for item in level
+            if isinstance(item, dict | list)
+            for child in (item.values() if isinstance(item, dict) else item)
+        ]
+        if not level:
+            return False
+    return True
+
+
 def coerce_args(args: dict[str, Any], schema: dict[str, Any]) -> dict[str, Any]:
     props = schema.get("properties", {})
     out = dict(args)
@@ -519,6 +536,8 @@ def coerce_args(args: dict[str, Any], schema: dict[str, Any]) -> dict[str, Any]:
         try:
             parsed = json.loads(v)
         except (ValueError, RecursionError):
+            continue
+        if nested_too_deep(parsed):
             continue
         if (declared == "object" and isinstance(parsed, dict)) or (
             declared == "array" and isinstance(parsed, list)

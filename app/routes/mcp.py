@@ -43,7 +43,13 @@ from app.routes.icons import server_icons
 from app.scopes import DEFAULT_SCOPE, can_write
 from app.services.bearer import BearerError, ResolvedToken, resolve_bearer
 from app.services.connect import connect_integration, connect_phone_number
-from app.services.dispatcher import DispatchError, ToolResult, dispatch_tool, unfold
+from app.services.dispatcher import (
+    DispatchError,
+    ToolResult,
+    dispatch_tool,
+    nested_too_deep,
+    unfold,
+)
 from app.services.docs import DOCS_TOOL_NAMES, call_docs_tool
 from app.services.guides import read_guide
 from app.skills import SKILLS_EXTENSION, read_skill_file, skill_entries, skill_entry
@@ -221,7 +227,7 @@ async def _log_error(
     if not isinstance(error, dict):
         return
     try:
-        raw = await request.json()
+        raw = await _body_of(request)
     except (ValueError, RecursionError):
         raw = None
     body: dict[str, Any] = raw if isinstance(raw, dict) else {}
@@ -231,9 +237,9 @@ async def _log_error(
     name = params.get("name")
     log.warning(
         "mcp_error",
-        method=_as_text(method)[:100] if method is not None else None,
+        method=str(method)[:100] if method is not None else None,
         tool=(
-            (name_to_log(name, params.get("arguments")) if compact else _as_text(name)[:100])
+            (name_to_log(name, params.get("arguments")) if compact else str(name)[:100])
             if method == "tools/call"
             else None
         ),
@@ -283,13 +289,6 @@ class RpcError(Exception):
         self.data = data
 
 
-def _as_text(value: object) -> str:
-    try:
-        return str(value)
-    except RecursionError:
-        return type(value).__name__
-
-
 class MethodNotFound(RpcError):
     def __init__(self, method: str) -> None:
         super().__init__(-32601, f"method not supported: {method}")
@@ -299,7 +298,7 @@ def _requested_version(params: dict[str, Any]) -> str | None:
     meta = params.get("_meta")
     if not isinstance(meta, dict) or meta.get(_VERSION_KEY) is None:
         return None
-    return _as_text(meta[_VERSION_KEY])
+    return str(meta[_VERSION_KEY])
 
 
 def _client_app(method: object, params: dict[str, Any]) -> tuple[str | None, str | None]:
@@ -481,7 +480,7 @@ def _find_tool(call: Call, arguments: dict[str, Any]) -> dict[str, Any]:
     return _json_reply(found)
 
 
-def _refused(call: Call, via: str, tool: object, refusal: Refusal) -> dict[str, Any]:
+def _refused(call: Call, via: str, tool: str, refusal: Refusal) -> dict[str, Any]:
     log.info(
         "tool_refused",
         tool=known_name(tool),
@@ -501,7 +500,7 @@ async def _call_compact(call: Call, name: str, arguments: dict[str, Any]) -> dic
         return _find_tool(call, arguments)
     inner = inner_call(name, arguments)
     if isinstance(inner, Refusal):
-        return _refused(call, name, arguments.get("tool"), inner)
+        return _refused(call, name, str(arguments.get("tool")), inner)
     picked = Picked(*unfold(inner.tool, inner.arguments))
     _refuse_tool(picked.tool, call)
     if refusal := refuse_wrong_runner(name, picked.tool):
@@ -625,11 +624,18 @@ PUBLIC_ANSWERS: Final[dict[str, PublicAnswer]] = {
 }
 
 
+async def _body_of(request: Request) -> Any:
+    body = await request.json()
+    if nested_too_deep(body):
+        raise ValueError("the request is nested too deep")
+    return body
+
+
 async def _answer_public(request: Request, *, read_only: bool) -> Response | None:
     if request.headers.get("mcp-protocol-version") == MODERN_VERSION:
         return None
     try:
-        return _public_reply(await request.json(), read_only=read_only)
+        return _public_reply(await _body_of(request), read_only=read_only)
     except (ValueError, RecursionError):
         return None
 
@@ -724,7 +730,7 @@ async def _answer(
     request: Request, token: ResolvedToken, *, read_only: bool, compact: bool = False
 ) -> Response:
     try:
-        body = await request.json()
+        body = await _body_of(request)
         if compact:
             refuse_unsendable(body)
     except (ValueError, RecursionError):
@@ -760,9 +766,9 @@ async def _answer(
     client_app, client_version = _client_app(method, params)
     log.info(
         "mcp_request",
-        method=_as_text(method)[:100] if isinstance(method, list | dict) else method,
+        method=method,
         protocol_version=version,
-        uri=_as_text(uri)[:200] if uri is not None else None,
+        uri=str(uri)[:200] if uri is not None else None,
         read_only=read_only,
         **({"compact": True} if compact else {}),
         client_id=token.client_id,
@@ -777,5 +783,5 @@ async def _answer(
 
     call = Call(params, token, read_only, modern=version is not None, compact=compact)
     if version is None:
-        return await _answer_legacy(_as_text(method), req_id, call)
-    return await _answer_modern(request, _as_text(method), req_id, version, call)
+        return await _answer_legacy(str(method), req_id, call)
+    return await _answer_modern(request, str(method), req_id, version, call)
