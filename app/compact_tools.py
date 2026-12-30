@@ -12,7 +12,7 @@ from jsonschema import Draft202012Validator
 
 from app._generated.tools import TOOLS
 from app.procedures import EXTRA_TOOLS
-from app.services.dispatcher import coerce_args
+from app.services.dispatcher import coerce_args, nested_too_deep
 
 FIND_TOOL: Final = "findTool"
 LISTED_CHANGES: Final = frozenset(
@@ -310,6 +310,8 @@ def _as_object(arguments: object) -> dict[str, Any] | None:
             arguments = json.loads(arguments)
         except (ValueError, RecursionError):
             return None
+    if nested_too_deep(arguments):
+        return None
     return arguments if isinstance(arguments, dict) else None
 
 

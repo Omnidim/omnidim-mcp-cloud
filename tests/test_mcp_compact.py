@@ -16,7 +16,7 @@ from app.procedures import EXTRA_TOOLS
 from app.routes import mcp
 from app.routes.mcp import _tools_for_listing
 from app.services import dispatcher
-from app.services.dispatcher import _placeholder_at
+from app.services.dispatcher import _placeholder_at, coerce_args
 from tests.oauth_flow import mint_access_token
 from tests.test_read_only_grant import READ, _connect
 from tests.test_tool_call_arg_names import _Recorder
@@ -880,3 +880,26 @@ async def test_a_request_at_the_nesting_limit_still_runs(
     assert response.status_code == 200
     assert response.json()["result"]["isError"] is False
     assert len(captured) == 1
+
+
+async def test_runner_inputs_sent_as_deep_text_are_refused(
+    client: AsyncClient, mock_backend: MockBackend
+) -> None:
+    captured = mock_backend(lambda req: httpx.Response(200, json={"id": 1}))
+    deep = '{"a":' * 205 + "1" + "}" * 205
+    inputs = f'{{"name": "A", "context_breakdown": [], "transcriber": {deep}}}'
+    params = {"name": "runSensitiveTool", "arguments": {"tool": "createAgent", "arguments": inputs}}
+    call = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": params}
+
+    response = await _post_text(client, COMPACT, json.dumps(call))
+
+    assert response.json()["result"]["isError"] is True
+    assert captured == []
+
+
+def test_text_past_the_nesting_limit_stays_text() -> None:
+    schema = {"properties": {"transcriber": {"type": "object"}}}
+    allowed, too_deep = ('{"a":' * n + "1" + "}" * n for n in (200, 201))
+
+    assert isinstance(coerce_args({"transcriber": allowed}, schema)["transcriber"], dict)
+    assert coerce_args({"transcriber": too_deep}, schema) == {"transcriber": too_deep}
