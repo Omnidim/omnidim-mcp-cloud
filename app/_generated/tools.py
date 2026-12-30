@@ -2245,6 +2245,20 @@ _TOOLS_JSON = r"""[
                             "default": false,
                             "type": "boolean"
                         },
+                        "retry_on": {
+                            "description": "Which call outcomes auto retry calls again.",
+                            "items": {
+                                "enum": [
+                                    "no-answer",
+                                    "busy",
+                                    "failed",
+                                    "cancelled",
+                                    "voicemail_detected"
+                                ],
+                                "type": "string"
+                            },
+                            "type": "array"
+                        },
                         "auto_retry_schedule": {
                             "deprecated": true,
                             "description": "Deprecated: send `retry_steps`. Still accepted: without\n`retry_steps`, `immediately` becomes a 0-minute step per\nretry, `next_day` a 1-day step per retry, and\n`scheduled_time` a step of `retry_schedule_days` and\n`retry_schedule_hours` per retry (at most 30 days).\n",
