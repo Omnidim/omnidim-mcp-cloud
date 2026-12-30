@@ -9,7 +9,7 @@ from typing import Annotated, Any, Final, Literal
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, ValidationError
 
 from app.services.bearer import ResolvedToken
-from app.services.dispatcher import DispatchError, fetch_payload
+from app.services.dispatcher import DispatchError, fetch_payload, log_event_upstream_error
 
 EVENTS_EXTENSION: Final = "io.modelcontextprotocol/events"
 NEXT_POLL_MS: Final = 30_000
@@ -77,13 +77,15 @@ class PollParams(BaseModel):
 
 class _CallCursor(_Strict):
     kind: Literal["call"] = "call"
+    agent_id: int | None
     after: int
-    seen: list[int] = Field(max_length=2 * MAX_PAGES * _PAGE_SIZE)
+    seen: list[int] = Field(max_length=_REMEMBERED_CALLS)
     at: int
 
 
 class _CampaignCursor(_Strict):
     kind: Literal["campaign"] = "campaign"
+    bulk_call_id: int
     open_since: int | None
 
 
@@ -173,6 +175,14 @@ def _decoded[C: BaseModel](cursor: str, model: type[C]) -> C:
         ) from exc
 
 
+def _refuse_other_arguments(made_for: int | None, asked: int | None) -> None:
+    if made_for != asked:
+        raise DispatchError(
+            INVALID_PARAMS,
+            "cursor belongs to other arguments. Poll without a cursor to start from now.",
+        )
+
+
 def _occurrence(name: str, event_id: str, moment: datetime, data: BaseModel) -> dict[str, Any]:
     return {
         "eventId": event_id,
@@ -182,10 +192,11 @@ def _occurrence(name: str, event_id: str, moment: datetime, data: BaseModel) -> 
     }
 
 
-def _parsed_upstream[M: BaseModel](payload: Any, model: type[M]) -> M:
+def _parsed_upstream[M: BaseModel](tool: str, payload: Any, model: type[M]) -> M:
     try:
         return model.model_validate(payload)
     except ValidationError as exc:
+        log_event_upstream_error(tool, 200)
         raise DispatchError(
             UPSTREAM_FAILED, "The OmniDimension API could not answer this poll. Poll again later."
         ) from exc
@@ -201,7 +212,7 @@ async def _call_page(agent_id: int | None, page: int, token: ResolvedToken) -> l
     if agent_id is not None:
         arguments["agentid"] = agent_id
     payload = await fetch_payload("listCallLogs", arguments, token)
-    return _parsed_upstream(payload, _CallPage).call_log_data
+    return _parsed_upstream("listCallLogs", payload, _CallPage).call_log_data
 
 
 async def _calls_after(
@@ -217,12 +228,10 @@ async def _calls_after(
     return rows, False
 
 
-def _advanced(low_mark: int, handled: set[int], first_waiting: int | None) -> tuple[int, list[int]]:
+def _advanced(low_mark: int, handled: set[int]) -> tuple[int, list[int]]:
     forgotten = sorted(handled)[:-_REMEMBERED_CALLS]
     if forgotten:
         low_mark = max(low_mark, forgotten[-1])
-    if first_waiting is not None:
-        low_mark = min(low_mark, first_waiting - 1)
     return low_mark, sorted(i for i in handled if i > low_mark)
 
 
@@ -245,9 +254,9 @@ def _call_event(row: _CallRow) -> dict[str, Any]:
 
 async def _start_calls(agent_id: int | None, token: ResolvedToken) -> PollResult:
     page = await _call_page(agent_id, 1, token)
-    low_mark = page[-1].id - 1 if len(page) == _PAGE_SIZE else 0
-    low_mark, seen = _advanced(low_mark, {row.id for row in page}, None)
-    return PollResult(_encoded(_CallCursor(after=low_mark, seen=seen, at=_millis(_now()))))
+    low_mark, seen = _advanced(0, {row.id for row in page})
+    cursor = _CallCursor(agent_id=agent_id, after=low_mark, seen=seen, at=_millis(_now()))
+    return PollResult(_encoded(cursor))
 
 
 async def _poll_calls(params: PollParams, token: ResolvedToken) -> PollResult:
@@ -255,6 +264,7 @@ async def _poll_calls(params: PollParams, token: ResolvedToken) -> PollResult:
     if params.cursor is None:
         return await _start_calls(arguments.agent_id, token)
     cursor = _decoded(params.cursor, _CallCursor)
+    _refuse_other_arguments(cursor.agent_id, arguments.agent_id)
 
     rows, complete = await _calls_after(cursor.after, arguments.agent_id, token)
     low_mark = cursor.after if complete else max(cursor.after, min(rows) - 1)
@@ -271,10 +281,12 @@ async def _poll_calls(params: PollParams, token: ResolvedToken) -> PollResult:
     waiting = wanted[limit:]
     first_waiting = waiting[0].id if waiting else None
     handled = seen | {row.id for row in fresh if first_waiting is None or row.id < first_waiting}
-    low_mark, remembered = _advanced(low_mark, handled, first_waiting)
+    low_mark, remembered = _advanced(low_mark, handled)
     now = _millis(_now())
     return PollResult(
-        cursor=_encoded(_CallCursor(after=low_mark, seen=remembered, at=now)),
+        cursor=_encoded(
+            _CallCursor(agent_id=arguments.agent_id, after=low_mark, seen=remembered, at=now)
+        ),
         events=[_call_event(row) for row in wanted[:limit]],
         truncated=(
             not complete
@@ -288,13 +300,17 @@ async def _poll_calls(params: PollParams, token: ResolvedToken) -> PollResult:
 async def _poll_campaign(params: PollParams, token: ResolvedToken) -> PollResult:
     bulk_call_id = _checked_arguments(CampaignArguments, params).bulk_call_id
     cursor = None if params.cursor is None else _decoded(params.cursor, _CampaignCursor)
+    if cursor is not None:
+        _refuse_other_arguments(cursor.bulk_call_id, bulk_call_id)
     payload = await fetch_payload("getBulkCallLiveStatus", {"bulk_call_id": bulk_call_id}, token)
-    campaign = _parsed_upstream(payload, _CampaignStatus)
+    campaign = _parsed_upstream("getBulkCallLiveStatus", payload, _CampaignStatus)
     open_since = None if cursor is None else cursor.open_since
     if campaign.campaign_status not in _FINAL_CAMPAIGN_STATUSES:
         still_open = _millis(_now()) if open_since is None else open_since
-        return PollResult(_encoded(_CampaignCursor(open_since=still_open)))
-    finished = _encoded(_CampaignCursor(open_since=None))
+        return PollResult(
+            _encoded(_CampaignCursor(bulk_call_id=bulk_call_id, open_since=still_open))
+        )
+    finished = _encoded(_CampaignCursor(bulk_call_id=bulk_call_id, open_since=None))
     if open_since is None:
         return PollResult(finished)
     data = CampaignFinished(

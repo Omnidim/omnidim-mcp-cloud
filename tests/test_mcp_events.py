@@ -184,6 +184,21 @@ async def test_a_call_saved_late_under_a_lower_id_is_still_reported(
     assert _call_ids(await _poll_ok(client, token, cursor=after_12["cursor"])) == [11]
 
 
+async def test_a_late_call_is_reported_after_ninety_nine_newer_ones(
+    client: AsyncClient, mock_backend: MockBackend
+) -> None:
+    token = await mint_access_token(client)
+    calls = CallLog(10)
+    mock_backend(calls)
+    cursor = (await _poll_ok(client, token))["cursor"]
+    calls.add(*range(12, 111))
+    newer = await _poll_ok(client, token, cursor=cursor)
+    calls.add(11)
+
+    assert len(newer["events"]) == 99
+    assert _call_ids(await _poll_ok(client, token, cursor=newer["cursor"])) == [11]
+
+
 async def test_chats_and_simulations_are_not_calls(
     client: AsyncClient, mock_backend: MockBackend
 ) -> None:
@@ -208,14 +223,14 @@ async def test_a_burst_arrives_whole_across_small_batches(
     calls.add(*range(200, 500))
 
     seen: list[int] = []
-    more = True
-    while more:
+    for _ in range(5):
         result = await _poll_ok(client, token, cursor=cursor, maxEvents=70)
         assert len(result["events"]) <= 70
         assert result["truncated"] is False
         seen += _call_ids(result)
-        cursor, more = result["cursor"], result["hasMore"]
+        cursor = result["cursor"]
 
+    assert result["hasMore"] is False
     assert seen == list(range(200, 500))
 
 
@@ -329,6 +344,22 @@ async def test_a_campaign_is_reported_once_each_time_it_finishes(
     assert len({e["eventId"] for e in reported}) == 2
 
 
+@pytest.mark.parametrize("final", ["completed", "failed", "cancelled", "archived"])
+async def test_every_way_a_campaign_stops_for_good_is_reported(
+    client: AsyncClient, mock_backend: MockBackend, final: str
+) -> None:
+    token = await mint_access_token(client)
+    status = {"now": "in_progress"}
+    mock_backend(_campaign(status))
+    ask: dict[str, Any] = {"name": "campaign.finished", "arguments": {"bulk_call_id": 5}}
+    cursor = (await _poll_ok(client, token, **ask))["cursor"]
+    status["now"] = final
+
+    result = await _poll_ok(client, token, **ask, cursor=cursor)
+
+    assert [e["data"]["status"] for e in result["events"]] == [final]
+
+
 async def test_polling_again_with_the_same_cursor_repeats_the_same_event_id(
     client: AsyncClient, mock_backend: MockBackend
 ) -> None:
@@ -398,8 +429,34 @@ async def test_a_cursor_from_another_event_is_refused(
 
 
 @pytest.mark.parametrize(
+    ("name", "first", "second"),
+    [
+        ("campaign.finished", {"bulk_call_id": 5}, {"bulk_call_id": 6}),
+        ("call.finished", {"agent_id": 1}, {"agent_id": 2}),
+        ("call.finished", {"agent_id": 1}, {}),
+    ],
+)
+async def test_a_cursor_works_only_with_the_arguments_it_was_made_for(
+    client: AsyncClient,
+    mock_backend: MockBackend,
+    name: str,
+    first: dict[str, int],
+    second: dict[str, int],
+) -> None:
+    token = await mint_access_token(client)
+    mock_backend(CallLog(1) if name == "call.finished" else _campaign({"now": "in_progress"}))
+    cursor = (await _poll_ok(client, token, name, arguments=first))["cursor"]
+
+    payload = await _poll(client, token, name, arguments=second, cursor=cursor)
+
+    assert payload["error"]["code"] == -32602
+
+
+@pytest.mark.parametrize(
     ("status", "body", "code"),
     [
+        (200, {"status": "No Record Found", "error": "Bulk Call Campaign Doesn't Exist"}, -32602),
+        (401, {"error": "unauthorized"}, -32024),
         (403, {"error": "no"}, -32024),
         (404, {"error": "no"}, -32602),
         (500, {"error": "no"}, -32000),
@@ -438,11 +495,12 @@ async def test_a_poll_logs_one_line_without_values(
     token = await mint_access_token(client)
     calls = CallLog()
     mock_backend(calls)
-    cursor = (await _poll_ok(client, token))["cursor"]
+    watched = {"agent_id": 424242}
+    cursor = (await _poll_ok(client, token, arguments=watched))["cursor"]
     calls.add(7)
 
     caplog.clear()
-    await _poll_ok(client, token, cursor=cursor, arguments={"agent_id": 424242})
+    await _poll_ok(client, token, cursor=cursor, arguments=watched)
     logs = _log_lines(caplog)
 
     lines = [line for line in logs if line["event"] == "event_poll"]
@@ -466,3 +524,23 @@ async def test_a_refused_poll_is_logged_without_the_name_it_sent(
     assert (line["outcome"], line["event_name"]) == ("error", None)
     assert line["error_code"] == -32023
     assert "secret.thing" not in str(line)
+
+
+@pytest.mark.parametrize(
+    ("status", "body"), [(500, {"error": CALLER}), (401, {"error": CALLER}), (200, {"odd": CALLER})]
+)
+async def test_an_api_failure_logs_its_status_and_not_its_body(
+    client: AsyncClient,
+    mock_backend: MockBackend,
+    caplog: pytest.LogCaptureFixture,
+    status: int,
+    body: dict[str, str],
+) -> None:
+    token = await mint_access_token(client)
+    mock_backend(lambda req: httpx.Response(status, json=body))
+
+    await _poll(client, token)
+
+    (line,) = [line for line in _log_lines(caplog) if line["event"] == "event_upstream_error"]
+    assert (line["tool"], line["status"]) == ("listCallLogs", status)
+    assert CALLER not in str(_log_lines(caplog))
