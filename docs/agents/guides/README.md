@@ -9,7 +9,7 @@ guide whose "Read it when" matches the task.** A guide with a folder of the same
 longer references and scripts there.
 
 Each guide also keeps the decisions for its area in a `## Decisions` section. When code
-changes, its guide changes in the same PR; the full rule is in AGENTS.md ("Guides").
+changes, its guide changes in the same PR; the full rule is in CLAUDE.md ("Guides").
 
 | Guide | Read it when |
 |---|---|
