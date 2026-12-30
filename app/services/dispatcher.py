@@ -876,3 +876,36 @@ async def dispatch_tool(
         _log_result(
             name, call.action, attempt, round((time.monotonic() - started) * 1000), token
         )
+
+
+def log_event_upstream_error(tool: str, status: int) -> None:
+    log.warning("event_upstream_error", tool=tool, status=status)
+
+
+def _says_no_record(payload: Any) -> bool:
+    return isinstance(payload, dict) and payload.get("status") == "No Record Found"
+
+
+async def fetch_payload(name: str, arguments: dict[str, Any], token: ResolvedToken) -> Any:
+    if not token.odoo_api_key_value:
+        raise DispatchError(-32000, "missing upstream credential")
+    call = _build_call(_TOOLS_BY_NAME[name], arguments, token)
+    res = await _send(call, name, _Attempt())
+    if res.status_code >= 400:
+        log_event_upstream_error(name, res.status_code)
+    if res.status_code == 401:
+        raise DispatchError(
+            -32024, "The OmniDimension API key behind this connection was refused. Connect again."
+        )
+    if res.status_code == 403:
+        raise DispatchError(-32024, "This account may not read what this event reports.")
+    unknown_id = DispatchError(-32602, "The id in arguments was not found on this account.")
+    if res.status_code == 404:
+        raise unknown_id
+    if res.status_code >= 400:
+        raise DispatchError(-32000, f"The OmniDimension API answered {res.status_code}.")
+    read_grant = is_read_grant(token.scope, token.client_id)
+    payload = _json_payload(res, read_grant)
+    if _says_no_record(payload):
+        raise unknown_id
+    return read_view(payload, name) if read_grant else payload

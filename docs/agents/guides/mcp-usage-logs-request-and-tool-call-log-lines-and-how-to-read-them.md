@@ -18,6 +18,8 @@ query spans at most 31 days. The Grafana board is "MCP cloud" (`/d/mcp-overview`
 | `tool_search` | `_find_tool` in `app/routes/mcp.py`, `/mcp/compact` only | found (tool names), ids. The words searched are not logged |
 | `tool_refused` | `_refused` in `app/routes/mcp.py`, `/mcp/compact` only | tool, via (the runner or the tool itself), missing, not_an_input_count, wrong_value_count, ids |
 | `tool_upstream_5xx` | dispatcher | tool, status, body (first 500 chars of the API's error) |
+| `event_poll` | `_poll_event` in `app/routes/mcp.py`, once per `events/poll`, failed ones included | event_name (null when unknown), starting (true for a first poll), outcome (ok, error), error_code, delivered, truncated, has_more, duration_ms, ids. See [events](events-tell-an-ai-app-when-a-call-or-campaign-finishes.md) |
+| `event_upstream_error` | `fetch_payload` (dispatcher) and `app/services/events.py`, when the API answers an event poll with an error status or with JSON we cannot use. A timeout or a network error shows only in `mcp_error` | tool, status (200 means an unreadable reply). Never the body |
 | `mcp_error` | `app/routes/mcp.py` | method, tool, code, message, read_only, ids |
 | `mcp_auth_failed`, `tool_call_denied` | `app/routes/mcp.py` | reason / tool |
 | OAuth: `oauth_client_registered`, `authorization_request_created`, `authorization_code_issued`, `tokens_issued`, `token_revoked`, `grant_replaced`, `authorization_request_denied` | `app/services/` | client_id, grant_id |

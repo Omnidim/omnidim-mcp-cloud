@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import base64
 import json
+import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Annotated, Any, Final
@@ -51,6 +52,7 @@ from app.services.dispatcher import (
     unfold,
 )
 from app.services.docs import DOCS_TOOL_NAMES, call_docs_tool
+from app.services.events import EVENTS, EVENTS_EXTENSION, events_for_listing, parse_poll
 from app.services.guides import read_guide
 from app.skills import SKILLS_EXTENSION, read_skill_file, skill_entries, skill_entry
 from app.tool_hints import tool_description, tool_meta
@@ -270,9 +272,16 @@ _CACHEABLE = frozenset(
         "skills/get",
     }
 )
-_MODERN_ONLY = frozenset({"server/discover", "skills/list", "skills/get"})
+_MODERN_ONLY = frozenset(
+    {"server/discover", "skills/list", "skills/get", "events/list", "events/poll"}
+)
 _LEGACY_ONLY = frozenset({"initialize", "ping"})
-_NAME_FIELD = {"tools/call": "name", "prompts/get": "name", "resources/read": "uri"}
+_NAME_FIELD = {
+    "tools/call": "name",
+    "prompts/get": "name",
+    "resources/read": "uri",
+    "events/poll": "name",
+}
 _BASE64_START, _BASE64_END = "=?base64?", "?="
 _CAPABILITIES: dict[str, Any] = {
     "tools": {"listChanged": False},
@@ -393,7 +402,10 @@ async def _initialize(call: Call) -> dict[str, Any]:
 async def _discover(call: Call) -> dict[str, Any]:
     return {
         "supportedVersions": SUPPORTED_VERSIONS,
-        "capabilities": {**_CAPABILITIES, "extensions": {SKILLS_EXTENSION: {}}},
+        "capabilities": {
+            **_CAPABILITIES,
+            "extensions": {SKILLS_EXTENSION: {}, EVENTS_EXTENSION: {}},
+        },
         "instructions": call.instructions,
     }
 
@@ -588,6 +600,46 @@ async def _get_skill(call: Call) -> dict[str, Any]:
     return {"skill": entry, **CACHE_HINTS}
 
 
+async def _list_events(call: Call) -> dict[str, Any]:
+    return {"events": events_for_listing()}
+
+
+async def _poll_event(call: Call) -> dict[str, Any]:
+    started = time.monotonic()
+    name = call.params.get("name")
+    line: dict[str, Any] = {
+        "event_name": name if isinstance(name, str) and name in EVENTS else None,
+        "starting": call.params.get("cursor") is None,
+        "outcome": "error",
+    }
+    try:
+        params, source = parse_poll(call.params)
+        _refuse_tool(source.tool, call)
+        result = await source.poll(params, call.token)
+        line |= {
+            "outcome": "ok",
+            "delivered": len(result.events),
+            "truncated": result.truncated,
+            "has_more": result.has_more,
+        }
+        return result.as_reply()
+    except DispatchError as exc:
+        line["error_code"] = exc.code
+        raise RpcError(exc.code, exc.message, exc.data) from exc
+    except RpcError as exc:
+        line["error_code"] = exc.code
+        raise
+    finally:
+        log.info(
+            "event_poll",
+            **line,
+            duration_ms=round((time.monotonic() - started) * 1000),
+            client_id=call.token.client_id,
+            client_name=call.token.client_name,
+            odoo_user_id=call.token.odoo_user_id,
+        )
+
+
 _HANDLERS: dict[str, Handler] = {
     "initialize": _initialize,
     "server/discover": _discover,
@@ -601,6 +653,8 @@ _HANDLERS: dict[str, Handler] = {
     "resources/read": _read_resource,
     "skills/list": _list_skills,
     "skills/get": _get_skill,
+    "events/list": _list_events,
+    "events/poll": _poll_event,
 }
 
 
