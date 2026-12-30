@@ -10,7 +10,7 @@ and `/mcp/readonly` are unchanged.
 
 | Listed | What it is for |
 |---|---|
-| Every tool that only reads, and the changes in `LISTED_CHANGES` | Called directly, the same as on `/mcp` |
+| Every tool that only reads, and the changes in `LISTED_CHANGES` | Called directly. Wrong inputs are refused, as below |
 | `findTool` | Finds any other tool by what the user wants, or by exact name, and returns its inputs |
 | `runChangeTool` | Runs a tool that creates or edits |
 | `runSensitiveTool` | Runs a tool that can contact people, spend money or delete |
@@ -23,6 +23,8 @@ and `/mcp/readonly` are unchanged.
 - A tool that is not listed runs only through its runner, so the app always asks for the right risk.
 - A missing, unlisted, misplaced or wrong input runs nothing. The reply names the problem and shows
   the inputs. For a tool with an `action`, it shows the inputs of that action only.
+- `readPart` is the exception. It only reads, and the inputs it repeats for the inner tool are
+  renamed or left out with a [note](inputs-a-tool-does-not-list-and-the-note-in-the-reply.md), as on `/mcp`.
 - A whole number or a true or false sent as text is converted, and so is a number sent for a text
   id. A number sent for a phone number is refused, because it may lack the country code. A value
   inside another input is not converted.
@@ -70,5 +72,6 @@ Nobody is moved to this address. An app that connected it goes back by connectin
 - 2026-12-30: tool names go in the runner's `enum`, not in a description, because some apps cut
   long descriptions. The description of `tool` adds the actions inside tools such as
   `bulkCallActions`: without them, models did not find the report fields of a campaign.
-- 2026-12-30: wrong inputs are refused here, while `/mcp` still passes unlisted ones on. This
-  address has no users yet, so refusing breaks nobody.
+- 2026-12-30: wrong inputs are refused here. `/mcp` still runs the call and says in a
+  [note](inputs-a-tool-does-not-list-and-the-note-in-the-reply.md) what it renamed, left out or
+  sent as is. This address has no users yet, so refusing breaks nobody.
