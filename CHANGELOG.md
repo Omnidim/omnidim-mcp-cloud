@@ -2,6 +2,19 @@
 
 All notable changes to this project. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.47.0](https://github.com/Omnidim/omnidim-mcp-cloud/compare/v0.46.2...v0.47.0) (2026-12-30)
+
+
+### Added
+
+* tell AI apps when a call or campaign finishes ([#309](https://github.com/Omnidim/omnidim-mcp-cloud/issues/309)) ([6e29c8c](https://github.com/Omnidim/omnidim-mcp-cloud/commit/6e29c8cd121921031b7b3eafb01c55b66ee3ebb1))
+
+
+### Fixed
+
+* refresh tool descriptions from the updated API spec ([#311](https://github.com/Omnidim/omnidim-mcp-cloud/issues/311)) ([03cdb21](https://github.com/Omnidim/omnidim-mcp-cloud/commit/03cdb210b76d4e3df25f217e330ef1697cea5e77))
+* tell the AI when a tool input was ignored ([#303](https://github.com/Omnidim/omnidim-mcp-cloud/issues/303)) ([410da07](https://github.com/Omnidim/omnidim-mcp-cloud/commit/410da07bc82005385945fedb06fe7044b2648ac7))
+
 ## [0.46.2](https://github.com/Omnidim/omnidim-mcp-cloud/compare/v0.46.1...v0.46.2) (2026-12-30)
 
 
