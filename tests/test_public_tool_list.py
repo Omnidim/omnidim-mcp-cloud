@@ -233,7 +233,7 @@ async def test_the_log_says_which_app_connected_without_signing_in(
 
 @pytest.mark.usefixtures("public_list")
 async def test_a_deep_request_with_no_token_asks_for_sign_in(client: AsyncClient) -> None:
-    deep = "[" * 200 + "]" * 200
+    deep = "[" * 200 + "1" + "]" * 200
     body = f'{{"jsonrpc": "2.0", "id": {deep}, "method": "tools/list"}}'
     res = await client.post("/mcp", content=body, headers={"Content-Type": "application/json"})
 
