@@ -55,32 +55,32 @@ _TOOLS_JSON = r"""[
                     "description": "ID of the dynamic campaign to add the contact to."
                 },
                 "to_number": {
-                    "type": "string",
                     "description": "Contact phone number in international format (e.g., +15551234567).",
-                    "example": "+15551234567"
+                    "example": "+15551234567",
+                    "type": "string"
                 },
                 "custom_variables": {
-                    "type": "object",
-                    "description": "Key-value pairs passed to the agent as context for this\ncall, so the agent can reference them during the\nconversation (e.g. the contact's name or reason for the\ncall). Match these keys to the variables used in your\nagent's welcome message or prompt.\n",
                     "additionalProperties": true,
+                    "description": "Key-value pairs passed to the agent as context for this\ncall, so the agent can reference them during the\nconversation (e.g. the contact's name or reason for the\ncall). Match these keys to the variables used in your\nagent's welcome message or prompt.\n",
                     "example": {
-                        "name": "Demo User",
-                        "interest": "Home Insurance"
-                    }
+                        "interest": "Home Insurance",
+                        "name": "Demo User"
+                    },
+                    "type": "object"
                 },
                 "metadata": {
-                    "type": "object",
-                    "description": "Key-value pairs stored on the contact for your own\ntracking (e.g. CRM or lead IDs). Not shared with the\nagent.\n",
                     "additionalProperties": true,
+                    "description": "Key-value pairs stored on the contact for your own\ntracking (e.g. CRM or lead IDs). Not shared with the\nagent.\n",
                     "example": {
                         "crm_lead_id": "lead_9876",
                         "source": "website_form"
-                    }
+                    },
+                    "type": "object"
                 },
                 "previous_from_number": {
-                    "type": "string",
                     "description": "The number that called this person last. With\n`call_back_from_different_number` on, the call goes out\nfrom another number in the pool.\n",
-                    "example": "+15557654321"
+                    "example": "+15557654321",
+                    "type": "string"
                 }
             },
             "required": [
@@ -115,40 +115,40 @@ _TOOLS_JSON = r"""[
                     "description": "Id of the bulk call campaign."
                 },
                 "contacts": {
-                    "type": "array",
-                    "maxItems": 1000,
                     "description": "Each row needs `to_number`. Note this differs from the\n`contact_list` on Create bulk call, which uses\n`phone_number` and takes loose keys: here the variables go\nin an explicit `custom_variables` object.\n",
                     "items": {
-                        "type": "object",
+                        "properties": {
+                            "to_number": {
+                                "description": "Number to call, in international format.",
+                                "example": "+15551234567",
+                                "type": "string"
+                            },
+                            "custom_variables": {
+                                "additionalProperties": true,
+                                "description": "Passed to the agent as context for this call, so it\ncan use them in the conversation.\n",
+                                "example": {
+                                    "contact_name": "Ravi"
+                                },
+                                "type": "object"
+                            },
+                            "metadata": {
+                                "additionalProperties": true,
+                                "description": "Stored with the contact and returned on its row in\nBulk call results. Not shown to the agent.\n",
+                                "type": "object"
+                            },
+                            "previous_from_number": {
+                                "description": "The number that called this person last. With\n`call_back_from_different_number` on, the call goes\nout from another number in the pool.\n",
+                                "example": "+15557654321",
+                                "type": "string"
+                            }
+                        },
                         "required": [
                             "to_number"
                         ],
-                        "properties": {
-                            "to_number": {
-                                "type": "string",
-                                "description": "Number to call, in international format.",
-                                "example": "+15551234567"
-                            },
-                            "custom_variables": {
-                                "type": "object",
-                                "description": "Passed to the agent as context for this call, so it\ncan use them in the conversation.\n",
-                                "additionalProperties": true,
-                                "example": {
-                                    "contact_name": "Ravi"
-                                }
-                            },
-                            "metadata": {
-                                "type": "object",
-                                "description": "Stored with the contact and returned on its row in\nBulk call results. Not shown to the agent.\n",
-                                "additionalProperties": true
-                            },
-                            "previous_from_number": {
-                                "type": "string",
-                                "description": "The number that called this person last. With\n`call_back_from_different_number` on, the call goes\nout from another number in the pool.\n",
-                                "example": "+15557654321"
-                            }
-                        }
-                    }
+                        "type": "object"
+                    },
+                    "maxItems": 1000,
+                    "type": "array"
                 }
             },
             "required": [
@@ -183,9 +183,9 @@ _TOOLS_JSON = r"""[
                     "description": "Id of the bulk call campaign."
                 },
                 "phone_number_id": {
-                    "type": "integer",
+                    "description": "One of your numbers, from List phone numbers.",
                     "example": 178,
-                    "description": "One of your numbers, from List phone numbers."
+                    "type": "integer"
                 }
             },
             "required": [
@@ -261,7 +261,7 @@ _TOOLS_JSON = r"""[
                     "description": "Any unique string. A retry with the same key and body adds nothing new."
                 },
                 "type": {
-                    "type": "string",
+                    "description": "The channel. It cannot change after the action is created:\ndelete it and add a new one. `google_sheets`, `slack`,\n`salesforce`, `hubspot` and `zoho_bigin` deliver through an\naccount connected in the dashboard: pass its id as\n`integration_id` (see List integrations).\n",
                     "enum": [
                         "email",
                         "webhook",
@@ -274,219 +274,217 @@ _TOOLS_JSON = r"""[
                         "hubspot",
                         "zoho_bigin"
                     ],
-                    "description": "The channel. It cannot change after the action is created:\ndelete it and add a new one. `google_sheets`, `slack`,\n`salesforce`, `hubspot` and `zoho_bigin` deliver through an\naccount connected in the dashboard: pass its id as\n`integration_id` (see List integrations).\n"
+                    "type": "string"
                 },
                 "integration_id": {
-                    "type": "integer",
-                    "description": "`google_sheets`, `slack`, `salesforce`, `hubspot`, `zoho_bigin`\nonly, required: the id of your integration of that type.\n"
+                    "description": "`google_sheets`, `slack`, `salesforce`, `hubspot`, `zoho_bigin`\nonly, required: the id of your integration of that type.\n",
+                    "type": "integer"
                 },
                 "spreadsheet_id": {
-                    "type": "string",
                     "description": "`google_sheets` only, required: the id in the sheet's URL, the\npart after `/d/`.\n",
-                    "example": "1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms"
+                    "example": "1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms",
+                    "type": "string"
                 },
                 "spreadsheet_name": {
-                    "type": "string",
-                    "description": "`google_sheets` only: the sheet's name, for display."
+                    "description": "`google_sheets` only: the sheet's name, for display.",
+                    "type": "string"
                 },
                 "worksheet_name": {
-                    "type": "string",
                     "description": "`google_sheets` only: the tab to append to. Defaults to `Sheet1`.",
-                    "example": "Calls"
+                    "example": "Calls",
+                    "type": "string"
                 },
                 "channel_id": {
-                    "type": "string",
                     "description": "`slack` only: the channel id. Send this or `channel_name`.",
-                    "example": "C08RTQ1NY81"
+                    "example": "C08RTQ1NY81",
+                    "type": "string"
                 },
                 "channel_name": {
-                    "type": "string",
                     "description": "`slack` only: the channel name. Send this or `channel_id`.",
-                    "example": "sales"
+                    "example": "sales",
+                    "type": "string"
                 },
                 "object_name": {
-                    "type": "string",
-                    "description": "`salesforce`: `Lead` (default), `Contact`, `Account`,\n`Opportunity`, `Case`, `Task` or `Product`. `hubspot`, required:\n`contact`, `company`, `deal` or `ticket`. Both send a fixed set of\nfields for the chosen object, so they take no `extracted_variables`.\n"
+                    "description": "`salesforce`: `Lead` (default), `Contact`, `Account`,\n`Opportunity`, `Case`, `Task` or `Product`. `hubspot`, required:\n`contact`, `company`, `deal` or `ticket`. Both send a fixed set of\nfields for the chosen object, so they take no `extracted_variables`.\n",
+                    "type": "string"
                 },
                 "create_call_log": {
-                    "type": "boolean",
-                    "description": "`zoho_bigin` only: log the call in Zoho Bigin. Defaults to true."
+                    "description": "`zoho_bigin` only: log the call in Zoho Bigin. Defaults to true.",
+                    "type": "boolean"
                 },
                 "update_contact": {
-                    "type": "boolean",
-                    "description": "`zoho_bigin` only: update a matching contact with what the call captured. Defaults to true."
+                    "description": "`zoho_bigin` only: update a matching contact with what the call captured. Defaults to true.",
+                    "type": "boolean"
                 },
                 "create_contact": {
-                    "type": "boolean",
-                    "description": "`zoho_bigin` only: create a contact when no contact matches. Defaults to true."
+                    "description": "`zoho_bigin` only: create a contact when no contact matches. Defaults to true.",
+                    "type": "boolean"
                 },
                 "action": {
-                    "type": "string",
+                    "description": "`salesforce` only: `upsert` finds the record by the caller's number\nand updates it or creates it. `create` creates a new record every\ncall. Defaults to `create`.\n",
                     "enum": [
                         "create",
                         "upsert"
                     ],
-                    "description": "`salesforce` only: `upsert` finds the record by the caller's number\nand updates it or creates it. `create` creates a new record every\ncall. Defaults to `create`.\n"
+                    "type": "string"
                 },
                 "match_field": {
-                    "type": "string",
                     "description": "`salesforce` only, with `upsert`: the phone field the caller's number is looked up in. Defaults to `Phone`.",
-                    "example": "Phone"
+                    "example": "Phone",
+                    "type": "string"
                 },
                 "log_call": {
-                    "type": "boolean",
-                    "description": "`salesforce` only: log the call on the record, with the summary and recording link. Defaults to false."
+                    "description": "`salesforce` only: log the call on the record, with the summary and recording link. Defaults to false.",
+                    "type": "boolean"
                 },
                 "add_note": {
-                    "type": "boolean",
-                    "description": "`salesforce` only: add the call summary as a note on the record. Defaults to false."
+                    "description": "`salesforce` only: add the call summary as a note on the record. Defaults to false.",
+                    "type": "boolean"
                 },
                 "recipients": {
-                    "type": "array",
                     "description": "`email` only, required: the addresses to notify.",
-                    "items": {
-                        "type": "string",
-                        "format": "email"
-                    },
                     "example": [
                         "support@acme-corp.io"
-                    ]
+                    ],
+                    "items": {
+                        "format": "email",
+                        "type": "string"
+                    },
+                    "type": "array"
                 },
                 "url": {
-                    "type": "string",
-                    "format": "uri",
                     "description": "`webhook` only, required: the endpoint that receives a POST with the call payload.",
-                    "example": "https://crm.acme-corp.io/omnidim-callback"
+                    "example": "https://crm.acme-corp.io/omnidim-callback",
+                    "format": "uri",
+                    "type": "string"
                 },
                 "phone_number_id": {
-                    "type": "integer",
-                    "description": "`cloud_whatsapp` only, required: your Cloud WhatsApp number the message is sent from. Also send `template_id` or `templates`, or nothing is sent."
+                    "description": "`cloud_whatsapp` only, required: your Cloud WhatsApp number the message is sent from. Also send `template_id` or `templates`, or nothing is sent.",
+                    "type": "integer"
                 },
                 "template_id": {
-                    "type": "integer",
-                    "description": "`cloud_whatsapp` only: an approved template on that number."
+                    "description": "`cloud_whatsapp` only: an approved template on that number.",
+                    "type": "integer"
                 },
                 "template_variables": {
-                    "type": "array",
                     "description": "`cloud_whatsapp` only: which extracted variable fills each template placeholder.",
                     "items": {
-                        "type": "object",
                         "properties": {
                             "index": {
-                                "type": "string",
                                 "description": "The placeholder number, as a string.",
-                                "example": "1"
+                                "example": "1",
+                                "type": "string"
                             },
                             "extracted_var": {
-                                "type": "string",
                                 "description": "The key of the extracted variable whose value fills this placeholder.",
-                                "example": "customer_name"
+                                "example": "customer_name",
+                                "type": "string"
                             }
-                        }
-                    }
+                        },
+                        "type": "object"
+                    },
+                    "type": "array"
                 },
                 "templates": {
-                    "type": "array",
                     "description": "`cloud_whatsapp` only: one or more templates to send.",
                     "items": {
-                        "type": "object",
                         "description": "One Cloud WhatsApp template to send after the call.",
                         "properties": {
                             "template_id": {
-                                "type": "integer",
-                                "description": "An approved template on the chosen number."
+                                "description": "An approved template on the chosen number.",
+                                "type": "integer"
                             },
                             "usage_description": {
-                                "type": "string",
                                 "description": "When this template should be sent. After the call, the model reads\nthese descriptions to choose which templates fit the conversation.\n",
-                                "example": "Send when the caller books an appointment."
+                                "example": "Send when the caller books an appointment.",
+                                "type": "string"
                             },
                             "always_send": {
-                                "type": "boolean",
-                                "description": "Send this template after every call, whichever templates the model chooses."
+                                "description": "Send this template after every call, whichever templates the model chooses.",
+                                "type": "boolean"
                             },
                             "variable_mappings": {
-                                "type": "array",
                                 "description": "How to fill each template placeholder.",
                                 "items": {
-                                    "type": "object",
                                     "properties": {
                                         "index": {
-                                            "type": "string",
                                             "description": "The placeholder number, as a string.",
-                                            "example": "1"
+                                            "example": "1",
+                                            "type": "string"
                                         },
                                         "extracted_var": {
-                                            "type": "string",
-                                            "description": "The extracted variable whose value fills this placeholder."
+                                            "description": "The extracted variable whose value fills this placeholder.",
+                                            "type": "string"
                                         },
                                         "static_value": {
-                                            "type": "string",
-                                            "description": "A fixed value for this placeholder. When set, it is used\ninstead of the extracted variable.\n"
+                                            "description": "A fixed value for this placeholder. When set, it is used\ninstead of the extracted variable.\n",
+                                            "type": "string"
                                         },
                                         "mode": {
-                                            "type": "string",
+                                            "description": "Which input the dashboard shows for this placeholder. It\ndoes not change the value sent: a `static_value` is used\nfirst, then the extracted variable, then `fallback_value`.\n",
                                             "enum": [
                                                 "variable",
                                                 "static"
                                             ],
-                                            "description": "Which input the dashboard shows for this placeholder. It\ndoes not change the value sent: a `static_value` is used\nfirst, then the extracted variable, then `fallback_value`.\n"
+                                            "type": "string"
                                         },
                                         "fallback_value": {
-                                            "type": "string",
-                                            "description": "The value to use when the variable is not extracted."
+                                            "description": "The value to use when the variable is not extracted.",
+                                            "type": "string"
                                         }
-                                    }
-                                }
+                                    },
+                                    "type": "object"
+                                },
+                                "type": "array"
                             }
-                        }
-                    }
+                        },
+                        "type": "object"
+                    },
+                    "type": "array"
                 },
                 "workflow_id": {
-                    "type": "integer",
-                    "description": "`workflow` only, required: the workflow to run. It must have a published version, or the action is skipped."
+                    "description": "`workflow` only, required: the workflow to run. It must have a published version, or the action is skipped.",
+                    "type": "integer"
                 },
                 "include": {
-                    "type": "array",
                     "description": "Which sections to include.",
                     "items": {
-                        "type": "string",
                         "enum": [
                             "summary",
                             "extracted_variables",
                             "fullConversation",
                             "sentiment"
-                        ]
-                    }
+                        ],
+                        "type": "string"
+                    },
+                    "type": "array"
                 },
                 "extracted_variables": {
-                    "type": "array",
                     "description": "Variables the model should pull out of the conversation. A key\nalready used by another action on this agent must have the same\nprompt, or the request is refused with `400`. Other actions are\nnever changed to match.\n",
                     "items": {
-                        "type": "object",
+                        "properties": {
+                            "key": {
+                                "description": "Unique identifier for the variable in the post-call payload.",
+                                "example": "customer_issue",
+                                "type": "string"
+                            },
+                            "prompt": {
+                                "description": "Instruction for the model on what to pull out of the conversation.",
+                                "example": "Identify the main issue the customer is experiencing.",
+                                "type": "string"
+                            }
+                        },
                         "required": [
                             "key",
                             "prompt"
                         ],
-                        "properties": {
-                            "key": {
-                                "type": "string",
-                                "description": "Unique identifier for the variable in the post-call payload.",
-                                "example": "customer_issue"
-                            },
-                            "prompt": {
-                                "type": "string",
-                                "description": "Instruction for the model on what to pull out of the conversation.",
-                                "example": "Identify the main issue the customer is experiencing."
-                            }
-                        }
-                    }
+                        "type": "object"
+                    },
+                    "type": "array"
                 },
                 "trigger_call_statuses": {
-                    "type": "array",
                     "description": "Call outcomes that fire this action. Omit to use the default\n(`completed`, `voicemail_detected`).\n",
                     "items": {
-                        "type": "string",
                         "enum": [
                             "completed",
                             "voicemail_detected",
@@ -494,8 +492,10 @@ _TOOLS_JSON = r"""[
                             "no-answer",
                             "busy",
                             "canceled"
-                        ]
-                    }
+                        ],
+                        "type": "string"
+                    },
+                    "type": "array"
                 }
             },
             "required": [
@@ -533,25 +533,25 @@ _TOOLS_JSON = r"""[
                 },
                 "items": {
                     "type": "array",
-                    "maxItems": 500,
                     "items": {
-                        "type": "object",
+                        "additionalProperties": true,
                         "description": "One contact. `phone_number` is required. Any other key is kept on the\ncontact and can fill a template parameter through `variable_mapping`.\n",
+                        "properties": {
+                            "phone_number": {
+                                "description": "The customer's number in international format, such as `+15551234567`.",
+                                "type": "string"
+                            },
+                            "contact_name": {
+                                "description": "A name for your team. `name` works too.",
+                                "type": "string"
+                            }
+                        },
                         "required": [
                             "phone_number"
                         ],
-                        "properties": {
-                            "phone_number": {
-                                "type": "string",
-                                "description": "The customer's number in international format, such as `+15551234567`."
-                            },
-                            "contact_name": {
-                                "type": "string",
-                                "description": "A name for your team. `name` works too."
-                            }
-                        },
-                        "additionalProperties": true
+                        "type": "object"
                     },
+                    "maxItems": 500,
                     "description": "Send a list, even for one item. It becomes the request body."
                 }
             },
@@ -588,13 +588,13 @@ _TOOLS_JSON = r"""[
                     "description": "Id of a WhatsApp number in your workspace, from\n[listWhatsappNumbers](/docs/api-reference/whatsapp/listWhatsappNumbers).\nA number in another workspace answers `404`.\n"
                 },
                 "customer": {
-                    "type": "string",
-                    "description": "The customer's number in international format, such as `+15551234567`."
+                    "description": "The customer's number in international format, such as `+15551234567`.",
+                    "type": "string"
                 },
                 "note": {
-                    "type": "string",
+                    "description": "A note for your team.",
                     "maxLength": 500,
-                    "description": "A note for your team."
+                    "type": "string"
                 }
             },
             "required": [
@@ -638,20 +638,19 @@ _TOOLS_JSON = r"""[
                     "description": "The ID of the custom API integration."
                 },
                 "name": {
-                    "type": "string",
-                    "description": "Only for `update_custom_api`. A name for the integration."
+                    "description": "Only for `update_custom_api`. A name for the integration.",
+                    "type": "string"
                 },
                 "description": {
-                    "type": "string",
-                    "description": "Only for `update_custom_api`. What the endpoint does. The agent reads this to decide when to call it."
+                    "description": "Only for `update_custom_api`. What the endpoint does. The agent reads this to decide when to call it.",
+                    "type": "string"
                 },
                 "url": {
-                    "type": "string",
                     "format": "uri",
+                    "type": "string",
                     "description": "Only for `update_custom_api`."
                 },
                 "method": {
-                    "type": "string",
                     "enum": [
                         "GET",
                         "POST",
@@ -659,28 +658,24 @@ _TOOLS_JSON = r"""[
                         "PATCH",
                         "DELETE"
                     ],
+                    "type": "string",
                     "description": "Only for `update_custom_api`."
                 },
                 "query_params": {
-                    "type": "array",
                     "description": "Only for `update_custom_api`. Query string parameters. Replaces the whole list.",
                     "items": {
-                        "type": "object",
                         "description": "One query or body parameter of a custom API. With `isLLMGenerated`\ntrue the agent fills the value from the conversation, guided by\n`description`. With it false, the text in `description` is sent as a\nfixed value.\n",
-                        "required": [
-                            "key"
-                        ],
                         "properties": {
                             "key": {
-                                "type": "string",
-                                "description": "The parameter name your endpoint expects."
+                                "description": "The parameter name your endpoint expects.",
+                                "type": "string"
                             },
                             "description": {
-                                "type": "string",
-                                "description": "What the agent should put here, or the fixed value when `isLLMGenerated` is false."
+                                "description": "What the agent should put here, or the fixed value when `isLLMGenerated` is false.",
+                                "type": "string"
                             },
                             "type": {
-                                "type": "string",
+                                "default": "string",
                                 "enum": [
                                     "string",
                                     "number",
@@ -688,47 +683,47 @@ _TOOLS_JSON = r"""[
                                     "object",
                                     "array"
                                 ],
-                                "default": "string"
+                                "type": "string"
                             },
                             "required": {
-                                "type": "boolean",
-                                "description": "Whether the agent must supply this parameter."
+                                "description": "Whether the agent must supply this parameter.",
+                                "type": "boolean"
                             },
                             "isLLMGenerated": {
-                                "type": "boolean",
                                 "default": true,
-                                "description": "Let the agent fill this value from the conversation."
+                                "description": "Let the agent fill this value from the conversation.",
+                                "type": "boolean"
                             },
                             "children": {
-                                "type": "array",
                                 "description": "Nested fields of an `object` or `array` body parameter. Query parameters have no children.",
                                 "items": {
                                     "type": "object"
-                                }
+                                },
+                                "type": "array"
                             }
-                        }
-                    }
+                        },
+                        "required": [
+                            "key"
+                        ],
+                        "type": "object"
+                    },
+                    "type": "array"
                 },
                 "body_params": {
-                    "type": "array",
                     "description": "Only for `update_custom_api`. Request body fields, sent as JSON. Replaces the whole list.",
                     "items": {
-                        "type": "object",
                         "description": "One query or body parameter of a custom API. With `isLLMGenerated`\ntrue the agent fills the value from the conversation, guided by\n`description`. With it false, the text in `description` is sent as a\nfixed value.\n",
-                        "required": [
-                            "key"
-                        ],
                         "properties": {
                             "key": {
-                                "type": "string",
-                                "description": "The parameter name your endpoint expects."
+                                "description": "The parameter name your endpoint expects.",
+                                "type": "string"
                             },
                             "description": {
-                                "type": "string",
-                                "description": "What the agent should put here, or the fixed value when `isLLMGenerated` is false."
+                                "description": "What the agent should put here, or the fixed value when `isLLMGenerated` is false.",
+                                "type": "string"
                             },
                             "type": {
-                                "type": "string",
+                                "default": "string",
                                 "enum": [
                                     "string",
                                     "number",
@@ -736,31 +731,36 @@ _TOOLS_JSON = r"""[
                                     "object",
                                     "array"
                                 ],
-                                "default": "string"
+                                "type": "string"
                             },
                             "required": {
-                                "type": "boolean",
-                                "description": "Whether the agent must supply this parameter."
+                                "description": "Whether the agent must supply this parameter.",
+                                "type": "boolean"
                             },
                             "isLLMGenerated": {
-                                "type": "boolean",
                                 "default": true,
-                                "description": "Let the agent fill this value from the conversation."
+                                "description": "Let the agent fill this value from the conversation.",
+                                "type": "boolean"
                             },
                             "children": {
-                                "type": "array",
                                 "description": "Nested fields of an `object` or `array` body parameter. Query parameters have no children.",
                                 "items": {
                                     "type": "object"
-                                }
+                                },
+                                "type": "array"
                             }
-                        }
-                    }
+                        },
+                        "required": [
+                            "key"
+                        ],
+                        "type": "object"
+                    },
+                    "type": "array"
                 },
                 "request_timeout": {
-                    "type": "integer",
+                    "description": "Only for `update_custom_api`. Seconds to wait for your endpoint before the agent moves on.",
                     "minimum": 1,
-                    "description": "Only for `update_custom_api`. Seconds to wait for your endpoint before the agent moves on."
+                    "type": "integer"
                 },
                 "agent_id": {
                     "type": "integer",
@@ -862,25 +862,25 @@ _TOOLS_JSON = r"""[
                     "description": "What to do: attach, detach."
                 },
                 "file_ids": {
-                    "type": "array",
-                    "minItems": 1,
-                    "items": {
-                        "type": "integer"
-                    },
                     "description": "List of knowledge-base file IDs to attach.",
                     "example": [
                         17686
-                    ]
+                    ],
+                    "items": {
+                        "type": "integer"
+                    },
+                    "minItems": 1,
+                    "type": "array"
                 },
                 "agent_id": {
-                    "type": "integer",
                     "description": "ID of the agent to attach files to.",
-                    "example": 158910
+                    "example": 158910,
+                    "type": "integer"
                 },
                 "when_to_use": {
-                    "type": "string",
                     "description": "Only for `attach`. Instruction to the agent on when to consult these files.",
-                    "example": "Use these documents to answer billing-related questions."
+                    "example": "Use these documents to answer billing-related questions.",
+                    "type": "string"
                 }
             },
             "required": [
@@ -963,14 +963,14 @@ _TOOLS_JSON = r"""[
                     "description": "Only for `rename`, `delete`, `publish`, `restore`. The version number, as returned in `version_number` from the list or save endpoints."
                 },
                 "name": {
-                    "type": "string",
+                    "description": "Only for `rename`. New display name for the version.",
                     "example": "v2 pricing script",
-                    "description": "Only for `rename`. New display name for the version."
+                    "type": "string"
                 },
                 "note": {
-                    "type": "string",
+                    "description": "Only for `rename`. New note for the version.",
                     "example": "Shorter opener, new objection handling.",
-                    "description": "Only for `rename`. New note for the version."
+                    "type": "string"
                 }
             },
             "required": [
@@ -1131,129 +1131,129 @@ _TOOLS_JSON = r"""[
                     "description": "Id of the bulk call campaign."
                 },
                 "new_scheduled_datetime": {
-                    "type": "string",
                     "description": "Only for `pause`, `resume`, `reschedule`. New start time for `reschedule`. Format `YYYY-MM-DD HH:MM:SS`.",
-                    "example": "2026-12-25 10:00:00"
+                    "example": "2026-12-25 10:00:00",
+                    "type": "string"
                 },
                 "new_timezone": {
-                    "type": "string",
                     "description": "Only for `pause`, `resume`, `reschedule`. IANA timezone for `reschedule`.",
-                    "example": "America/New_York"
+                    "example": "America/New_York",
+                    "type": "string"
                 },
                 "auto_retry": {
-                    "type": "boolean",
-                    "description": "Only for `update_auto_retry`. Turn auto retry on or off."
+                    "description": "Only for `update_auto_retry`. Turn auto retry on or off.",
+                    "type": "boolean"
                 },
                 "retry_limit": {
-                    "type": "integer",
-                    "minimum": 0,
+                    "description": "Only for `update_auto_retry`. How many times to retry a contact. Needed without `retry_steps`.",
                     "maximum": 10,
-                    "description": "Only for `update_auto_retry`. How many times to retry a contact. Needed without `retry_steps`."
+                    "minimum": 0,
+                    "type": "integer"
                 },
                 "auto_retry_schedule": {
-                    "type": "string",
                     "deprecated": true,
+                    "description": "Only for `update_auto_retry`. Deprecated: send `retry_steps`. When a retry dials. Needed without `retry_steps`.",
                     "enum": [
                         "immediately",
                         "next_day",
                         "scheduled_time"
                     ],
-                    "description": "Only for `update_auto_retry`. Deprecated: send `retry_steps`. When a retry dials. Needed without `retry_steps`."
+                    "type": "string"
                 },
                 "retry_schedule_days": {
-                    "type": "integer",
                     "deprecated": true,
+                    "description": "Only for `update_auto_retry`. Deprecated: send `retry_steps`. With `scheduled_time`, days to wait. Needed without `retry_steps`.",
                     "minimum": 0,
-                    "description": "Only for `update_auto_retry`. Deprecated: send `retry_steps`. With `scheduled_time`, days to wait. Needed without `retry_steps`."
+                    "type": "integer"
                 },
                 "retry_schedule_hours": {
-                    "type": "integer",
                     "deprecated": true,
+                    "description": "Only for `update_auto_retry`. Deprecated: send `retry_steps`. With `scheduled_time`, hours to wait. Needed without `retry_steps`.",
                     "minimum": 0,
-                    "description": "Only for `update_auto_retry`. Deprecated: send `retry_steps`. With `scheduled_time`, hours to wait. Needed without `retry_steps`."
+                    "type": "integer"
                 },
                 "retry_steps": {
-                    "type": "array",
                     "description": "Only for `update_auto_retry`. One entry per retry, each with its own wait. Replaces `retry_limit` and the schedule.",
                     "items": {
-                        "type": "object",
                         "properties": {
                             "delay": {
                                 "type": "integer"
                             },
                             "unit": {
-                                "type": "string",
                                 "enum": [
                                     "minutes",
                                     "hours",
                                     "days"
-                                ]
+                                ],
+                                "type": "string"
                             },
                             "at": {
-                                "type": "string",
+                                "description": "Time of day, `HH:MM` (24-hour), on a `days` step only,\nread in `daily_stop_timezone` (the campaign's `timezone`\nwhen `enable_daily_hard_stop` is off). A time that has\nalready passed moves to the next day.\n",
                                 "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
-                                "description": "Time of day, `HH:MM` (24-hour), on a `days` step only,\nread in `daily_stop_timezone` (the campaign's `timezone`\nwhen `enable_daily_hard_stop` is off). A time that has\nalready passed moves to the next day.\n"
+                                "type": "string"
                             }
-                        }
-                    }
+                        },
+                        "type": "object"
+                    },
+                    "type": "array"
                 },
                 "retry_on": {
-                    "type": "array",
                     "description": "Only for `update_auto_retry`. Which call outcomes auto retry calls again.",
                     "items": {
-                        "type": "string",
                         "enum": [
                             "no-answer",
                             "busy",
                             "failed",
                             "cancelled",
                             "voicemail_detected"
-                        ]
-                    }
+                        ],
+                        "type": "string"
+                    },
+                    "type": "array"
                 },
                 "retry_unanswered": {
-                    "type": "string",
+                    "description": "Only for `update_auto_retry`. Which connected calls with no conversation are also retried. `off` retries none.",
                     "enum": [
                         "off",
                         "no_reply",
                         "no_reply_or_short",
                         "model"
                     ],
-                    "description": "Only for `update_auto_retry`. Which connected calls with no conversation are also retried. `off` retries none."
+                    "type": "string"
                 },
                 "retry_unanswered_max_seconds": {
-                    "type": "integer",
-                    "description": "Only for `update_auto_retry`. Under `no_reply_or_short`, a call this long or shorter (in seconds) counts as unanswered."
+                    "description": "Only for `update_auto_retry`. Under `no_reply_or_short`, a call this long or shorter (in seconds) counts as unanswered.",
+                    "type": "integer"
                 },
                 "variable_config": {
-                    "type": "array",
                     "items": {
-                        "type": "object",
-                        "required": [
-                            "variable_name"
-                        ],
                         "properties": {
                             "variable_name": {
-                                "type": "string",
-                                "description": "The extracted variable's name, as set on the agent."
+                                "description": "The extracted variable's name, as set on the agent.",
+                                "type": "string"
                             },
                             "variable_type": {
-                                "type": "string",
+                                "default": "text",
                                 "enum": [
                                     "text",
                                     "enum"
                                 ],
-                                "default": "text"
+                                "type": "string"
                             },
                             "enum_values": {
-                                "type": "array",
+                                "description": "With `enum`, the values to count.",
                                 "items": {
                                     "type": "string"
                                 },
-                                "description": "With `enum`, the values to count."
+                                "type": "array"
                             }
-                        }
+                        },
+                        "required": [
+                            "variable_name"
+                        ],
+                        "type": "object"
                     },
+                    "type": "array",
                     "description": "Only for `set_report_variables`."
                 }
             },
@@ -1439,13 +1439,13 @@ _TOOLS_JSON = r"""[
                     "description": "Id of the workflow."
                 },
                 "execution_ids": {
-                    "type": "array",
-                    "minItems": 1,
-                    "maxItems": 100,
+                    "description": "Run ids from `listWorkflowExecutions`.",
                     "items": {
                         "type": "integer"
                     },
-                    "description": "Run ids from `listWorkflowExecutions`."
+                    "maxItems": 100,
+                    "minItems": 1,
+                    "type": "array"
                 }
             },
             "required": [
@@ -1481,189 +1481,187 @@ _TOOLS_JSON = r"""[
                     "description": "Your own unique key for this agent, for example a fresh UUID.\nSend the same key when you retry. If the first request already\ncreated the agent, you get that agent back instead of a second\none, so a request that timed out is safe to repeat. The same key\nwith a different request body is refused. Keys are kept for 24\nhours.\n"
                 },
                 "name": {
-                    "type": "string",
                     "description": "Name for the agent.",
-                    "example": "Customer Support Agent"
+                    "example": "Customer Support Agent",
+                    "type": "string"
                 },
                 "welcome_message": {
-                    "type": "string",
                     "description": "Initial message the agent will say when answering a call.",
-                    "example": "Hello! How can I help you today?"
+                    "example": "Hello! How can I help you today?",
+                    "type": "string"
                 },
                 "is_welcome_message_dynamic": {
-                    "type": "boolean",
-                    "description": "When true, the welcome message is treated as a directive the agent uses to generate a tailored greeting for each call, rather than being spoken word for word. When false, the welcome message is spoken exactly as written."
+                    "description": "When true, the welcome message is treated as a directive the agent uses to generate a tailored greeting for each call, rather than being spoken word for word. When false, the welcome message is spoken exactly as written.",
+                    "type": "boolean"
                 },
                 "is_welcome_message_interruption": {
-                    "type": "boolean",
-                    "description": "Allow the caller to interrupt the welcome message. When false, the agent finishes speaking the welcome before listening."
+                    "description": "Allow the caller to interrupt the welcome message. When false, the agent finishes speaking the welcome before listening.",
+                    "type": "boolean"
                 },
                 "is_interruption_allowed": {
-                    "type": "boolean",
-                    "description": "Global toggle for whether the caller can interrupt the agent mid-sentence at any point in the call."
+                    "description": "Global toggle for whether the caller can interrupt the agent mid-sentence at any point in the call.",
+                    "type": "boolean"
                 },
                 "dynamic_variables": {
-                    "type": "object",
-                    "description": "Key/value map used to substitute placeholders in the agent's\nprompt and welcome message at call time. Reference a variable\nin your prompt with `{{variable_name}}`. Useful for\npersonalising the same agent across many calls.\n",
                     "additionalProperties": {
                         "type": "string"
                     },
+                    "description": "Key/value map used to substitute placeholders in the agent's\nprompt and welcome message at call time. Reference a variable\nin your prompt with `{{variable_name}}`. Useful for\npersonalising the same agent across many calls.\n",
                     "example": {
                         "customer_name": "Jane Doe",
                         "order_id": "ORD-12345"
-                    }
+                    },
+                    "type": "object"
                 },
                 "context_breakdown": {
-                    "type": "array",
                     "description": "The agent's prompt sections, each with `title`, `body` and optional `is_enabled`. Sending them replaces the whole list and rebuilds the prompt from the enabled sections in order: each `title` becomes a `# title` heading on its own line, with its `body` below it, the same layout the dashboard uses. A save without `context_breakdown` leaves the prompt unchanged.",
                     "items": {
-                        "type": "object",
+                        "properties": {
+                            "title": {
+                                "description": "Title of the breakdown.",
+                                "example": "Purpose",
+                                "type": "string"
+                            },
+                            "body": {
+                                "description": "Body of the breakdown, the detailed prompt content.",
+                                "example": "This agent helps customers with product inquiries and support issues.",
+                                "type": "string"
+                            },
+                            "is_enabled": {
+                                "default": true,
+                                "description": "Whether this section is included in the prompt.",
+                                "type": "boolean"
+                            }
+                        },
                         "required": [
                             "title",
                             "body"
                         ],
-                        "properties": {
-                            "title": {
-                                "type": "string",
-                                "description": "Title of the breakdown.",
-                                "example": "Purpose"
-                            },
-                            "body": {
-                                "type": "string",
-                                "description": "Body of the breakdown, the detailed prompt content.",
-                                "example": "This agent helps customers with product inquiries and support issues."
-                            },
-                            "is_enabled": {
-                                "type": "boolean",
-                                "default": true,
-                                "description": "Whether this section is included in the prompt."
-                            }
-                        }
-                    }
+                        "type": "object"
+                    },
+                    "type": "array"
                 },
                 "call_type": {
-                    "type": "string",
+                    "description": "`Incoming` for an agent that answers calls, `Outgoing` for one that places them, spelled exactly so. Any other value, `incoming` included, saves as `Outgoing` and the response lists it in `warnings`.",
                     "enum": [
                         "Incoming",
                         "Outgoing"
                     ],
-                    "description": "`Incoming` for an agent that answers calls, `Outgoing` for one that places them, spelled exactly so. Any other value, `incoming` included, saves as `Outgoing` and the response lists it in `warnings`."
+                    "type": "string"
                 },
                 "timezone": {
-                    "type": "string",
                     "description": "IANA timezone for this agent, for example `Asia/Kolkata`. Sets the local date and time the agent works with during calls. If not set, the account timezone is used as fallback. Pass an empty string to clear it.",
-                    "example": "America/New_York"
+                    "example": "America/New_York",
+                    "type": "string"
                 },
                 "transcriber": {
-                    "type": "object",
-                    "description": "Configuration for the speech-to-text transcriber.",
                     "properties": {
                         "provider": {
-                            "type": "string",
                             "description": "The speech-to-text provider to use: a `name` from the STT providers list, which returns the ones your organization can use. Leave it out to use your organization's default transcriber.",
-                            "example": "deepgram_stream"
+                            "example": "deepgram_stream",
+                            "type": "string"
                         },
                         "model": {
-                            "type": "string",
                             "description": "Transcription model for the selected provider. For\n`deepgram_stream` this is `nova-3` or `nova-2`. Saved only\nfor `deepgram_stream`, `cartesia` and `sarvam`, and only\nwhen `provider` is in the same request.\n",
-                            "example": "nova-3"
+                            "example": "nova-3",
+                            "type": "string"
                         },
                         "language": {
-                            "type": [
-                                "string",
-                                "array"
-                            ],
+                            "description": "Language code for the transcriber. Format and supported\nvalues depend on the provider (e.g. `en-US` for Deepgram,\n`hi-IN` for Sarvam). `soniox` takes a list of codes, such as\n`[\"en\", \"hi\"]`, and an empty list detects the language. Saved only when `provider` is in the\nsame request and is `deepgram_stream`, `cartesia`, `sarvam`\nor `soniox`.\n",
+                            "example": "en-US",
                             "items": {
                                 "type": "string"
                             },
-                            "description": "Language code for the transcriber. Format and supported\nvalues depend on the provider (e.g. `en-US` for Deepgram,\n`hi-IN` for Sarvam). `soniox` takes a list of codes, such as\n`[\"en\", \"hi\"]`, and an empty list detects the language. Saved only when `provider` is in the\nsame request and is `deepgram_stream`, `cartesia`, `sarvam`\nor `soniox`.\n",
-                            "example": "en-US"
+                            "type": [
+                                "string",
+                                "array"
+                            ]
                         },
                         "silence_timeout_ms": {
-                            "type": "integer",
                             "description": "Silence timeout in milliseconds.",
-                            "example": 400
+                            "example": 400,
+                            "type": "integer"
                         },
                         "should_apply_noise_reduction": {
-                            "type": "boolean",
-                            "description": "Reduce background noise on the inbound audio stream before transcription."
+                            "description": "Reduce background noise on the inbound audio stream before transcription.",
+                            "type": "boolean"
                         },
                         "noise_reduction_mode": {
-                            "type": "string",
+                            "description": "How noise reduction works when it is on. `standard` removes background noise and keeps every voice on the call. `advanced` also removes other voices to focus on one primary speaker, which helps in noisy places but can cut out some words. New agents start on `standard`.",
                             "enum": [
                                 "standard",
                                 "advanced"
                             ],
-                            "description": "How noise reduction works when it is on. `standard` removes background noise and keeps every voice on the call. `advanced` also removes other voices to focus on one primary speaker, which helps in noisy places but can cut out some words. New agents start on `standard`.",
-                            "example": "advanced"
+                            "example": "advanced",
+                            "type": "string"
                         },
                         "interruption_min_words": {
-                            "type": "integer",
-                            "minimum": 1,
                             "description": "Minimum number of words the caller must say before their speech is treated as an interruption. New agents start at 3.",
-                            "example": 3
+                            "example": 3,
+                            "minimum": 1,
+                            "type": "integer"
                         },
                         "max_call_duration_in_sec": {
-                            "type": "integer",
-                            "minimum": 1,
                             "description": "Hard upper bound on call length in seconds. The agent will end the call once this is reached.",
-                            "example": 600
+                            "example": 600,
+                            "minimum": 1,
+                            "type": "integer"
                         },
                         "first_ideal_message": {
-                            "type": "string",
-                            "description": "First nudge spoken when the caller goes silent past the\nidle threshold. Set `is_first_ideal_message_dynamic` to\n`true` to have the LLM regenerate this each time.\n"
+                            "description": "First nudge spoken when the caller goes silent past the\nidle threshold. Set `is_first_ideal_message_dynamic` to\n`true` to have the LLM regenerate this each time.\n",
+                            "type": "string"
                         },
                         "is_first_ideal_message_dynamic": {
-                            "type": "boolean",
-                            "description": "When true, `first_ideal_message` is treated as a prompt and the LLM generates a fresh nudge each call."
+                            "description": "When true, `first_ideal_message` is treated as a prompt and the LLM generates a fresh nudge each call.",
+                            "type": "boolean"
                         },
                         "second_ideal_message": {
-                            "type": "string",
-                            "description": "Second nudge spoken if silence continues after the first."
+                            "description": "Second nudge spoken if silence continues after the first.",
+                            "type": "string"
                         },
                         "is_second_ideal_message_dynamic": {
-                            "type": "boolean",
-                            "description": "When true, `second_ideal_message` is treated as a prompt and the LLM generates a fresh nudge each call."
+                            "description": "When true, `second_ideal_message` is treated as a prompt and the LLM generates a fresh nudge each call.",
+                            "type": "boolean"
                         },
                         "numerals": {
-                            "type": "boolean",
-                            "description": "Convert numbers from words to digits."
+                            "description": "Convert numbers from words to digits.",
+                            "type": "boolean"
                         },
                         "punctuate": {
-                            "type": "boolean",
-                            "description": "Add punctuation to the transcript."
+                            "description": "Add punctuation to the transcript.",
+                            "type": "boolean"
                         },
                         "smart_format": {
-                            "type": "boolean",
-                            "description": "Apply smart formatting to the transcript."
+                            "description": "Apply smart formatting to the transcript.",
+                            "type": "boolean"
                         },
                         "diarize": {
-                            "type": "boolean",
-                            "description": "Identify different speakers in the transcript."
+                            "description": "Identify different speakers in the transcript.",
+                            "type": "boolean"
                         }
-                    }
+                    },
+                    "type": "object",
+                    "description": "Configuration for the speech-to-text transcriber."
                 },
                 "model": {
-                    "type": "object",
-                    "description": "Configuration for the language model.",
                     "properties": {
                         "model": {
-                            "type": "string",
                             "description": "The language model to use: a `name` from the LLM providers list, which returns exactly the models your organization can use. Leave it out to use your organization's default model.",
-                            "example": "gpt-4.1-mini"
+                            "example": "gpt-4.1-mini",
+                            "type": "string"
                         },
                         "temperature": {
-                            "type": "number",
-                            "minimum": 0,
-                            "maximum": 1,
                             "description": "Controls randomness in the model's output (0.0 to 1.0).",
-                            "example": 0.7
+                            "example": 0.7,
+                            "maximum": 1,
+                            "minimum": 0,
+                            "type": "number"
                         }
-                    }
+                    },
+                    "type": "object",
+                    "description": "Configuration for the language model."
                 },
                 "voice": {
-                    "type": "object",
-                    "description": "Configuration for the text-to-speech voice. `provider` and `voice_id` identify the voice together, so send both to change it. `provider` on its own is not accepted, and a `voice_id` on its own leaves the voice as it was. The other fields here apply independently. Leave out `provider` and `voice_id` to use your organization's default voice.",
                     "dependentRequired": {
                         "provider": [
                             "voice_id"
@@ -1671,42 +1669,44 @@ _TOOLS_JSON = r"""[
                     },
                     "properties": {
                         "provider": {
-                            "type": "string",
                             "description": "The voice provider to use: the `service` of a voice from the voices list, which returns only voices your organization can use. Send `voice_id` alongside it. `provider=featured` lists OmniDimension voices. An agent created without `voice` gets the platform default, a Cartesia voice, which every account can use.",
-                            "example": "cartesia"
+                            "example": "cartesia",
+                            "type": "string"
                         },
                         "voice_id": {
-                            "type": "string",
                             "description": "The provider's voice identifier, returned in the `name` field of the voices list (not the numeric `id`). Takes effect when `provider` is sent alongside it.",
-                            "example": "faf0731e-dfb9-4cfc-8119-259a79b27e12"
+                            "example": "faf0731e-dfb9-4cfc-8119-259a79b27e12",
+                            "type": "string"
                         },
                         "speech_speed": {
-                            "type": "number",
-                            "minimum": 0.5,
-                            "maximum": 2,
                             "default": 1,
-                            "description": "Playback speed multiplier for the agent's voice. 1.0 is normal speed."
+                            "description": "Playback speed multiplier for the agent's voice. 1.0 is normal speed.",
+                            "maximum": 2,
+                            "minimum": 0.5,
+                            "type": "number"
                         }
-                    }
+                    },
+                    "type": "object",
+                    "description": "Configuration for the text-to-speech voice. `provider` and `voice_id` identify the voice together, so send both to change it. `provider` on its own is not accepted, and a `voice_id` on its own leaves the voice as it was. The other fields here apply independently. Leave out `provider` and `voice_id` to use your organization's default voice."
                 },
                 "web_search": {
-                    "type": "object",
-                    "description": "Configuration for web search capabilities.",
                     "properties": {
                         "enabled": {
-                            "type": "boolean",
-                            "description": "Enable or disable web search functionality."
+                            "description": "Enable or disable web search functionality.",
+                            "type": "boolean"
                         },
                         "provider": {
-                            "type": "string",
+                            "description": "The search provider to use.",
                             "enum": [
                                 "DuckDuckGo",
                                 "openAI"
                             ],
-                            "description": "The search provider to use.",
-                            "example": "DuckDuckGo"
+                            "example": "DuckDuckGo",
+                            "type": "string"
                         }
-                    }
+                    },
+                    "type": "object",
+                    "description": "Configuration for web search capabilities."
                 },
                 "post_call_actions": {
                     "type": "object",
@@ -1714,106 +1714,104 @@ _TOOLS_JSON = r"""[
                     "description": "Post-call actions: email, webhook, Omni CRM, WhatsApp, workflow, Google Sheets, Slack, Salesforce, HubSpot or Zoho Bigin. On an agent, add them one at a time with addPostCallAction instead. Full shape: https://docs.omnidim.io/docs/per-call-post-call-actions"
                 },
                 "transfer": {
-                    "type": "object",
-                    "description": "Conditional call transfer to a human agent or another number.",
                     "properties": {
                         "enabled": {
                             "type": "boolean"
                         },
                         "custom_api_enabled": {
-                            "type": "boolean",
-                            "description": "Transfer through your Custom API integration."
+                            "description": "Transfer through your Custom API integration.",
+                            "type": "boolean"
                         },
                         "transfer_options": {
-                            "type": "array",
                             "description": "Where to transfer the call and under what condition. The first matching condition wins. In an agent update, sending this list replaces all saved options. Omit it to keep them unchanged, or send an empty array to clear them.",
                             "items": {
-                                "type": "object",
+                                "properties": {
+                                    "number": {
+                                        "description": "Primary phone number to transfer to. Include country code with leading `+`.",
+                                        "example": "+15551234567",
+                                        "type": "string"
+                                    },
+                                    "type": {
+                                        "default": "static",
+                                        "description": "`static` transfers to `number`. `dynamic` lets the agent\npick a number at runtime based on the conversation.\n",
+                                        "enum": [
+                                            "static",
+                                            "dynamic"
+                                        ],
+                                        "type": "string"
+                                    },
+                                    "backup_numbers": {
+                                        "description": "Backup numbers for when the primary does not answer.\nWhether they are tried depends on the carrier: some\nnumbers bought through OmniDimension in India take one\ntransfer number only, so only `number` is dialed. Check\n`transfer.dialed` on the call log to see what was dialed.\n",
+                                        "items": {
+                                            "type": "string"
+                                        },
+                                        "type": "array"
+                                    },
+                                    "transfer_condition": {
+                                        "description": "Natural-language condition that triggers this transfer option.",
+                                        "example": "Transfer if the customer asks to speak with a human.",
+                                        "type": "string"
+                                    },
+                                    "transfer_message": {
+                                        "description": "Message the agent says to the caller before executing the transfer.",
+                                        "example": "Please hold while I connect you to one of our agents.",
+                                        "type": "string"
+                                    }
+                                },
                                 "required": [
                                     "number",
                                     "transfer_condition",
                                     "transfer_message"
                                 ],
-                                "properties": {
-                                    "number": {
-                                        "type": "string",
-                                        "description": "Primary phone number to transfer to. Include country code with leading `+`.",
-                                        "example": "+15551234567"
-                                    },
-                                    "type": {
-                                        "type": "string",
-                                        "enum": [
-                                            "static",
-                                            "dynamic"
-                                        ],
-                                        "default": "static",
-                                        "description": "`static` transfers to `number`. `dynamic` lets the agent\npick a number at runtime based on the conversation.\n"
-                                    },
-                                    "backup_numbers": {
-                                        "type": "array",
-                                        "description": "Backup numbers for when the primary does not answer.\nWhether they are tried depends on the carrier: some\nnumbers bought through OmniDimension in India take one\ntransfer number only, so only `number` is dialed. Check\n`transfer.dialed` on the call log to see what was dialed.\n",
-                                        "items": {
-                                            "type": "string"
-                                        }
-                                    },
-                                    "transfer_condition": {
-                                        "type": "string",
-                                        "description": "Natural-language condition that triggers this transfer option.",
-                                        "example": "Transfer if the customer asks to speak with a human."
-                                    },
-                                    "transfer_message": {
-                                        "type": "string",
-                                        "description": "Message the agent says to the caller before executing the transfer.",
-                                        "example": "Please hold while I connect you to one of our agents."
-                                    }
-                                }
-                            }
+                                "type": "object"
+                            },
+                            "type": "array"
                         }
-                    }
+                    },
+                    "type": "object",
+                    "description": "Conditional call transfer to a human agent or another number."
                 },
                 "end_call": {
-                    "type": "object",
-                    "description": "Hang up automatically when a condition is met.",
                     "properties": {
                         "enabled": {
-                            "type": "boolean",
-                            "description": "Turn ending the call on or off. Leave it out to keep the current setting. `false` also clears `condition` and `message`."
+                            "description": "Turn ending the call on or off. Leave it out to keep the current setting. `false` also clears `condition` and `message`.",
+                            "type": "boolean"
                         },
                         "condition": {
-                            "type": "string",
                             "description": "Natural-language condition that triggers ending the call. Only evaluated when `enabled` is true.",
-                            "example": "End the call once the customer's issue is resolved."
+                            "example": "End the call once the customer's issue is resolved.",
+                            "type": "string"
                         },
                         "message": {
-                            "type": "string",
                             "description": "What the agent says before hanging up.",
-                            "example": "Thank you for contacting us. Have a great day!"
+                            "example": "Thank you for contacting us. Have a great day!",
+                            "type": "string"
                         },
                         "message_type": {
-                            "type": "string",
+                            "description": "`static` speaks `message` verbatim. `prompt` treats\n`message_prompt` as an LLM instruction and generates a\nfresh closing line each call (useful for matching the\ncaller's language and tone).\n",
                             "enum": [
                                 "static",
                                 "prompt"
                             ],
-                            "description": "`static` speaks `message` verbatim. `prompt` treats\n`message_prompt` as an LLM instruction and generates a\nfresh closing line each call (useful for matching the\ncaller's language and tone).\n"
+                            "type": "string"
                         },
                         "message_prompt": {
-                            "type": "string",
                             "description": "LLM prompt used to generate the closing line when `message_type` is `prompt`.",
-                            "example": "End the call politely in the same language the user is speaking."
+                            "example": "End the call politely in the same language the user is speaking.",
+                            "type": "string"
                         }
-                    }
+                    },
+                    "type": "object",
+                    "description": "Hang up automatically when a condition is met."
                 },
                 "background_track": {
-                    "type": "object",
-                    "description": "Ambient background noise that plays under the agent's voice.",
                     "properties": {
                         "enabled": {
-                            "type": "boolean",
-                            "description": "Whether to mix the ambient track under the agent's audio."
+                            "description": "Whether to mix the ambient track under the agent's audio.",
+                            "type": "boolean"
                         },
                         "name": {
-                            "type": "string",
+                            "description": "Ambient track to mix under the agent.",
                             "enum": [
                                 "call_center",
                                 "filler",
@@ -1821,115 +1819,118 @@ _TOOLS_JSON = r"""[
                                 "office_1",
                                 "restaurant"
                             ],
-                            "description": "Ambient track to mix under the agent."
+                            "type": "string"
                         },
                         "volume": {
-                            "type": "number",
-                            "minimum": 0,
-                            "maximum": 1,
                             "default": 0.2,
-                            "description": "Volume level on a 0–1 scale. Default 0.2."
+                            "description": "Volume level on a 0–1 scale. Default 0.2.",
+                            "maximum": 1,
+                            "minimum": 0,
+                            "type": "number"
                         },
                         "tts_volume_reduction": {
-                            "type": "number",
-                            "minimum": 0,
+                            "description": "Amount to drop the agent's TTS volume while the ambient track plays, on a 0–1 scale. Helps the voice cut through without raising the overall mix.",
                             "maximum": 1,
-                            "description": "Amount to drop the agent's TTS volume while the ambient track plays, on a 0–1 scale. Helps the voice cut through without raising the overall mix."
+                            "minimum": 0,
+                            "type": "number"
                         }
-                    }
+                    },
+                    "type": "object",
+                    "description": "Ambient background noise that plays under the agent's voice."
                 },
                 "initial_ringing_sound_enabled": {
-                    "type": "boolean",
-                    "description": "Plays a ringing tone after the call is picked up, until the agent starts speaking."
+                    "description": "Plays a ringing tone after the call is picked up, until the agent starts speaking.",
+                    "type": "boolean"
                 },
                 "voicemail": {
-                    "type": "object",
-                    "description": "Voicemail / answering-machine handling for outbound calls. Set this with the nested object shown here; the agent object returns these values as the flat fields `voicemail_enabled` and `voicemail_message`. Voicemail detection is turned on per account. If it is off for yours, ask OmniDimension support to turn it on.",
                     "properties": {
                         "enabled": {
-                            "type": "boolean",
-                            "description": "Detect voicemail and leave your message instead of speaking to a machine."
+                            "description": "Detect voicemail and leave your message instead of speaking to a machine.",
+                            "type": "boolean"
                         },
                         "message": {
-                            "type": "string",
-                            "description": "Message to leave when voicemail is detected."
+                            "description": "Message to leave when voicemail is detected.",
+                            "type": "string"
                         }
-                    }
+                    },
+                    "type": "object",
+                    "description": "Voicemail / answering-machine handling for outbound calls. Set this with the nested object shown here; the agent object returns these values as the flat fields `voicemail_enabled` and `voicemail_message`. Voicemail detection is turned on per account. If it is off for yours, ask OmniDimension support to turn it on."
                 },
                 "languages": {
-                    "type": "array",
                     "description": "Languages the agent should support. Pass each language as a display-name string exactly as it appears in the dashboard's language picker. Unrecognized names are skipped, and the request is refused when none is recognized. The order is not kept.",
-                    "items": {
-                        "type": "string"
-                    },
                     "example": [
                         "English (India)",
                         "Hindi"
-                    ]
+                    ],
+                    "items": {
+                        "type": "string"
+                    },
+                    "type": "array"
                 },
                 "language_switch_strategy": {
-                    "type": "string",
+                    "description": "With 2+ languages: `follow_user` (default) follows the caller, `ask_once_allow_request` asks once and switches on request, `ask_once` never switches.",
                     "enum": [
                         "follow_user",
                         "ask_once_allow_request",
                         "ask_once"
                     ],
-                    "description": "With 2+ languages: `follow_user` (default) follows the caller, `ask_once_allow_request` asks once and switches on request, `ask_once` never switches."
+                    "type": "string"
                 },
                 "language_tone_selections": {
-                    "type": "object",
                     "additionalProperties": {
                         "type": [
                             "integer",
                             "null"
                         ]
                     },
-                    "description": "Accent per language, `{\"<language id>\": <tone id or null>}`. Get Agent lists the tones."
+                    "description": "Accent per language, `{\"<language id>\": <tone id or null>}`. Get Agent lists the tones.",
+                    "type": "object"
                 },
                 "screening_detection_enabled": {
-                    "type": "boolean",
-                    "description": "Wait out a phone's call screener on outbound calls."
+                    "description": "Wait out a phone's call screener on outbound calls.",
+                    "type": "boolean"
                 },
                 "memory_pool_id": {
+                    "description": "Caller-memory pool id; `null` turns memory off.",
                     "type": [
                         "integer",
                         "null"
-                    ],
-                    "description": "Caller-memory pool id; `null` turns memory off."
+                    ]
                 },
                 "pre_call": {
+                    "properties": {
+                        "integration_id": {
+                            "description": "A Custom API that finds a customer by phone number. Required to turn it on. Runs on every incoming call, so it must only read data.",
+                            "type": "integer"
+                        },
+                        "inputs": {
+                            "additionalProperties": {
+                                "additionalProperties": true,
+                                "type": "object"
+                            },
+                            "description": "What each API input gets: `{\"from\": \"caller\"}` (their number), `{\"from\": \"called\"}` or `{\"value\": \"text\"}`. Inputs named like a phone number get the caller's number anyway.",
+                            "type": "object"
+                        },
+                        "variables": {
+                            "additionalProperties": {
+                                "type": "string"
+                            },
+                            "description": "Variable to reply path: `{\"name\": \"customer.name\"}` fills `{{name}}`. Skip it when the names match.",
+                            "type": "object"
+                        },
+                        "unknown_caller_welcome": {
+                            "description": "Said instead of `welcome_message` when one of its variables has no value. Use no variables here.",
+                            "type": [
+                                "string",
+                                "null"
+                            ]
+                        }
+                    },
                     "type": [
                         "object",
                         "null"
                     ],
-                    "description": "Looks up an incoming caller in your API before the agent speaks, to fill `{{variables}}` in its welcome and instructions. An update keeps keys you leave out; `null` removes it all. On Jump Starter, Growth and Reseller plans. See [Set up with code](/docs/agent/call-behavior/pre-call-api/set-up-with-code).",
-                    "properties": {
-                        "integration_id": {
-                            "type": "integer",
-                            "description": "A Custom API that finds a customer by phone number. Required to turn it on. Runs on every incoming call, so it must only read data."
-                        },
-                        "inputs": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "object"
-                            },
-                            "description": "What each API input gets: `{\"from\": \"caller\"}` (their number), `{\"from\": \"called\"}` or `{\"value\": \"text\"}`. Inputs named like a phone number get the caller's number anyway."
-                        },
-                        "variables": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            },
-                            "description": "Variable to reply path: `{\"name\": \"customer.name\"}` fills `{{name}}`. Skip it when the names match."
-                        },
-                        "unknown_caller_welcome": {
-                            "type": [
-                                "string",
-                                "null"
-                            ],
-                            "description": "Said instead of `welcome_message` when one of its variables has no value. Use no variables here."
-                        }
-                    }
+                    "description": "Looks up an incoming caller in your API before the agent speaks, to fill `{{variables}}` in its welcome and instructions. An update keeps keys you leave out; `null` removes it all. On Jump Starter, Growth and Reseller plans. See [Set up with code](/docs/agent/call-behavior/pre-call-api/set-up-with-code)."
                 }
             },
             "required": [
@@ -1964,12 +1965,12 @@ _TOOLS_JSON = r"""[
                     "description": "The ID of the agent."
                 },
                 "name": {
-                    "type": "string",
-                    "description": "The page title visitors see."
+                    "description": "The page title visitors see.",
+                    "type": "string"
                 },
                 "description": {
-                    "type": "string",
-                    "description": "A line under the title."
+                    "description": "A line under the title.",
+                    "type": "string"
                 }
             },
             "required": [
@@ -2004,14 +2005,14 @@ _TOOLS_JSON = r"""[
                     "description": "The ID of the agent."
                 },
                 "name": {
-                    "type": "string",
+                    "description": "Display name for the version.",
                     "example": "v2 pricing script",
-                    "description": "Display name for the version."
+                    "type": "string"
                 },
                 "note": {
-                    "type": "string",
+                    "description": "Optional note describing the version.",
                     "example": "Shorter opener, new objection handling.",
-                    "description": "Optional note describing the version."
+                    "type": "string"
                 }
             },
             "required": [
@@ -2047,44 +2048,36 @@ _TOOLS_JSON = r"""[
                     "description": "Your own unique key for this campaign, for example a fresh UUID.\nSend the same key when you retry. If the first request already\ncreated the campaign, you get that campaign back instead of a second\none, so nobody is called twice. The same key with a different request\nbody is refused. Keys are kept for 24 hours.\n"
                 },
                 "name": {
-                    "type": "string",
                     "description": "Name of the bulk call campaign.",
-                    "example": "Customer Follow-up Campaign"
+                    "example": "Customer Follow-up Campaign",
+                    "type": "string"
                 },
                 "phone_number_id": {
-                    "type": "string",
+                    "description": "The number this campaign calls from. With a `rotation`, the\nrotation numbers dial instead and this one is the standby.\n",
                     "example": "177",
-                    "description": "The number this campaign calls from. With a `rotation`, the\nrotation numbers dial instead and this one is the standby.\n"
+                    "type": "string"
                 },
                 "bot_id": {
-                    "type": "integer",
-                    "description": "Agent that makes the campaign's calls. Any of your numbers can\ncall for it, whatever agent the number has. Leave it out to use\nthe number's outbound agent, else its inbound agent. Required\nwhen the number has no agent.\n"
+                    "description": "Agent that makes the campaign's calls. Any of your numbers can\ncall for it, whatever agent the number has. Leave it out to use\nthe number's outbound agent, else its inbound agent. Required\nwhen the number has no agent.\n",
+                    "type": "integer"
                 },
                 "save_as_draft": {
-                    "type": "boolean",
                     "default": false,
-                    "description": "Store the campaign without dialing; start it later with the\nstart endpoint. See Drafts in the guide below.\n"
+                    "description": "Store the campaign without dialing; start it later with the\nstart endpoint. See Drafts in the guide below.\n",
+                    "type": "boolean"
                 },
                 "call_conditions": {
-                    "type": "array",
                     "description": "Dial only the contacts that match every condition; the rest\nare kept as `Skipped`. See Filtering in the guide below.\n",
                     "items": {
-                        "type": "object",
-                        "required": [
-                            "column",
-                            "operator",
-                            "value"
-                        ],
                         "properties": {
                             "column": {
-                                "type": "string",
                                 "description": "Key on the contact row to test.",
-                                "example": "plan"
+                                "example": "plan",
+                                "type": "string"
                             },
                             "operator": {
-                                "type": "string",
                                 "default": "equals",
-                                "example": "equals",
+                                "description": "`contains` is case-insensitive. `greater_than` and\n`less_than` compare numerically, and a row whose value\nis not a number fails the condition rather than\nerroring.\n",
                                 "enum": [
                                     "equals",
                                     "not_equals",
@@ -2092,223 +2085,199 @@ _TOOLS_JSON = r"""[
                                     "greater_than",
                                     "less_than"
                                 ],
-                                "description": "`contains` is case-insensitive. `greater_than` and\n`less_than` compare numerically, and a row whose value\nis not a number fails the condition rather than\nerroring.\n"
+                                "example": "equals",
+                                "type": "string"
                             },
                             "value": {
-                                "type": "string",
-                                "example": "pro"
+                                "example": "pro",
+                                "type": "string"
                             }
-                        }
-                    }
+                        },
+                        "required": [
+                            "column",
+                            "operator",
+                            "value"
+                        ],
+                        "type": "object"
+                    },
+                    "type": "array"
                 },
                 "rotation": {
-                    "type": "object",
-                    "description": "Rotate the campaign across several of your numbers, so no\nsingle number burns out. See Rotation in the guide below.\n",
-                    "required": [
-                        "numbers"
-                    ],
                     "properties": {
                         "numbers": {
-                            "type": "array",
-                            "minItems": 1,
                             "description": "The numbers to rotate across; each must be yours and\nlisted once.\n",
                             "items": {
-                                "type": "object",
+                                "properties": {
+                                    "phone_number_id": {
+                                        "description": "One of your numbers, from List phone numbers.",
+                                        "example": 177,
+                                        "type": "integer"
+                                    },
+                                    "sequence": {
+                                        "default": 10,
+                                        "description": "Rotation order. Lowest dials first.",
+                                        "type": "integer"
+                                    }
+                                },
                                 "required": [
                                     "phone_number_id"
                                 ],
-                                "properties": {
-                                    "phone_number_id": {
-                                        "type": "integer",
-                                        "example": 177,
-                                        "description": "One of your numbers, from List phone numbers."
-                                    },
-                                    "sequence": {
-                                        "type": "integer",
-                                        "default": 10,
-                                        "description": "Rotation order. Lowest dials first."
-                                    }
-                                }
-                            }
+                                "type": "object"
+                            },
+                            "minItems": 1,
+                            "type": "array"
                         },
                         "strategy": {
-                            "type": "string",
                             "default": "fixed_count",
-                            "example": "fixed_count",
+                            "description": "When to move to the next number: every\n`calls_per_number` calls, on low health score, both, or\nnever.\n",
                             "enum": [
                                 "fixed_count",
                                 "cpr_threshold",
                                 "both",
                                 "none"
                             ],
-                            "description": "When to move to the next number: every\n`calls_per_number` calls, on low health score, both, or\nnever.\n"
+                            "example": "fixed_count",
+                            "type": "string"
                         },
                         "calls_per_number": {
-                            "type": "integer",
                             "default": 50,
+                            "description": "Calls before moving on. Used by `fixed_count` and `both`.",
                             "example": 50,
-                            "description": "Calls before moving on. Used by `fixed_count` and `both`."
+                            "type": "integer"
                         },
                         "health_threshold": {
-                            "type": "number",
                             "default": 30,
-                            "description": "Health score below which a number is rotated away from.\nUsed by `cpr_threshold` and `both`.\n"
+                            "description": "Health score below which a number is rotated away from.\nUsed by `cpr_threshold` and `both`.\n",
+                            "type": "number"
                         },
                         "fallback": {
-                            "type": "string",
                             "default": "pause",
+                            "description": "When every number is unhealthy: `pause` the campaign,\nor `continue_best` with the healthiest one.\n",
                             "enum": [
                                 "pause",
                                 "continue_best"
                             ],
-                            "description": "When every number is unhealthy: `pause` the campaign,\nor `continue_best` with the healthiest one.\n"
+                            "type": "string"
                         },
                         "call_back_from_different_number": {
-                            "type": "boolean",
                             "default": false,
-                            "description": "When on, a repeat call to the same person goes out from\na different number than the one that called them last.\nNeeds two or more numbers in the pool.\n"
+                            "description": "When on, a repeat call to the same person goes out from\na different number than the one that called them last.\nNeeds two or more numbers in the pool.\n",
+                            "type": "boolean"
                         }
-                    }
+                    },
+                    "required": [
+                        "numbers"
+                    ],
+                    "type": "object",
+                    "description": "Rotate the campaign across several of your numbers, so no\nsingle number burns out. See Rotation in the guide below.\n"
                 },
                 "skip_known_invalid_numbers": {
-                    "type": "boolean",
                     "default": false,
-                    "description": "When on, a contact is not dialed if the carrier said its\nnumber does not exist, in any campaign of your organization\nin the last 14 days. That contact shows as a failed call\nwith the reason `Invalid number` and is never retried.\n"
+                    "description": "When on, a contact is not dialed if the carrier said its\nnumber does not exist, in any campaign of your organization\nin the last 14 days. That contact shows as a failed call\nwith the reason `Invalid number` and is never retried.\n",
+                    "type": "boolean"
                 },
                 "is_dynamic": {
-                    "type": "boolean",
                     "default": false,
-                    "description": "A dynamic campaign stays alive accepting contacts via the\nadd-contact webhooks, and `contact_list` becomes optional.\n"
+                    "description": "A dynamic campaign stays alive accepting contacts via the\nadd-contact webhooks, and `contact_list` becomes optional.\n",
+                    "type": "boolean"
                 },
                 "contact_list": {
-                    "type": "array",
                     "description": "Who to call. Each row needs `phone_number`; any other key\nreaches the agent as context for that one call.\n",
+                    "example": [
+                        {
+                            "account_id": "ACC-12345",
+                            "customer_name": "John Doe",
+                            "phone_number": "+15551234567"
+                        },
+                        {
+                            "account_id": "ACC-67890",
+                            "customer_name": "Jane Smith",
+                            "phone_number": "+15559876543",
+                            "priority": "high"
+                        }
+                    ],
                     "items": {
-                        "type": "object",
+                        "additionalProperties": true,
+                        "properties": {
+                            "phone_number": {
+                                "description": "Phone number in international format (e.g., +15551234567).",
+                                "example": "+15551234567",
+                                "type": "string"
+                            }
+                        },
                         "required": [
                             "phone_number"
                         ],
-                        "properties": {
-                            "phone_number": {
-                                "type": "string",
-                                "description": "Phone number in international format (e.g., +15551234567).",
-                                "example": "+15551234567"
-                            }
-                        },
-                        "additionalProperties": true
+                        "type": "object"
                     },
-                    "example": [
-                        {
-                            "phone_number": "+15551234567",
-                            "customer_name": "John Doe",
-                            "account_id": "ACC-12345"
-                        },
-                        {
-                            "phone_number": "+15559876543",
-                            "customer_name": "Jane Smith",
-                            "account_id": "ACC-67890",
-                            "priority": "high"
-                        }
-                    ]
+                    "type": "array"
                 },
                 "is_scheduled": {
-                    "type": "boolean",
                     "default": false,
-                    "description": "Whether the campaign should be scheduled for future execution."
+                    "description": "Whether the campaign should be scheduled for future execution.",
+                    "type": "boolean"
                 },
                 "scheduled_datetime": {
-                    "type": "string",
                     "description": "Scheduled execution time in format `YYYY-MM-DD HH:MM:SS` (required if `is_scheduled` is true).",
-                    "example": "2026-12-25 10:00:00"
+                    "example": "2026-12-25 10:00:00",
+                    "type": "string"
                 },
                 "timezone": {
-                    "type": "string",
                     "default": "UTC",
                     "description": "Timezone for scheduled execution.",
-                    "example": "America/New_York"
+                    "example": "America/New_York",
+                    "type": "string"
                 },
                 "concurrent_call_limit": {
-                    "type": "integer",
                     "default": 1,
+                    "description": "Maximum number of concurrent calls allowed.",
                     "minimum": 1,
-                    "description": "Maximum number of concurrent calls allowed."
+                    "type": "integer"
                 },
                 "enabled_reschedule_call": {
-                    "type": "boolean",
                     "default": false,
-                    "description": "Enable automatic call rescheduling. When enabled the system can reschedule unreachable calls."
+                    "description": "Enable automatic call rescheduling. When enabled the system can reschedule unreachable calls.",
+                    "type": "boolean"
                 },
                 "retry_config": {
-                    "type": "object",
-                    "description": "Auto-retry configuration object containing retry settings.",
                     "properties": {
                         "auto_retry": {
-                            "type": "boolean",
-                            "default": false
+                            "default": false,
+                            "type": "boolean"
                         },
                         "auto_retry_schedule": {
-                            "type": "string",
                             "deprecated": true,
+                            "description": "Deprecated: send `retry_steps`. Still accepted: without\n`retry_steps`, `immediately` becomes a 0-minute step per\nretry, `next_day` a 1-day step per retry, and\n`scheduled_time` a step of `retry_schedule_days` and\n`retry_schedule_hours` per retry (at most 30 days).\n",
                             "enum": [
                                 "immediately",
                                 "next_day",
                                 "scheduled_time"
                             ],
-                            "description": "Deprecated: send `retry_steps`. Still accepted: without\n`retry_steps`, `immediately` becomes a 0-minute step per\nretry, `next_day` a 1-day step per retry, and\n`scheduled_time` a step of `retry_schedule_days` and\n`retry_schedule_hours` per retry (at most 30 days).\n"
+                            "type": "string"
                         },
                         "retry_schedule_days": {
-                            "type": "integer",
-                            "deprecated": true,
                             "default": 0,
+                            "deprecated": true,
+                            "description": "Deprecated: send `retry_steps`. Days in each step made from `scheduled_time`.",
                             "minimum": 0,
-                            "description": "Deprecated: send `retry_steps`. Days in each step made from `scheduled_time`."
+                            "type": "integer"
                         },
                         "retry_schedule_hours": {
-                            "type": "integer",
-                            "deprecated": true,
                             "default": 0,
+                            "deprecated": true,
+                            "description": "Deprecated: send `retry_steps`. Hours in each step made from `scheduled_time`.",
                             "minimum": 0,
-                            "description": "Deprecated: send `retry_steps`. Hours in each step made from `scheduled_time`."
+                            "type": "integer"
                         },
                         "retry_limit": {
-                            "type": "integer",
                             "default": 1,
-                            "minimum": 1,
+                            "description": "Retry attempts, 1 to 10. With `retry_steps` it is\nignored: the number of steps is the number of retries.\nWith the deprecated schedule fields, it is how many\nsteps they become. To disable retries omit it and leave\n`auto_retry` false; never send `0`.\n",
                             "maximum": 10,
-                            "description": "Retry attempts, 1 to 10. With `retry_steps` it is\nignored: the number of steps is the number of retries.\nWith the deprecated schedule fields, it is how many\nsteps they become. To disable retries omit it and leave\n`auto_retry` false; never send `0`.\n"
+                            "minimum": 1,
+                            "type": "integer"
                         },
                         "retry_steps": {
-                            "type": "array",
-                            "minItems": 1,
-                            "maxItems": 10,
                             "description": "The retry schedule: one delay per retry, in order.\nRetry 1 waits for the first step, retry 2 for the\nsecond, and so on, and a contact gets one retry per\nstep. Each delay is at most 30 days. A retry that falls\noutside the campaign's daily calling hours waits until\nthey open again. It replaces `retry_limit` and the\ndeprecated `auto_retry_schedule`, `retry_schedule_days`\nand `retry_schedule_hours`.\n\nA `days` step can also name a time of day with `at`:\n`{\"delay\": 1, \"unit\": \"days\", \"at\": \"10:00\"}` is 10:00\nthe next day, and `{\"delay\": 0, \"unit\": \"days\", \"at\":\n\"16:00\"}` the same day at 16:00. The date and time are\nread in the calling window's timezone,\n`daily_stop_timezone`; a campaign without a window\n(`enable_daily_hard_stop` off) uses its `timezone`.\nEach retry counts from the try before it; a time that\nhas already passed moves to the next day.\n",
-                            "items": {
-                                "type": "object",
-                                "required": [
-                                    "delay",
-                                    "unit"
-                                ],
-                                "properties": {
-                                    "delay": {
-                                        "type": "integer",
-                                        "minimum": 0,
-                                        "description": "How long to wait, in `unit`. `0` retries right away."
-                                    },
-                                    "unit": {
-                                        "type": "string",
-                                        "enum": [
-                                            "minutes",
-                                            "hours",
-                                            "days"
-                                        ]
-                                    },
-                                    "at": {
-                                        "type": "string",
-                                        "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
-                                        "description": "Time of day, `HH:MM` (24-hour) in\n`daily_stop_timezone`, or in `timezone` when\n`enable_daily_hard_stop` is off. Only on a\n`days` step; `delay: 0` means the same day.\n"
-                                    }
-                                }
-                            },
                             "example": [
                                 {
                                     "delay": 1,
@@ -2319,36 +2288,68 @@ _TOOLS_JSON = r"""[
                                     "unit": "hours"
                                 },
                                 {
+                                    "at": "10:00",
                                     "delay": 1,
-                                    "unit": "days",
-                                    "at": "10:00"
+                                    "unit": "days"
                                 },
                                 {
+                                    "at": "16:00",
                                     "delay": 0,
-                                    "unit": "days",
-                                    "at": "16:00"
+                                    "unit": "days"
                                 }
-                            ]
+                            ],
+                            "items": {
+                                "properties": {
+                                    "delay": {
+                                        "description": "How long to wait, in `unit`. `0` retries right away.",
+                                        "minimum": 0,
+                                        "type": "integer"
+                                    },
+                                    "unit": {
+                                        "enum": [
+                                            "minutes",
+                                            "hours",
+                                            "days"
+                                        ],
+                                        "type": "string"
+                                    },
+                                    "at": {
+                                        "description": "Time of day, `HH:MM` (24-hour) in\n`daily_stop_timezone`, or in `timezone` when\n`enable_daily_hard_stop` is off. Only on a\n`days` step; `delay: 0` means the same day.\n",
+                                        "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+                                        "type": "string"
+                                    }
+                                },
+                                "required": [
+                                    "delay",
+                                    "unit"
+                                ],
+                                "type": "object"
+                            },
+                            "maxItems": 10,
+                            "minItems": 1,
+                            "type": "array"
                         },
                         "retry_unanswered": {
-                            "type": "string",
+                            "default": "off",
+                            "description": "Also retry calls that connected but got no conversation.\n`no_reply`: the contact never spoke. `no_reply_or_short`:\nthe contact never spoke, or the call lasted at most\n`retry_unanswered_max_seconds`. `model`: the contact\nnever spoke, or post-call analysis read the transcript\nand found no real conversation. Retries follow the same\nretry steps as failed calls.\n",
                             "enum": [
                                 "off",
                                 "no_reply",
                                 "no_reply_or_short",
                                 "model"
                             ],
-                            "default": "off",
-                            "description": "Also retry calls that connected but got no conversation.\n`no_reply`: the contact never spoke. `no_reply_or_short`:\nthe contact never spoke, or the call lasted at most\n`retry_unanswered_max_seconds`. `model`: the contact\nnever spoke, or post-call analysis read the transcript\nand found no real conversation. Retries follow the same\nretry steps as failed calls.\n"
+                            "type": "string"
                         },
                         "retry_unanswered_max_seconds": {
-                            "type": "integer",
                             "default": 10,
-                            "minimum": 1,
+                            "description": "Under `no_reply_or_short`, a call this long or shorter\n(in seconds) counts as unanswered.\n",
                             "maximum": 120,
-                            "description": "Under `no_reply_or_short`, a call this long or shorter\n(in seconds) counts as unanswered.\n"
+                            "minimum": 1,
+                            "type": "integer"
                         }
-                    }
+                    },
+                    "type": "object",
+                    "description": "Auto-retry configuration object containing retry settings."
                 }
             },
             "required": [
@@ -2379,43 +2380,43 @@ _TOOLS_JSON = r"""[
             "type": "object",
             "properties": {
                 "agent_id": {
-                    "type": "integer",
                     "description": "ID of the agent to chat with.",
-                    "example": 158910
+                    "example": 158910,
+                    "type": "integer"
                 },
                 "mode": {
-                    "type": "string",
                     "default": "test",
+                    "description": "`live` for your customers (real tools and post-call actions), `test` to check the agent (scripted tools, nothing delivered).",
                     "enum": [
                         "live",
                         "test"
                     ],
-                    "description": "`live` for your customers (real tools and post-call actions), `test` to check the agent (scripted tools, nothing delivered)."
+                    "type": "string"
                 },
                 "custom_variables": {
-                    "type": "object",
                     "additionalProperties": true,
                     "description": "Variables that personalize the conversation, as on a call.",
                     "example": {
                         "name": "Ada"
-                    }
+                    },
+                    "type": "object"
                 },
                 "tool_results": {
-                    "type": "object",
                     "additionalProperties": true,
                     "description": "Test chats only. What each of the agent's tools returns, keyed by\ntool name. The agent sees the value as the tool's result. Script a\nfailure as `{\"status\": \"error\", \"error\": \"<short_code>\"}`. A tool you\nleave out returns `{\"status\": \"ok\", \"data\": {}}`.\n",
                     "example": {
                         "book_appointment": {
-                            "status": "error",
-                            "error": "calendar_unavailable"
+                            "error": "calendar_unavailable",
+                            "status": "error"
                         },
                         "lookup_order": {
-                            "status": "ok",
                             "data": {
                                 "state": "shipped"
-                            }
+                            },
+                            "status": "ok"
                         }
-                    }
+                    },
+                    "type": "object"
                 }
             },
             "required": [
@@ -2443,47 +2444,42 @@ _TOOLS_JSON = r"""[
             "type": "object",
             "properties": {
                 "name": {
-                    "type": "string",
-                    "description": "A name for the integration."
+                    "description": "A name for the integration.",
+                    "type": "string"
                 },
                 "description": {
-                    "type": "string",
-                    "description": "What the endpoint does. The agent reads this to decide\nwhen to call it, so say what it returns and when it is useful.\n"
+                    "description": "What the endpoint does. The agent reads this to decide\nwhen to call it, so say what it returns and when it is useful.\n",
+                    "type": "string"
                 },
                 "url": {
-                    "type": "string",
-                    "format": "uri"
+                    "format": "uri",
+                    "type": "string"
                 },
                 "method": {
-                    "type": "string",
                     "enum": [
                         "GET",
                         "POST",
                         "PUT",
                         "PATCH",
                         "DELETE"
-                    ]
+                    ],
+                    "type": "string"
                 },
                 "query_params": {
-                    "type": "array",
                     "description": "Query string parameters.",
                     "items": {
-                        "type": "object",
                         "description": "One query or body parameter of a custom API. With `isLLMGenerated`\ntrue the agent fills the value from the conversation, guided by\n`description`. With it false, the text in `description` is sent as a\nfixed value.\n",
-                        "required": [
-                            "key"
-                        ],
                         "properties": {
                             "key": {
-                                "type": "string",
-                                "description": "The parameter name your endpoint expects."
+                                "description": "The parameter name your endpoint expects.",
+                                "type": "string"
                             },
                             "description": {
-                                "type": "string",
-                                "description": "What the agent should put here, or the fixed value when `isLLMGenerated` is false."
+                                "description": "What the agent should put here, or the fixed value when `isLLMGenerated` is false.",
+                                "type": "string"
                             },
                             "type": {
-                                "type": "string",
+                                "default": "string",
                                 "enum": [
                                     "string",
                                     "number",
@@ -2491,47 +2487,47 @@ _TOOLS_JSON = r"""[
                                     "object",
                                     "array"
                                 ],
-                                "default": "string"
+                                "type": "string"
                             },
                             "required": {
-                                "type": "boolean",
-                                "description": "Whether the agent must supply this parameter."
+                                "description": "Whether the agent must supply this parameter.",
+                                "type": "boolean"
                             },
                             "isLLMGenerated": {
-                                "type": "boolean",
                                 "default": true,
-                                "description": "Let the agent fill this value from the conversation."
+                                "description": "Let the agent fill this value from the conversation.",
+                                "type": "boolean"
                             },
                             "children": {
-                                "type": "array",
                                 "description": "Nested fields of an `object` or `array` body parameter. Query parameters have no children.",
                                 "items": {
                                     "type": "object"
-                                }
+                                },
+                                "type": "array"
                             }
-                        }
-                    }
+                        },
+                        "required": [
+                            "key"
+                        ],
+                        "type": "object"
+                    },
+                    "type": "array"
                 },
                 "body_params": {
-                    "type": "array",
                     "description": "Request body fields, sent as JSON. A GET request sends no\nbody. Every request with a body also carries the call's\n`from_number`, `to_number` and `call_sid`.\n",
                     "items": {
-                        "type": "object",
                         "description": "One query or body parameter of a custom API. With `isLLMGenerated`\ntrue the agent fills the value from the conversation, guided by\n`description`. With it false, the text in `description` is sent as a\nfixed value.\n",
-                        "required": [
-                            "key"
-                        ],
                         "properties": {
                             "key": {
-                                "type": "string",
-                                "description": "The parameter name your endpoint expects."
+                                "description": "The parameter name your endpoint expects.",
+                                "type": "string"
                             },
                             "description": {
-                                "type": "string",
-                                "description": "What the agent should put here, or the fixed value when `isLLMGenerated` is false."
+                                "description": "What the agent should put here, or the fixed value when `isLLMGenerated` is false.",
+                                "type": "string"
                             },
                             "type": {
-                                "type": "string",
+                                "default": "string",
                                 "enum": [
                                     "string",
                                     "number",
@@ -2539,31 +2535,36 @@ _TOOLS_JSON = r"""[
                                     "object",
                                     "array"
                                 ],
-                                "default": "string"
+                                "type": "string"
                             },
                             "required": {
-                                "type": "boolean",
-                                "description": "Whether the agent must supply this parameter."
+                                "description": "Whether the agent must supply this parameter.",
+                                "type": "boolean"
                             },
                             "isLLMGenerated": {
-                                "type": "boolean",
                                 "default": true,
-                                "description": "Let the agent fill this value from the conversation."
+                                "description": "Let the agent fill this value from the conversation.",
+                                "type": "boolean"
                             },
                             "children": {
-                                "type": "array",
                                 "description": "Nested fields of an `object` or `array` body parameter. Query parameters have no children.",
                                 "items": {
                                     "type": "object"
-                                }
+                                },
+                                "type": "array"
                             }
-                        }
-                    }
+                        },
+                        "required": [
+                            "key"
+                        ],
+                        "type": "object"
+                    },
+                    "type": "array"
                 },
                 "request_timeout": {
-                    "type": "integer",
                     "default": 10,
-                    "description": "Seconds to wait for your endpoint before the agent moves on."
+                    "description": "Seconds to wait for your endpoint before the agent moves on.",
+                    "type": "integer"
                 }
             },
             "required": [
@@ -2593,38 +2594,36 @@ _TOOLS_JSON = r"""[
             "type": "object",
             "properties": {
                 "agent_id": {
-                    "type": "integer",
                     "description": "ID of the agent the session talks to.",
-                    "example": 158910
+                    "example": 158910,
+                    "type": "integer"
                 },
                 "type": {
-                    "type": "string",
                     "default": "voice",
-                    "example": "voice",
+                    "description": "The session type. Only `voice` is supported.",
                     "enum": [
                         "voice"
                     ],
-                    "description": "The session type. Only `voice` is supported."
+                    "example": "voice",
+                    "type": "string"
                 },
                 "custom_variables": {
-                    "type": "object",
                     "additionalProperties": true,
-                    "description": "Per-session variables that personalize the conversation.\nSet server-side, so visitors cannot tamper with them.\nTwo reserved keys are read as instructions for this session\nand never reach the agent: `__languages` and\n`__post_call_actions`.\n",
                     "properties": {
                         "__languages": {
+                            "description": "Languages this session runs in, replacing the agent's\nconfigured list. The first entry is the language the\nvisitor is greeted in. Send an array, or a pipe-separated\nstring such as `Hindi|English`.\n",
+                            "example": "Hindi|Gujarati|English",
                             "oneOf": [
                                 {
-                                    "type": "array",
                                     "items": {
                                         "type": "string"
-                                    }
+                                    },
+                                    "type": "array"
                                 },
                                 {
                                     "type": "string"
                                 }
                             ],
-                            "description": "Languages this session runs in, replacing the agent's\nconfigured list. The first entry is the language the\nvisitor is greeted in. Send an array, or a pipe-separated\nstring such as `Hindi|English`.\n",
-                            "example": "Hindi|Gujarati|English",
                             "type": [
                                 "array",
                                 "string"
@@ -2636,18 +2635,20 @@ _TOOLS_JSON = r"""[
                             "description": "Post-call actions for this session only, in the same shape\nas `post_call_actions` on agent create. Email and webhook\nonly. They replace the agent's own post-call actions for\nthis session. Items that cannot be used are skipped and\nlisted in `post_call_actions_ignored`.\nPost-call actions: email, webhook, Omni CRM, WhatsApp, workflow, Google Sheets, Slack, Salesforce, HubSpot or Zoho Bigin. On an agent, add them one at a time with addPostCallAction instead. Full shape: https://docs.omnidim.io/docs/per-call-post-call-actions"
                         }
                     },
+                    "type": "object",
+                    "description": "Per-session variables that personalize the conversation.\nSet server-side, so visitors cannot tamper with them.\nTwo reserved keys are read as instructions for this session\nand never reach the agent: `__languages` and\n`__post_call_actions`.\n",
                     "example": {
                         "name": "Demo User"
                     }
                 },
                 "metadata": {
-                    "type": "object",
                     "additionalProperties": true,
                     "description": "Key-value pairs stored on the session for your own\ntracking (e.g. CRM or lead IDs). Not shared with the\nagent; echoed back as `metadata` in the post-call\nwebhook so you can correlate results with your records.\n",
                     "example": {
                         "crm_lead_id": "lead_9876",
                         "source": "website_form"
-                    }
+                    },
+                    "type": "object"
                 }
             },
             "required": [
@@ -2745,45 +2746,45 @@ _TOOLS_JSON = r"""[
             "type": "object",
             "properties": {
                 "name": {
-                    "type": "string",
-                    "maxLength": 255
+                    "maxLength": 255,
+                    "type": "string"
                 },
                 "phone_number_id": {
                     "type": "integer"
                 },
                 "template_id": {
-                    "type": "integer",
-                    "description": "An approved template on that number."
+                    "description": "An approved template on that number.",
+                    "type": "integer"
                 },
                 "campaign_mode": {
-                    "type": "string",
+                    "default": "broadcast",
+                    "description": "`broadcast_reply` lets the agent answer replies. It needs an agent.",
                     "enum": [
                         "broadcast",
                         "broadcast_reply"
                     ],
-                    "default": "broadcast",
-                    "description": "`broadcast_reply` lets the agent answer replies. It needs an agent."
+                    "type": "string"
                 },
                 "agent_id": {
-                    "type": "integer",
-                    "description": "The agent that answers replies."
+                    "description": "The agent that answers replies.",
+                    "type": "integer"
                 },
                 "data_source": {
-                    "type": "string",
+                    "default": "csv",
                     "enum": [
                         "csv",
                         "webhook"
                     ],
-                    "default": "csv"
+                    "type": "string"
                 },
                 "is_dynamic": {
-                    "type": "boolean",
-                    "default": false
+                    "default": false,
+                    "type": "boolean"
                 },
                 "variable_mapping": {
-                    "type": "object",
+                    "additionalProperties": true,
                     "description": "Template field to contact field or static text.",
-                    "additionalProperties": true
+                    "type": "object"
                 }
             },
             "required": [
@@ -2817,79 +2818,79 @@ _TOOLS_JSON = r"""[
                     "description": "Id of a WhatsApp number in your workspace, from\n[listWhatsappNumbers](/docs/api-reference/whatsapp/listWhatsappNumbers).\nA number in another workspace answers `404`.\n"
                 },
                 "name": {
-                    "type": "string",
+                    "description": "Lower-case letters, digits and underscores, such as `order_update`. It must not be on the number already, in any language.",
                     "pattern": "^[a-z0-9_]{1,512}$",
-                    "description": "Lower-case letters, digits and underscores, such as `order_update`. It must not be on the number already, in any language."
+                    "type": "string"
                 },
                 "language": {
-                    "type": "string",
+                    "description": "WhatsApp language code, such as `en`, `en_US` or `hi`.",
                     "pattern": "^[a-z]{2,3}(_[A-Z]{2})?$",
-                    "description": "WhatsApp language code, such as `en`, `en_US` or `hi`."
+                    "type": "string"
                 },
                 "category": {
-                    "type": "string",
+                    "description": "`utility` is for an update the customer expects, such as an order or\nappointment. `marketing` is for anything else. WhatsApp can change the\ncategory when it reviews the template.\n",
                     "enum": [
                         "marketing",
                         "utility"
                     ],
-                    "description": "`utility` is for an update the customer expects, such as an order or\nappointment. `marketing` is for anything else. WhatsApp can change the\ncategory when it reviews the template.\n"
+                    "type": "string"
                 },
                 "header": {
-                    "type": "string",
-                    "description": "Optional header text. It can hold one placeholder, `{{1}}`. Send `header` or `header_media`, not both."
+                    "description": "Optional header text. It can hold one placeholder, `{{1}}`. Send `header` or `header_media`, not both.",
+                    "type": "string"
                 },
                 "header_example": {
-                    "type": "string",
-                    "description": "Sample value for the header's `{{1}}`. Required when the header has one."
+                    "description": "Sample value for the header's `{{1}}`. Required when the header has one.",
+                    "type": "string"
                 },
                 "body": {
-                    "type": "string",
-                    "description": "The message text. Placeholders are numbered from `{{1}}` with no\ngaps, such as `Hi {{1}}, your order {{2}} has shipped.`\n"
+                    "description": "The message text. Placeholders are numbered from `{{1}}` with no\ngaps, such as `Hi {{1}}, your order {{2}} has shipped.`\n",
+                    "type": "string"
                 },
                 "body_examples": {
-                    "type": "array",
+                    "description": "One sample value per body placeholder, in order. Required when the body has placeholders.",
                     "items": {
                         "type": "string"
                     },
-                    "description": "One sample value per body placeholder, in order. Required when the body has placeholders."
+                    "type": "array"
                 },
                 "footer": {
-                    "type": "string",
-                    "description": "Optional footer text, with no placeholders."
+                    "description": "Optional footer text, with no placeholders.",
+                    "type": "string"
                 },
                 "buttons": {
-                    "type": "array",
-                    "minItems": 1,
-                    "maxItems": 10,
                     "items": {
-                        "type": "object",
-                        "required": [
-                            "type",
-                            "text"
-                        ],
                         "properties": {
                             "type": {
-                                "type": "string",
                                 "enum": [
                                     "quick_reply",
                                     "url",
                                     "phone_number"
-                                ]
+                                ],
+                                "type": "string"
                             },
                             "text": {
-                                "type": "string",
-                                "description": "The button label."
+                                "description": "The button label.",
+                                "type": "string"
                             },
                             "url": {
-                                "type": "string",
-                                "description": "Required for `url`. A fixed link, with no placeholder."
+                                "description": "Required for `url`. A fixed link, with no placeholder.",
+                                "type": "string"
                             },
                             "phone_number": {
-                                "type": "string",
-                                "description": "Required for `phone_number`, in international format, such as `+919876543210`."
+                                "description": "Required for `phone_number`, in international format, such as `+919876543210`.",
+                                "type": "string"
                             }
-                        }
-                    }
+                        },
+                        "required": [
+                            "type",
+                            "text"
+                        ],
+                        "type": "object"
+                    },
+                    "maxItems": 10,
+                    "minItems": 1,
+                    "type": "array"
                 }
             },
             "required": [
@@ -2923,39 +2924,27 @@ _TOOLS_JSON = r"""[
             "type": "object",
             "properties": {
                 "name": {
-                    "type": "string",
-                    "description": "A non-empty name."
+                    "description": "A non-empty name.",
+                    "type": "string"
                 },
                 "graph": {
-                    "type": "object",
                     "description": "A complete graph to start a workflow from, in the same shape `getWorkflow`\nreturns under `draft`. A workflow you read can be sent back as a new one.\nIt is built with the same checks as `editWorkflow` ops. Most callers skip it\nand build with `editWorkflow` instead.\n",
-                    "required": [
-                        "nodes",
-                        "edges"
-                    ],
                     "properties": {
                         "nodes": {
-                            "type": "array",
                             "items": {
-                                "type": "object",
-                                "required": [
-                                    "id",
-                                    "type"
-                                ],
                                 "properties": {
                                     "id": {
-                                        "type": "string",
-                                        "description": "Lowercase letters, digits and underscores, starting with a letter. Later nodes read this node's output as `{{ context.<id>.<field> }}`."
+                                        "description": "Lowercase letters, digits and underscores, starting with a letter. Later nodes read this node's output as `{{ context.<id>.<field> }}`.",
+                                        "type": "string"
                                     },
                                     "type": {
-                                        "type": "string",
-                                        "description": "A node type from `listWorkflowNodeTypes`."
+                                        "description": "A node type from `listWorkflowNodeTypes`.",
+                                        "type": "string"
                                     },
                                     "label": {
                                         "type": "string"
                                     },
                                     "position": {
-                                        "type": "object",
                                         "properties": {
                                             "x": {
                                                 "type": "number"
@@ -2963,41 +2952,53 @@ _TOOLS_JSON = r"""[
                                             "y": {
                                                 "type": "number"
                                             }
-                                        }
+                                        },
+                                        "type": "object"
                                     },
                                     "config": {
-                                        "type": "object",
                                         "additionalProperties": true,
-                                        "description": "The node's settings. The fields come from `getWorkflowNodeType`."
+                                        "description": "The node's settings. The fields come from `getWorkflowNodeType`.",
+                                        "type": "object"
                                     }
-                                }
-                            }
+                                },
+                                "required": [
+                                    "id",
+                                    "type"
+                                ],
+                                "type": "object"
+                            },
+                            "type": "array"
                         },
                         "edges": {
-                            "type": "array",
                             "items": {
-                                "type": "object",
+                                "properties": {
+                                    "from": {
+                                        "description": "Id of the node the edge starts at.",
+                                        "type": "string"
+                                    },
+                                    "to": {
+                                        "description": "Id of the node the edge ends at.",
+                                        "type": "string"
+                                    },
+                                    "handle": {
+                                        "description": "The output of the `from` node. Omit it, or send `default`, for a plain node's only output.",
+                                        "type": "string"
+                                    }
+                                },
                                 "required": [
                                     "from",
                                     "to"
                                 ],
-                                "properties": {
-                                    "from": {
-                                        "type": "string",
-                                        "description": "Id of the node the edge starts at."
-                                    },
-                                    "to": {
-                                        "type": "string",
-                                        "description": "Id of the node the edge ends at."
-                                    },
-                                    "handle": {
-                                        "type": "string",
-                                        "description": "The output of the `from` node. Omit it, or send `default`, for a plain node's only output."
-                                    }
-                                }
-                            }
+                                "type": "object"
+                            },
+                            "type": "array"
                         }
-                    }
+                    },
+                    "required": [
+                        "nodes",
+                        "edges"
+                    ],
+                    "type": "object"
                 }
             },
             "required": [
@@ -3118,9 +3119,9 @@ _TOOLS_JSON = r"""[
             "type": "object",
             "properties": {
                 "file_id": {
-                    "type": "integer",
                     "description": "ID of the file to delete.",
-                    "example": 17686
+                    "example": 17686,
+                    "type": "integer"
                 }
             },
             "required": [
@@ -3296,55 +3297,55 @@ _TOOLS_JSON = r"""[
             "type": "object",
             "properties": {
                 "agent_id": {
-                    "type": "integer",
                     "description": "The ID of the agent that will handle the call.",
-                    "example": 158910
+                    "example": 158910,
+                    "type": "integer"
                 },
                 "to_number": {
-                    "type": "string",
                     "description": "The phone number to call. Must include country code (e.g., +15551234567).",
-                    "example": "+15551234567"
+                    "example": "+15551234567",
+                    "type": "string"
                 },
                 "from_number_id": {
-                    "type": "integer",
                     "description": "Id of a phone number on your account to place the call from (see\nthe phone number list endpoint). Omit it and the call goes out\nfrom a number you set to make this agent's calls (its outbound\nagent), when both numbers have the same country code;\notherwise from the platform's default number.\n",
-                    "example": 23
+                    "example": 23,
+                    "type": "integer"
                 },
                 "call_context": {
-                    "type": "object",
-                    "description": "Optional context information as key-value pairs to be passed to the agent during the call. Can contain any custom fields relevant to your use case.",
                     "additionalProperties": true,
+                    "description": "Optional context information as key-value pairs to be passed to the agent during the call. Can contain any custom fields relevant to your use case.",
                     "example": {
-                        "user_name": "Jane Doe",
                         "account_id": "A-2031",
-                        "last_order": "2026-04-15"
-                    }
+                        "last_order": "2026-04-15",
+                        "user_name": "Jane Doe"
+                    },
+                    "type": "object"
                 },
                 "metadata": {
-                    "type": "object",
                     "additionalProperties": true,
                     "description": "Key-value pairs stored on the call for your own tracking\n(e.g. CRM or lead IDs). Not shared with the agent; echoed\nback as `metadata` in the post-call webhook so you can\ncorrelate results with your records.\n",
                     "example": {
                         "crm_lead_id": "lead_9876",
                         "source": "website_form"
-                    }
+                    },
+                    "type": "object"
                 },
                 "__languages": {
-                    "oneOf": [
-                        {
-                            "type": "array",
-                            "items": {
-                                "type": "string"
-                            }
-                        },
-                        {
-                            "type": "string"
-                        }
-                    ],
                     "description": "Languages this call runs in, replacing the agent's configured\nlist for this call only. The first entry is the language the\ncall opens in. Send an array, or a pipe-separated string such\nas `Hindi|English`. Names the platform does not recognize are\nskipped and listed in `languages_ignored`.\n",
                     "example": [
                         "Tamil",
                         "English"
+                    ],
+                    "oneOf": [
+                        {
+                            "items": {
+                                "type": "string"
+                            },
+                            "type": "array"
+                        },
+                        {
+                            "type": "string"
+                        }
                     ],
                     "type": [
                         "array",
@@ -3387,20 +3388,14 @@ _TOOLS_JSON = r"""[
                     "description": "Id of the workflow."
                 },
                 "revision": {
-                    "type": "string",
-                    "description": "The `draft.revision` from your last `getWorkflow` or edit."
+                    "description": "The `draft.revision` from your last `getWorkflow` or edit.",
+                    "type": "string"
                 },
                 "ops": {
-                    "type": "array",
                     "items": {
-                        "type": "object",
                         "description": "One edit to the draft. Set `op` and the fields that op uses.\n\n| `op` | Fields | Effect |\n|---|---|---|\n| `add_node` | `id`, `type`, `label?`, `config?`, `after?`, `handle?`, `position?` | Adds a node. With `after`, it also connects it to that node (on output `handle`). |\n| `update_node` | `id`, `config?`, `label?` | Merges `config` keys into the node. A `null` value removes a key. |\n| `move_node` | `id`, `position` | Moves a node on the canvas. |\n| `delete_node` | `id` | Deletes a node and its edges. |\n| `connect` | `from`, `to`, `handle?` | Adds an edge. |\n| `disconnect` | `from`, `to`, `handle?` | Removes an edge. |\n",
-                        "required": [
-                            "op"
-                        ],
                         "properties": {
                             "op": {
-                                "type": "string",
                                 "enum": [
                                     "add_node",
                                     "update_node",
@@ -3408,36 +3403,35 @@ _TOOLS_JSON = r"""[
                                     "delete_node",
                                     "connect",
                                     "disconnect"
-                                ]
+                                ],
+                                "type": "string"
                             },
                             "id": {
-                                "type": "string",
-                                "description": "Node id. For `add_node`, lowercase letters, digits and underscores, starting with a letter. It must be new."
+                                "description": "Node id. For `add_node`, lowercase letters, digits and underscores, starting with a letter. It must be new.",
+                                "type": "string"
                             },
                             "type": {
-                                "type": "string",
-                                "description": "`add_node`: a node type from `listWorkflowNodeTypes`."
+                                "description": "`add_node`: a node type from `listWorkflowNodeTypes`.",
+                                "type": "string"
                             },
                             "label": {
-                                "type": "string",
-                                "description": "`add_node`, `update_node`: the name shown on the canvas."
+                                "description": "`add_node`, `update_node`: the name shown on the canvas.",
+                                "type": "string"
                             },
                             "config": {
-                                "type": "object",
                                 "additionalProperties": true,
-                                "description": "`add_node`, `update_node`: the node's settings. The fields come from\n`getWorkflowNodeType`. Send a secret back as `********` to keep the\nstored value.\n"
+                                "description": "`add_node`, `update_node`: the node's settings. The fields come from\n`getWorkflowNodeType`. Send a secret back as `********` to keep the\nstored value.\n",
+                                "type": "object"
                             },
                             "after": {
-                                "type": "string",
-                                "description": "`add_node`: id of the node to connect the new node to."
+                                "description": "`add_node`: id of the node to connect the new node to.",
+                                "type": "string"
                             },
                             "handle": {
-                                "type": "string",
-                                "description": "`add_node`, `connect`, `disconnect`: the output of the source node. Omit for the default output."
+                                "description": "`add_node`, `connect`, `disconnect`: the output of the source node. Omit for the default output.",
+                                "type": "string"
                             },
                             "position": {
-                                "type": "object",
-                                "description": "`add_node`, `move_node`: canvas position. `add_node` places the node for you if you omit it.",
                                 "properties": {
                                     "x": {
                                         "type": "number"
@@ -3445,22 +3439,29 @@ _TOOLS_JSON = r"""[
                                     "y": {
                                         "type": "number"
                                     }
-                                }
+                                },
+                                "type": "object",
+                                "description": "`add_node`, `move_node`: canvas position. `add_node` places the node for you if you omit it."
                             },
                             "from": {
-                                "type": "string",
-                                "description": "`connect`, `disconnect`: id of the node the edge starts at."
+                                "description": "`connect`, `disconnect`: id of the node the edge starts at.",
+                                "type": "string"
                             },
                             "to": {
-                                "type": "string",
-                                "description": "`connect`, `disconnect`: id of the node the edge ends at."
+                                "description": "`connect`, `disconnect`: id of the node the edge ends at.",
+                                "type": "string"
                             }
-                        }
-                    }
+                        },
+                        "required": [
+                            "op"
+                        ],
+                        "type": "object"
+                    },
+                    "type": "array"
                 },
                 "name": {
-                    "type": "string",
-                    "description": "Rename the workflow."
+                    "description": "Rename the workflow.",
+                    "type": "string"
                 }
             },
             "required": [
@@ -3523,14 +3524,14 @@ _TOOLS_JSON = r"""[
             "type": "object",
             "properties": {
                 "pageno": {
-                    "type": "integer",
                     "default": 1,
+                    "type": "integer",
                     "description": "Page number for pagination."
                 },
                 "pagesize": {
-                    "type": "integer",
                     "default": 10,
                     "maximum": 150,
+                    "type": "integer",
                     "description": "Items per page (max 150)."
                 },
                 "status": {
@@ -3616,29 +3617,29 @@ _TOOLS_JSON = r"""[
             "type": "object",
             "properties": {
                 "date_from": {
-                    "type": "string",
-                    "format": "date",
                     "example": "2026-11-01",
+                    "format": "date",
+                    "type": "string",
                     "description": "First day (`YYYY-MM-DD`). Defaults to 30 days before `date_to`."
                 },
                 "date_to": {
-                    "type": "string",
-                    "format": "date",
                     "example": "2026-11-27",
+                    "format": "date",
+                    "type": "string",
                     "description": "Last day (`YYYY-MM-DD`), included. Defaults to today."
                 },
                 "pageno": {
-                    "type": "integer",
                     "default": 1,
-                    "minimum": 1,
                     "maximum": 10000,
+                    "minimum": 1,
+                    "type": "integer",
                     "description": "Page number."
                 },
                 "pagesize": {
-                    "type": "integer",
                     "default": 50,
-                    "minimum": 1,
                     "maximum": 150,
+                    "minimum": 1,
+                    "type": "integer",
                     "description": "Entries per page."
                 }
             },
@@ -3673,8 +3674,8 @@ _TOOLS_JSON = r"""[
                     "description": "Id of the bulk call campaign."
                 },
                 "include_history": {
-                    "type": "boolean",
                     "default": false,
+                    "type": "boolean",
                     "description": "`true` adds the 50 latest activity entries as `details.history`."
                 }
             },
@@ -4187,13 +4188,13 @@ _TOOLS_JSON = r"""[
                     "description": "Id of a WhatsApp number in your workspace, from\n[listWhatsappNumbers](/docs/api-reference/whatsapp/listWhatsappNumbers).\nA number in another workspace answers `404`.\n"
                 },
                 "days": {
-                    "type": "integer",
+                    "default": 30,
                     "enum": [
                         7,
                         30,
                         90
                     ],
-                    "default": 30,
+                    "type": "integer",
                     "description": "How many days, ending now."
                 }
             },
@@ -4261,12 +4262,12 @@ _TOOLS_JSON = r"""[
                     "description": "Id of the workflow."
                 },
                 "view": {
-                    "type": "string",
+                    "default": "full",
                     "enum": [
                         "structure",
                         "full"
                     ],
-                    "default": "full",
+                    "type": "string",
                     "description": "`structure` leaves node `config` out."
                 }
             },
@@ -4340,12 +4341,12 @@ _TOOLS_JSON = r"""[
                     "description": "A node type from `listWorkflowNodeTypes`, such as `whatsapp`."
                 },
                 "detail": {
-                    "type": "string",
+                    "default": "minimal",
                     "enum": [
                         "minimal",
                         "full"
                     ],
-                    "default": "minimal",
+                    "type": "string",
                     "description": "`full` adds descriptions, examples and `output_example`."
                 }
             },
@@ -4450,14 +4451,14 @@ _TOOLS_JSON = r"""[
                     "description": "The ID of the agent."
                 },
                 "pageno": {
-                    "type": "integer",
                     "default": 1,
+                    "type": "integer",
                     "description": "Page number for pagination."
                 },
                 "pagesize": {
-                    "type": "integer",
                     "default": 30,
                     "maximum": 150,
+                    "type": "integer",
                     "description": "Number of items per page (max 150)."
                 },
                 "search": {
@@ -4465,11 +4466,11 @@ _TOOLS_JSON = r"""[
                     "description": "Filter versions whose name matches this substring (case-insensitive)."
                 },
                 "kind": {
-                    "type": "string",
                     "enum": [
                         "manual",
                         "system"
                     ],
+                    "type": "string",
                     "description": "Filter versions by kind."
                 }
             },
@@ -4505,14 +4506,14 @@ _TOOLS_JSON = r"""[
             "type": "object",
             "properties": {
                 "pageno": {
-                    "type": "integer",
                     "default": 1,
+                    "type": "integer",
                     "description": "Page number for pagination."
                 },
                 "pagesize": {
-                    "type": "integer",
                     "default": 30,
                     "maximum": 150,
+                    "type": "integer",
                     "description": "Number of items per page (max 150)."
                 },
                 "name": {
@@ -4554,13 +4555,12 @@ _TOOLS_JSON = r"""[
                     "description": "The `next_cursor` from your previous response. Omit it on the first\nrequest. Opaque: pass it back unchanged.\n"
                 },
                 "pagesize": {
-                    "type": "integer",
                     "default": 30,
                     "maximum": 150,
+                    "type": "integer",
                     "description": "Rows per page. Above 150 the request is refused."
                 },
                 "call_status": {
-                    "type": "string",
                     "enum": [
                         "Pending",
                         "In Progress",
@@ -4573,6 +4573,7 @@ _TOOLS_JSON = r"""[
                         "retry_scheduled",
                         "cancelled"
                     ],
+                    "type": "string",
                     "description": "Return only contacts in this state."
                 },
                 "interaction_status": {
@@ -4584,8 +4585,8 @@ _TOOLS_JSON = r"""[
                     "description": "An exact phone number, matched against the contact's number and the\nnumber that called it. Not a substring search.\n"
                 },
                 "include_total": {
-                    "type": "boolean",
                     "default": false,
+                    "type": "boolean",
                     "description": "Add `total_records` to the response. It costs a count over the whole\nfiltered campaign, so it is off unless you ask. Ask for it once to\nfill a header, not on every page of a walk.\n"
                 }
             },
@@ -4685,14 +4686,14 @@ _TOOLS_JSON = r"""[
             "type": "object",
             "properties": {
                 "pageno": {
-                    "type": "integer",
                     "default": 1,
+                    "type": "integer",
                     "description": "Page number for pagination."
                 },
                 "pagesize": {
-                    "type": "integer",
                     "default": 30,
                     "maximum": 150,
+                    "type": "integer",
                     "description": "Number of items per page."
                 },
                 "agentid": {
@@ -4700,13 +4701,13 @@ _TOOLS_JSON = r"""[
                     "description": "Filter by agent ID."
                 },
                 "call_status": {
-                    "type": "string",
                     "enum": [
                         "completed",
                         "busy",
                         "failed",
                         "no-answer"
                     ],
+                    "type": "string",
                     "description": "Filter by call outcome."
                 },
                 "bulk_call_id": {
@@ -4714,37 +4715,36 @@ _TOOLS_JSON = r"""[
                     "description": "Filter by bulk-call campaign ID. Takes one ID."
                 },
                 "date_from": {
-                    "type": "string",
-                    "format": "date",
                     "example": "2026-10-01",
+                    "format": "date",
+                    "type": "string",
                     "description": "Only calls on or after this day (`YYYY-MM-DD`), in your account's time zone."
                 },
                 "date_to": {
-                    "type": "string",
-                    "format": "date",
                     "example": "2026-10-07",
+                    "format": "date",
+                    "type": "string",
                     "description": "Only calls on or before this day (`YYYY-MM-DD`), in your account's time zone. Can't be before `date_from`."
                 },
                 "to_number": {
-                    "type": "string",
                     "example": "+15551234567",
+                    "type": "string",
                     "description": "Only calls to this phone number. Digits with an optional leading `+`; part of a number matches too, so `5551234567` also finds `+15551234567`."
                 },
                 "from_number": {
-                    "type": "string",
                     "example": "+15551234567",
+                    "type": "string",
                     "description": "Only calls from this phone number. Same format as `to_number`."
                 },
                 "call_direction": {
-                    "type": "string",
                     "enum": [
                         "inbound",
                         "outbound"
                     ],
+                    "type": "string",
                     "description": "Only inbound or only outbound calls."
                 },
                 "channel_type": {
-                    "type": "string",
                     "enum": [
                         "Call",
                         "Chat",
@@ -4758,16 +4758,17 @@ _TOOLS_JSON = r"""[
                         "MCP-Test",
                         "API-Chat"
                     ],
+                    "type": "string",
                     "description": "One channel only."
                 },
                 "min_duration": {
-                    "type": "integer",
                     "minimum": 0,
+                    "type": "integer",
                     "description": "At least this many seconds long."
                 },
                 "max_duration": {
-                    "type": "integer",
                     "minimum": 0,
+                    "type": "integer",
                     "description": "At most this many seconds long."
                 },
                 "transferred": {
@@ -4775,15 +4776,15 @@ _TOOLS_JSON = r"""[
                     "description": "Transferred calls only, or untransferred only."
                 },
                 "summary": {
-                    "type": "string",
                     "enum": [
                         "day"
                     ],
+                    "type": "string",
                     "description": "Set to `day` for per-day counts for one agent instead of call rows. Needs `agentid`, `date_from` and `date_to` (at most 31 days and 20,000 calls). Other filters and pagination don't apply."
                 },
                 "include_details": {
-                    "type": "boolean",
                     "default": true,
+                    "type": "boolean",
                     "description": "Set to `false` for a lighter list. Each row then leaves out\n`call_conversation`, `sentiment_analysis_details`, `llm_prompt`,\n`voice_insides`, `custom_variables` and `metadata`. Fetch those for\none call with Get call log.\n"
                 }
             },
@@ -4826,9 +4827,9 @@ _TOOLS_JSON = r"""[
             "type": "object",
             "properties": {
                 "limit": {
-                    "type": "integer",
                     "default": 20,
                     "maximum": 100,
+                    "type": "integer",
                     "description": "Rows per page. Above 100 the request is refused."
                 },
                 "cursor": {
@@ -4869,32 +4870,32 @@ _TOOLS_JSON = r"""[
                     "description": "Only integrations whose name contains this text, in any case."
                 },
                 "order": {
-                    "type": "string",
+                    "default": "oldest",
                     "enum": [
                         "oldest",
                         "newest"
                     ],
-                    "default": "oldest",
+                    "type": "string",
                     "description": "`oldest` (the default) or `newest` first."
                 },
                 "pageno": {
-                    "type": "integer",
                     "minimum": 1,
+                    "type": "integer",
                     "description": "Page number, from 1. Without `pageno` or `pagesize`, every match is returned."
                 },
                 "pagesize": {
-                    "type": "integer",
-                    "minimum": 1,
                     "maximum": 150,
+                    "minimum": 1,
+                    "type": "integer",
                     "description": "Rows per page, 1 to 150. 50 when only `pageno` is sent."
                 },
                 "response_format": {
-                    "type": "string",
+                    "default": "detailed",
                     "enum": [
                         "detailed",
                         "concise"
                     ],
-                    "default": "detailed",
+                    "type": "string",
                     "description": "`detailed` (the default) returns every field; `concise` returns only `id`, `name`, `integration_type`, `user_name` and `organization_id`."
                 }
             },
@@ -4952,17 +4953,17 @@ _TOOLS_JSON = r"""[
                     "description": "Part of a phone number or email address."
                 },
                 "conflicts": {
-                    "type": "string",
                     "enum": [
                         "true"
                     ],
+                    "type": "string",
                     "description": "`true` lists only callers whose number and email point at different people."
                 },
                 "offset": {
-                    "type": "integer",
-                    "minimum": 0,
-                    "maximum": 10000,
                     "default": 0,
+                    "maximum": 10000,
+                    "minimum": 0,
+                    "type": "integer",
                     "description": "How many callers to skip."
                 }
             },
@@ -4992,17 +4993,17 @@ _TOOLS_JSON = r"""[
             "type": "object",
             "properties": {
                 "pageno": {
-                    "type": "integer",
                     "default": 1,
-                    "minimum": 1,
                     "maximum": 10000,
+                    "minimum": 1,
+                    "type": "integer",
                     "description": "Page number."
                 },
                 "pagesize": {
-                    "type": "integer",
                     "default": 50,
-                    "minimum": 1,
                     "maximum": 150,
+                    "minimum": 1,
+                    "type": "integer",
                     "description": "Payments per page."
                 }
             },
@@ -5031,19 +5032,19 @@ _TOOLS_JSON = r"""[
             "type": "object",
             "properties": {
                 "pageno": {
-                    "type": "integer",
                     "default": 1,
+                    "type": "integer",
                     "description": "Page number for pagination."
                 },
                 "pagesize": {
-                    "type": "integer",
                     "default": 30,
                     "maximum": 150,
+                    "type": "integer",
                     "description": "Items per page (max 150)."
                 },
                 "include_whatsapp_only": {
-                    "type": "boolean",
                     "default": false,
+                    "type": "boolean",
                     "description": "`true` also lists numbers connected only for WhatsApp. Default `false`."
                 }
             },
@@ -5193,24 +5194,24 @@ _TOOLS_JSON = r"""[
             "type": "object",
             "properties": {
                 "days": {
-                    "type": "integer",
                     "default": 90,
-                    "minimum": 1,
                     "maximum": 90,
+                    "minimum": 1,
+                    "type": "integer",
                     "description": "How many days back to look."
                 },
                 "pageno": {
-                    "type": "integer",
                     "default": 1,
-                    "minimum": 1,
                     "maximum": 10000,
+                    "minimum": 1,
+                    "type": "integer",
                     "description": "Page number."
                 },
                 "pagesize": {
-                    "type": "integer",
                     "default": 50,
-                    "minimum": 1,
                     "maximum": 150,
+                    "minimum": 1,
+                    "type": "integer",
                     "description": "Numbers per page."
                 }
             },
@@ -5240,17 +5241,17 @@ _TOOLS_JSON = r"""[
             "type": "object",
             "properties": {
                 "pageno": {
-                    "type": "integer",
                     "default": 1,
-                    "minimum": 1,
                     "maximum": 10000,
+                    "minimum": 1,
+                    "type": "integer",
                     "description": "Page number."
                 },
                 "pagesize": {
-                    "type": "integer",
                     "default": 30,
-                    "minimum": 1,
                     "maximum": 150,
+                    "minimum": 1,
+                    "type": "integer",
                     "description": "Cases per page."
                 }
             },
@@ -5279,7 +5280,6 @@ _TOOLS_JSON = r"""[
             "type": "object",
             "properties": {
                 "provider": {
-                    "type": "string",
                     "enum": [
                         "featured",
                         "cartesia",
@@ -5293,6 +5293,7 @@ _TOOLS_JSON = r"""[
                         "smallest"
                     ],
                     "example": "featured",
+                    "type": "string",
                     "description": "Provider to list voices from. Omit to list every voice your organization can use.\n`featured` lists OmniDimension voices. A provider your organization cannot use\nreturns a 400; `listTTSProviders` shows the enabled ones.\n"
                 },
                 "search": {
@@ -5308,22 +5309,22 @@ _TOOLS_JSON = r"""[
                     "description": "Accent label (e.g. `american`, `british`). Cartesia only."
                 },
                 "gender": {
-                    "type": "string",
                     "enum": [
                         "male",
                         "female"
                     ],
+                    "type": "string",
                     "description": "Filter voices by gender. Cartesia only."
                 },
                 "page": {
-                    "type": "integer",
                     "default": 1,
+                    "type": "integer",
                     "description": "1-indexed page number."
                 },
                 "page_size": {
-                    "type": "integer",
                     "default": 30,
                     "maximum": 100,
+                    "type": "integer",
                     "description": "Voices per page. Capped at 100."
                 }
             },
@@ -5392,7 +5393,6 @@ _TOOLS_JSON = r"""[
                     "description": "Id of a WhatsApp campaign, from `listWhatsappCampaigns`."
                 },
                 "status": {
-                    "type": "string",
                     "enum": [
                         "pending",
                         "sent",
@@ -5403,13 +5403,14 @@ _TOOLS_JSON = r"""[
                         "skipped",
                         "opted_out"
                     ],
+                    "type": "string",
                     "description": "Show only contacts in this state."
                 },
                 "limit": {
-                    "type": "integer",
                     "default": 20,
-                    "minimum": 1,
                     "maximum": 100,
+                    "minimum": 1,
+                    "type": "integer",
                     "description": "Rows per page."
                 },
                 "cursor": {
@@ -5448,7 +5449,6 @@ _TOOLS_JSON = r"""[
             "type": "object",
             "properties": {
                 "status": {
-                    "type": "string",
                     "enum": [
                         "draft",
                         "scheduled",
@@ -5458,6 +5458,7 @@ _TOOLS_JSON = r"""[
                         "failed",
                         "cancelled"
                     ],
+                    "type": "string",
                     "description": "Show only campaigns in this state."
                 },
                 "phone_number_id": {
@@ -5465,10 +5466,10 @@ _TOOLS_JSON = r"""[
                     "description": "Show only campaigns on this number."
                 },
                 "limit": {
-                    "type": "integer",
                     "default": 20,
-                    "minimum": 1,
                     "maximum": 100,
+                    "minimum": 1,
+                    "type": "integer",
                     "description": "Rows per page."
                 },
                 "cursor": {
@@ -5507,7 +5508,7 @@ _TOOLS_JSON = r"""[
                     "description": "Id of a WhatsApp number in your workspace, from\n[listWhatsappNumbers](/docs/api-reference/whatsapp/listWhatsappNumbers).\nA number in another workspace answers `404`.\n"
                 },
                 "filter": {
-                    "type": "string",
+                    "default": "all",
                     "enum": [
                         "all",
                         "unread",
@@ -5517,12 +5518,12 @@ _TOOLS_JSON = r"""[
                         "window_closed",
                         "campaign_replies"
                     ],
-                    "default": "all",
+                    "type": "string",
                     "description": "`needs_person` is a person-owned or paused conversation. `window_closed` is one you can only reach with a template."
                 },
                 "q": {
-                    "type": "string",
                     "maxLength": 200,
+                    "type": "string",
                     "description": "Search the customer's name, phone number and message text."
                 },
                 "updated_since": {
@@ -5530,10 +5531,10 @@ _TOOLS_JSON = r"""[
                     "description": "An ISO 8601 date and time, such as `2026-10-01T09:00:00+00:00`. Returns\nconversations with a change at or after it. No offset means UTC.\n"
                 },
                 "limit": {
-                    "type": "integer",
                     "default": 20,
-                    "minimum": 1,
                     "maximum": 100,
+                    "minimum": 1,
+                    "type": "integer",
                     "description": "Rows per page."
                 },
                 "cursor": {
@@ -5582,10 +5583,10 @@ _TOOLS_JSON = r"""[
                     "description": "Return messages newer than this message id. `next_cursor` is null in this mode."
                 },
                 "limit": {
-                    "type": "integer",
                     "default": 20,
-                    "minimum": 1,
                     "maximum": 100,
+                    "minimum": 1,
+                    "type": "integer",
                     "description": "Rows per page."
                 },
                 "cursor": {
@@ -5623,10 +5624,10 @@ _TOOLS_JSON = r"""[
             "type": "object",
             "properties": {
                 "limit": {
-                    "type": "integer",
                     "default": 20,
-                    "minimum": 1,
                     "maximum": 100,
+                    "minimum": 1,
+                    "type": "integer",
                     "description": "Rows per page."
                 },
                 "cursor": {
@@ -5663,24 +5664,35 @@ _TOOLS_JSON = r"""[
                     "description": "Id of a WhatsApp number in your workspace, from\n[listWhatsappNumbers](/docs/api-reference/whatsapp/listWhatsappNumbers).\nA number in another workspace answers `404`.\n"
                 },
                 "active": {
-                    "type": "string",
-                    "enum": [
-                        true,
-                        false,
-                        "all"
-                    ],
                     "default": "true",
-                    "description": "`true` for active only, `false` for lifted only, `all` for both."
+                    "oneOf": [
+                        {
+                            "type": "boolean"
+                        },
+                        {
+                            "enum": [
+                                "true",
+                                "false",
+                                "all"
+                            ],
+                            "type": "string"
+                        }
+                    ],
+                    "description": "`true` for active only, `false` for lifted only, `all` for both.",
+                    "type": [
+                        "boolean",
+                        "string"
+                    ]
                 },
                 "customer": {
                     "type": "string",
                     "description": "Find one customer by any spelling of their number."
                 },
                 "limit": {
-                    "type": "integer",
                     "default": 20,
-                    "minimum": 1,
                     "maximum": 100,
+                    "minimum": 1,
+                    "type": "integer",
                     "description": "Rows per page."
                 },
                 "cursor": {
@@ -5728,10 +5740,10 @@ _TOOLS_JSON = r"""[
                     "description": "Show only templates with this review status, such as `approved`,\n`pending` or `rejected`. Lower-case; omit it for all.\n"
                 },
                 "limit": {
-                    "type": "integer",
                     "default": 20,
-                    "minimum": 1,
                     "maximum": 100,
+                    "minimum": 1,
+                    "type": "integer",
                     "description": "Rows per page."
                 },
                 "cursor": {
@@ -5774,7 +5786,6 @@ _TOOLS_JSON = r"""[
                     "description": "Id of the workflow."
                 },
                 "state": {
-                    "type": "string",
                     "enum": [
                         "running",
                         "waiting",
@@ -5782,6 +5793,7 @@ _TOOLS_JSON = r"""[
                         "failed",
                         "cancelled"
                     ],
+                    "type": "string",
                     "description": "Only runs in this state."
                 },
                 "call_sid": {
@@ -5789,10 +5801,10 @@ _TOOLS_JSON = r"""[
                     "description": "Only runs started by this call."
                 },
                 "limit": {
-                    "type": "integer",
                     "default": 20,
-                    "minimum": 1,
                     "maximum": 100,
+                    "minimum": 1,
+                    "type": "integer",
                     "description": "How many runs to return."
                 }
             },
@@ -5874,7 +5886,6 @@ _TOOLS_JSON = r"""[
                     "description": "Words to match against the type, label and description, such as `whatsapp`."
                 },
                 "category": {
-                    "type": "string",
                     "enum": [
                         "triggers",
                         "messaging",
@@ -5884,6 +5895,7 @@ _TOOLS_JSON = r"""[
                         "crm",
                         "integrations"
                     ],
+                    "type": "string",
                     "description": "Only types in this category."
                 }
             },
@@ -5912,10 +5924,10 @@ _TOOLS_JSON = r"""[
             "type": "object",
             "properties": {
                 "limit": {
-                    "type": "integer",
                     "default": 20,
-                    "minimum": 1,
                     "maximum": 100,
+                    "minimum": 1,
+                    "type": "integer",
                     "description": "Rows per page."
                 },
                 "cursor": {
@@ -5956,24 +5968,24 @@ _TOOLS_JSON = r"""[
                     "description": "What to do: attach, detach."
                 },
                 "phone_number_id": {
-                    "type": "integer",
                     "description": "ID of the phone number to attach.",
-                    "example": 23
+                    "example": 23,
+                    "type": "integer"
                 },
                 "agent_id": {
-                    "type": "integer",
                     "description": "Only for `attach`. ID of the agent to attach the phone number to.",
-                    "example": 158910
+                    "example": 158910,
+                    "type": "integer"
                 },
                 "direction": {
-                    "type": "string",
+                    "default": "inbound",
+                    "description": "Only for `attach`. Which agent to set. `inbound` answers calls to the number.\n`outbound` is the agent a bulk call created on this number\nwithout a `bot_id` uses.",
                     "enum": [
                         "inbound",
                         "outbound"
                     ],
-                    "default": "inbound",
-                    "description": "Only for `attach`. Which agent to set. `inbound` answers calls to the number.\n`outbound` is the agent a bulk call created on this number\nwithout a `bot_id` uses.",
-                    "example": "outbound"
+                    "example": "outbound",
+                    "type": "string"
                 }
             },
             "required": [
@@ -6068,22 +6080,22 @@ _TOOLS_JSON = r"""[
                     "description": "Your own unique key for this purchase, for example a\nfresh UUID. Strongly recommended: it is what makes a\nretry safe.\n"
                 },
                 "region": {
-                    "type": "string",
+                    "description": "Region the number belongs to.",
                     "enum": [
                         "IN",
                         "US"
                     ],
-                    "description": "Region the number belongs to."
+                    "type": "string"
                 },
                 "phone_number": {
-                    "type": "string",
                     "description": "The number to buy, as returned by the search operation.",
-                    "example": "+15551234567"
+                    "example": "+15551234567",
+                    "type": "string"
                 },
                 "carrier": {
-                    "type": "string",
                     "description": "The carrier to buy from: pass the `carrier` the search\nresponse named, so you buy from the inventory you searched.\nRequired where the region has more than one carrier;\nomitting it there returns `409 carrier_required`.\n",
-                    "example": "carrier-1"
+                    "example": "carrier-1",
+                    "type": "string"
                 }
             },
             "required": [
@@ -6146,9 +6158,9 @@ _TOOLS_JSON = r"""[
             "type": "object",
             "properties": {
                 "phone_number": {
-                    "type": "string",
                     "description": "The number to release.",
-                    "example": "+15551234567"
+                    "example": "+15551234567",
+                    "type": "string"
                 }
             },
             "required": [
@@ -6180,20 +6192,18 @@ _TOOLS_JSON = r"""[
                     "description": "Id of the bulk call campaign."
                 },
                 "dry_run": {
-                    "type": "boolean",
                     "default": false,
-                    "description": "`true` dials nothing and returns the counts (`total`, `failed`, `no_conversation`, `by_status`)."
+                    "description": "`true` dials nothing and returns the counts (`total`, `failed`, `no_conversation`, `by_status`).",
+                    "type": "boolean"
                 },
                 "retry_strategy": {
-                    "type": "string",
                     "default": "all",
-                    "description": "Which contacts to re-queue. `all` takes everything that did\nnot connect. `specific` re-queues only the statuses listed\nin `failure_reasons`.\n"
+                    "description": "Which contacts to re-queue. `all` takes everything that did\nnot connect. `specific` re-queues only the statuses listed\nin `failure_reasons`.\n",
+                    "type": "string"
                 },
                 "failure_reasons": {
-                    "type": "array",
                     "description": "Statuses to re-queue. Read only when `retry_strategy` is\n`specific`; for example `no-answer` and `busy`. Ignored when\n`retry_strategy` is `all`.\n",
                     "items": {
-                        "type": "string",
                         "enum": [
                             "failed",
                             "Failed",
@@ -6204,8 +6214,10 @@ _TOOLS_JSON = r"""[
                             "cancelled",
                             "canceled",
                             "voicemail_detected"
-                        ]
-                    }
+                        ],
+                        "type": "string"
+                    },
+                    "type": "array"
                 }
             },
             "required": [
@@ -6235,11 +6247,11 @@ _TOOLS_JSON = r"""[
             "type": "object",
             "properties": {
                 "region": {
-                    "type": "string",
                     "enum": [
                         "IN",
                         "US"
                     ],
+                    "type": "string",
                     "description": "Region to search in. `IN` and `US` both serve numbers. Which\nregions answer is configuration, so a region with no carrier\nenabled returns `404 not_available` rather than an empty list.\n"
                 },
                 "carrier": {
@@ -6251,16 +6263,16 @@ _TOOLS_JSON = r"""[
                     "description": "Digits or prefix to match within the number."
                 },
                 "page": {
-                    "type": "integer",
-                    "minimum": 1,
                     "default": 1,
+                    "minimum": 1,
+                    "type": "integer",
                     "description": "Page of results to return."
                 },
                 "limit": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "maximum": 150,
                     "default": 20,
+                    "maximum": 150,
+                    "minimum": 1,
+                    "type": "integer",
                     "description": "Results per page."
                 }
             },
@@ -6299,26 +6311,26 @@ _TOOLS_JSON = r"""[
                     "description": "The `session_id` from Create chat session."
                 },
                 "message": {
-                    "type": "string",
                     "description": "What the caller says.",
-                    "example": "Can I book a cleaning for tomorrow at 10?"
+                    "example": "Can I book a cleaning for tomorrow at 10?",
+                    "type": "string"
                 },
                 "tool_results": {
-                    "type": "object",
                     "additionalProperties": true,
                     "description": "Test chats only. What each of the agent's tools returns, keyed by\ntool name. The agent sees the value as the tool's result. Script a\nfailure as `{\"status\": \"error\", \"error\": \"<short_code>\"}`. A tool you\nleave out returns `{\"status\": \"ok\", \"data\": {}}`.\n",
                     "example": {
                         "book_appointment": {
-                            "status": "error",
-                            "error": "calendar_unavailable"
+                            "error": "calendar_unavailable",
+                            "status": "error"
                         },
                         "lookup_order": {
-                            "status": "ok",
                             "data": {
                                 "state": "shipped"
-                            }
+                            },
+                            "status": "ok"
                         }
-                    }
+                    },
+                    "type": "object"
                 }
             },
             "required": [
@@ -6354,70 +6366,70 @@ _TOOLS_JSON = r"""[
                     "description": "A unique string you choose, up to 255 characters. Required on this\nroute. The same key with the same body replays the first answer for\n24 hours instead of acting twice. A different body with the same key\nanswers `409`.\n"
                 },
                 "phone_number_id": {
-                    "type": "integer",
-                    "description": "The number to send from."
+                    "description": "The number to send from.",
+                    "type": "integer"
                 },
                 "to": {
-                    "type": "string",
-                    "description": "The customer's number in international format, such as `+15551234567`."
+                    "description": "The customer's number in international format, such as `+15551234567`.",
+                    "type": "string"
                 },
                 "type": {
-                    "type": "string",
                     "enum": [
                         "text",
                         "template",
                         "image",
                         "document"
-                    ]
+                    ],
+                    "type": "string"
                 },
                 "text": {
-                    "type": "string",
+                    "description": "Required when `type` is `text`.",
                     "maxLength": 4096,
-                    "description": "Required when `type` is `text`."
+                    "type": "string"
                 },
                 "template": {
-                    "type": "object",
-                    "description": "Required when `type` is `template`.",
+                    "properties": {
+                        "id": {
+                            "description": "An approved template on this number, from `listWhatsappTemplates`.",
+                            "type": "integer"
+                        },
+                        "params": {
+                            "additionalProperties": true,
+                            "description": "One value per field in the template's `fields`. Keys are\nthose field keys. String, number or null values.\n",
+                            "type": "object"
+                        }
+                    },
                     "required": [
                         "id"
                     ],
-                    "properties": {
-                        "id": {
-                            "type": "integer",
-                            "description": "An approved template on this number, from `listWhatsappTemplates`."
-                        },
-                        "params": {
-                            "type": "object",
-                            "description": "One value per field in the template's `fields`. Keys are\nthose field keys. String, number or null values.\n",
-                            "additionalProperties": true
-                        }
-                    }
+                    "type": "object",
+                    "description": "Required when `type` is `template`."
                 },
                 "media": {
-                    "type": "object",
-                    "description": "Required when `type` is `image` or `document`.",
+                    "properties": {
+                        "media_id": {
+                            "description": "The `media_id` from `uploadWhatsappMedia`, uploaded within the last 24 hours.",
+                            "type": "string"
+                        },
+                        "caption": {
+                            "maxLength": 1024,
+                            "type": "string"
+                        }
+                    },
                     "required": [
                         "media_id"
                     ],
-                    "properties": {
-                        "media_id": {
-                            "type": "string",
-                            "description": "The `media_id` from `uploadWhatsappMedia`, uploaded within the last 24 hours."
-                        },
-                        "caption": {
-                            "type": "string",
-                            "maxLength": 1024
-                        }
-                    }
+                    "type": "object",
+                    "description": "Required when `type` is `image` or `document`."
                 },
                 "reply_to": {
-                    "type": "integer",
-                    "description": "A message id in the same conversation to quote. Not allowed with a template."
+                    "description": "A message id in the same conversation to quote. Not allowed with a template.",
+                    "type": "integer"
                 },
                 "take_over": {
-                    "type": "boolean",
                     "default": false,
-                    "description": "Stop the agent answering this conversation and let a person run it."
+                    "description": "Stop the agent answering this conversation and let a person run it.",
+                    "type": "boolean"
                 }
             },
             "required": [
@@ -6454,10 +6466,10 @@ _TOOLS_JSON = r"""[
                     "description": "Id of the bulk call campaign."
                 },
                 "concurrent_call_limit": {
-                    "type": "integer",
-                    "minimum": 1,
+                    "description": "Calls to place at once.",
                     "example": 5,
-                    "description": "Calls to place at once."
+                    "minimum": 1,
+                    "type": "integer"
                 }
             },
             "required": [
@@ -6492,50 +6504,37 @@ _TOOLS_JSON = r"""[
                     "description": "Id of the bulk call campaign."
                 },
                 "enable_daily_hard_stop": {
-                    "type": "boolean",
+                    "description": "Stop dialing at `daily_stop_time` each day.",
                     "example": true,
-                    "description": "Stop dialing at `daily_stop_time` each day."
+                    "type": "boolean"
                 },
                 "daily_stop_time": {
-                    "type": "number",
+                    "description": "Hour of day to stop, 0 to 23. Fractions are allowed, so\n`17.5` is 17:30. Required when the hard stop is on.\n",
                     "example": 18,
-                    "description": "Hour of day to stop, 0 to 23. Fractions are allowed, so\n`17.5` is 17:30. Required when the hard stop is on.\n"
+                    "type": "number"
                 },
                 "daily_stop_timezone": {
-                    "type": "string",
+                    "description": "Timezone for the stop time.",
                     "example": "Asia/Kolkata",
-                    "description": "Timezone for the stop time."
+                    "type": "string"
                 },
                 "enable_daily_auto_start": {
-                    "type": "boolean",
+                    "description": "Resume dialing at `daily_start_time` each day.",
                     "example": true,
-                    "description": "Resume dialing at `daily_start_time` each day."
+                    "type": "boolean"
                 },
                 "daily_start_time": {
-                    "type": "number",
+                    "description": "Hour of day to resume, 0 to 23. Required when auto start\nis on.\n",
                     "example": 9,
-                    "description": "Hour of day to resume, 0 to 23. Required when auto start\nis on.\n"
+                    "type": "number"
                 },
                 "daily_start_timezone": {
-                    "type": "string",
+                    "description": "Timezone for the start time.",
                     "example": "Asia/Kolkata",
-                    "description": "Timezone for the start time."
+                    "type": "string"
                 },
                 "working_days": {
-                    "type": "array",
-                    "minItems": 1,
-                    "items": {
-                        "type": "string",
-                        "enum": [
-                            "monday",
-                            "tuesday",
-                            "wednesday",
-                            "thursday",
-                            "friday",
-                            "saturday",
-                            "sunday"
-                        ]
-                    },
+                    "description": "Weekdays the campaign may call on, in the calling window's\ntimezone. On other days it pauses, then resumes by itself on\nthe next working day. Leaving a day out needs both\n`enable_daily_hard_stop` and `enable_daily_auto_start` on.\nHours that run past midnight belong to the day they began.\nOmit to keep the saved days. Turning either switch off\nsets every day again.\n",
                     "example": [
                         "monday",
                         "tuesday",
@@ -6544,7 +6543,20 @@ _TOOLS_JSON = r"""[
                         "friday",
                         "saturday"
                     ],
-                    "description": "Weekdays the campaign may call on, in the calling window's\ntimezone. On other days it pauses, then resumes by itself on\nthe next working day. Leaving a day out needs both\n`enable_daily_hard_stop` and `enable_daily_auto_start` on.\nHours that run past midnight belong to the day they began.\nOmit to keep the saved days. Turning either switch off\nsets every day again.\n"
+                    "items": {
+                        "enum": [
+                            "monday",
+                            "tuesday",
+                            "wednesday",
+                            "thursday",
+                            "friday",
+                            "saturday",
+                            "sunday"
+                        ],
+                        "type": "string"
+                    },
+                    "minItems": 1,
+                    "type": "array"
                 }
             },
             "required": [
@@ -6584,9 +6596,9 @@ _TOOLS_JSON = r"""[
                     "description": "The `assignment_id` from List rotation pool."
                 },
                 "is_active": {
-                    "type": "boolean",
+                    "description": "`false` pauses the number, `true` resumes it.",
                     "example": false,
-                    "description": "`false` pauses the number, `true` resumes it."
+                    "type": "boolean"
                 }
             },
             "required": [
@@ -6623,38 +6635,38 @@ _TOOLS_JSON = r"""[
                     "description": "Id of the bulk call campaign."
                 },
                 "strategy": {
-                    "type": "string",
+                    "description": "When to move to the next number: every `calls_per_number`\ncalls, on low health score, both, or never.\n",
                     "enum": [
                         "fixed_count",
                         "cpr_threshold",
                         "both",
                         "none"
                     ],
-                    "description": "When to move to the next number: every `calls_per_number`\ncalls, on low health score, both, or never.\n"
+                    "type": "string"
                 },
                 "calls_per_number": {
-                    "type": "integer",
-                    "description": "Calls before moving on. Used by `fixed_count` and `both`."
+                    "description": "Calls before moving on. Used by `fixed_count` and `both`.",
+                    "type": "integer"
                 },
                 "health_threshold": {
-                    "type": "number",
-                    "description": "Health score below which a number is rotated away from.\nUsed by `cpr_threshold` and `both`.\n"
+                    "description": "Health score below which a number is rotated away from.\nUsed by `cpr_threshold` and `both`.\n",
+                    "type": "number"
                 },
                 "fallback": {
-                    "type": "string",
+                    "description": "When every number is unhealthy: `pause` the campaign, or\n`continue_best` with the healthiest one.\n",
                     "enum": [
                         "pause",
                         "continue_best"
                     ],
-                    "description": "When every number is unhealthy: `pause` the campaign, or\n`continue_best` with the healthiest one.\n"
+                    "type": "string"
                 },
                 "call_back_from_different_number": {
-                    "type": "boolean",
-                    "description": "When on, a repeat call to the same person goes out from a\ndifferent number than the one that called them last. Needs\ntwo or more numbers in the pool. Must be `true` or `false`.\n"
+                    "description": "When on, a repeat call to the same person goes out from a\ndifferent number than the one that called them last. Needs\ntwo or more numbers in the pool. Must be `true` or `false`.\n",
+                    "type": "boolean"
                 },
                 "skip_known_invalid_numbers": {
-                    "type": "boolean",
-                    "description": "When on, a contact is not dialed if the carrier said its\nnumber does not exist, in any campaign of your organization\nin the last 14 days. Must be `true` or `false`.\n"
+                    "description": "When on, a contact is not dialed if the carrier said its\nnumber does not exist, in any campaign of your organization\nin the last 14 days. Must be `true` or `false`.\n",
+                    "type": "boolean"
                 }
             },
             "required": [
@@ -6684,14 +6696,14 @@ _TOOLS_JSON = r"""[
             "type": "object",
             "properties": {
                 "phone_number": {
-                    "type": "string",
                     "description": "The number to switch.",
-                    "example": "+15551234567"
+                    "example": "+15551234567",
+                    "type": "string"
                 },
                 "auto_renew": {
-                    "type": "boolean",
                     "description": "`false` stops renewal, `true` turns it back on. Must be a JSON boolean: a string such as `\"false\"`, a number, or a missing value is refused.",
-                    "example": false
+                    "example": false,
+                    "type": "boolean"
                 }
             },
             "required": [
@@ -6724,8 +6736,8 @@ _TOOLS_JSON = r"""[
                     "description": "Id of a WhatsApp number in your workspace, from\n[listWhatsappNumbers](/docs/api-reference/whatsapp/listWhatsappNumbers).\nA number in another workspace answers `404`.\n"
                 },
                 "enabled": {
-                    "type": "boolean",
-                    "description": "`true` to turn calling on, `false` to turn it off."
+                    "description": "`true` to turn calling on, `false` to turn it off.",
+                    "type": "boolean"
                 }
             },
             "required": [
@@ -6791,9 +6803,9 @@ _TOOLS_JSON = r"""[
                     "description": "Id of the workflow."
                 },
                 "payload": {
-                    "type": "object",
                     "additionalProperties": true,
-                    "description": "The trigger data. Nodes read it as `{{ context.<trigger id>.<field> }}`. See `output_example` of the trigger node type for its shape."
+                    "description": "The trigger data. Nodes read it as `{{ context.<trigger id>.<field> }}`. See `output_example` of the trigger node type for its shape.",
+                    "type": "object"
                 }
             },
             "required": [
@@ -6827,189 +6839,187 @@ _TOOLS_JSON = r"""[
                     "description": "The ID of the agent."
                 },
                 "name": {
-                    "type": "string",
                     "description": "Name for the agent.",
-                    "example": "Customer Support Agent"
+                    "example": "Customer Support Agent",
+                    "type": "string"
                 },
                 "welcome_message": {
-                    "type": "string",
                     "description": "Initial message the agent will say when answering a call.",
-                    "example": "Hello! How can I help you today?"
+                    "example": "Hello! How can I help you today?",
+                    "type": "string"
                 },
                 "is_welcome_message_dynamic": {
-                    "type": "boolean",
-                    "description": "When true, the welcome message is treated as a directive the agent uses to generate a tailored greeting for each call, rather than being spoken word for word. When false, the welcome message is spoken exactly as written."
+                    "description": "When true, the welcome message is treated as a directive the agent uses to generate a tailored greeting for each call, rather than being spoken word for word. When false, the welcome message is spoken exactly as written.",
+                    "type": "boolean"
                 },
                 "is_welcome_message_interruption": {
-                    "type": "boolean",
-                    "description": "Allow the caller to interrupt the welcome message. When false, the agent finishes speaking the welcome before listening."
+                    "description": "Allow the caller to interrupt the welcome message. When false, the agent finishes speaking the welcome before listening.",
+                    "type": "boolean"
                 },
                 "is_interruption_allowed": {
-                    "type": "boolean",
-                    "description": "Global toggle for whether the caller can interrupt the agent mid-sentence at any point in the call."
+                    "description": "Global toggle for whether the caller can interrupt the agent mid-sentence at any point in the call.",
+                    "type": "boolean"
                 },
                 "dynamic_variables": {
-                    "type": "object",
-                    "description": "Key/value map used to substitute placeholders in the agent's\nprompt and welcome message at call time. Reference a variable\nin your prompt with `{{variable_name}}`. Useful for\npersonalising the same agent across many calls.\n",
                     "additionalProperties": {
                         "type": "string"
                     },
+                    "description": "Key/value map used to substitute placeholders in the agent's\nprompt and welcome message at call time. Reference a variable\nin your prompt with `{{variable_name}}`. Useful for\npersonalising the same agent across many calls.\n",
                     "example": {
                         "customer_name": "Jane Doe",
                         "order_id": "ORD-12345"
-                    }
+                    },
+                    "type": "object"
                 },
                 "context_breakdown": {
-                    "type": "array",
                     "description": "The agent's prompt sections, each with `title`, `body` and optional `is_enabled`. Sending them replaces the whole list and rebuilds the prompt from the enabled sections in order: each `title` becomes a `# title` heading on its own line, with its `body` below it, the same layout the dashboard uses. A save without `context_breakdown` leaves the prompt unchanged.",
                     "items": {
-                        "type": "object",
+                        "properties": {
+                            "title": {
+                                "description": "Title of the breakdown.",
+                                "example": "Purpose",
+                                "type": "string"
+                            },
+                            "body": {
+                                "description": "Body of the breakdown, the detailed prompt content.",
+                                "example": "This agent helps customers with product inquiries and support issues.",
+                                "type": "string"
+                            },
+                            "is_enabled": {
+                                "default": true,
+                                "description": "Whether this section is included in the prompt.",
+                                "type": "boolean"
+                            }
+                        },
                         "required": [
                             "title",
                             "body"
                         ],
-                        "properties": {
-                            "title": {
-                                "type": "string",
-                                "description": "Title of the breakdown.",
-                                "example": "Purpose"
-                            },
-                            "body": {
-                                "type": "string",
-                                "description": "Body of the breakdown, the detailed prompt content.",
-                                "example": "This agent helps customers with product inquiries and support issues."
-                            },
-                            "is_enabled": {
-                                "type": "boolean",
-                                "default": true,
-                                "description": "Whether this section is included in the prompt."
-                            }
-                        }
-                    }
+                        "type": "object"
+                    },
+                    "type": "array"
                 },
                 "call_type": {
-                    "type": "string",
+                    "description": "`Incoming` for an agent that answers calls, `Outgoing` for one that places them, spelled exactly so. Any other value, `incoming` included, saves as `Outgoing` and the response lists it in `warnings`.",
                     "enum": [
                         "Incoming",
                         "Outgoing"
                     ],
-                    "description": "`Incoming` for an agent that answers calls, `Outgoing` for one that places them, spelled exactly so. Any other value, `incoming` included, saves as `Outgoing` and the response lists it in `warnings`."
+                    "type": "string"
                 },
                 "timezone": {
-                    "type": "string",
                     "description": "IANA timezone for this agent, for example `Asia/Kolkata`. Sets the local date and time the agent works with during calls. If not set, the account timezone is used as fallback. Pass an empty string to clear it.",
-                    "example": "America/New_York"
+                    "example": "America/New_York",
+                    "type": "string"
                 },
                 "transcriber": {
-                    "type": "object",
-                    "description": "Configuration for the speech-to-text transcriber.",
                     "properties": {
                         "provider": {
-                            "type": "string",
                             "description": "The speech-to-text provider to use: a `name` from the STT providers list, which returns the ones your organization can use. Leave it out to use your organization's default transcriber.",
-                            "example": "deepgram_stream"
+                            "example": "deepgram_stream",
+                            "type": "string"
                         },
                         "model": {
-                            "type": "string",
                             "description": "Transcription model for the selected provider. For\n`deepgram_stream` this is `nova-3` or `nova-2`. Saved only\nfor `deepgram_stream`, `cartesia` and `sarvam`, and only\nwhen `provider` is in the same request.\n",
-                            "example": "nova-3"
+                            "example": "nova-3",
+                            "type": "string"
                         },
                         "language": {
-                            "type": [
-                                "string",
-                                "array"
-                            ],
+                            "description": "Language code for the transcriber. Format and supported\nvalues depend on the provider (e.g. `en-US` for Deepgram,\n`hi-IN` for Sarvam). `soniox` takes a list of codes, such as\n`[\"en\", \"hi\"]`, and an empty list detects the language. Saved only when `provider` is in the\nsame request and is `deepgram_stream`, `cartesia`, `sarvam`\nor `soniox`.\n",
+                            "example": "en-US",
                             "items": {
                                 "type": "string"
                             },
-                            "description": "Language code for the transcriber. Format and supported\nvalues depend on the provider (e.g. `en-US` for Deepgram,\n`hi-IN` for Sarvam). `soniox` takes a list of codes, such as\n`[\"en\", \"hi\"]`, and an empty list detects the language. Saved only when `provider` is in the\nsame request and is `deepgram_stream`, `cartesia`, `sarvam`\nor `soniox`.\n",
-                            "example": "en-US"
+                            "type": [
+                                "string",
+                                "array"
+                            ]
                         },
                         "silence_timeout_ms": {
-                            "type": "integer",
                             "description": "Silence timeout in milliseconds.",
-                            "example": 400
+                            "example": 400,
+                            "type": "integer"
                         },
                         "should_apply_noise_reduction": {
-                            "type": "boolean",
-                            "description": "Reduce background noise on the inbound audio stream before transcription."
+                            "description": "Reduce background noise on the inbound audio stream before transcription.",
+                            "type": "boolean"
                         },
                         "noise_reduction_mode": {
-                            "type": "string",
+                            "description": "How noise reduction works when it is on. `standard` removes background noise and keeps every voice on the call. `advanced` also removes other voices to focus on one primary speaker, which helps in noisy places but can cut out some words. New agents start on `standard`.",
                             "enum": [
                                 "standard",
                                 "advanced"
                             ],
-                            "description": "How noise reduction works when it is on. `standard` removes background noise and keeps every voice on the call. `advanced` also removes other voices to focus on one primary speaker, which helps in noisy places but can cut out some words. New agents start on `standard`.",
-                            "example": "advanced"
+                            "example": "advanced",
+                            "type": "string"
                         },
                         "interruption_min_words": {
-                            "type": "integer",
-                            "minimum": 1,
                             "description": "Minimum number of words the caller must say before their speech is treated as an interruption. New agents start at 3.",
-                            "example": 3
+                            "example": 3,
+                            "minimum": 1,
+                            "type": "integer"
                         },
                         "max_call_duration_in_sec": {
-                            "type": "integer",
-                            "minimum": 1,
                             "description": "Hard upper bound on call length in seconds. The agent will end the call once this is reached.",
-                            "example": 600
+                            "example": 600,
+                            "minimum": 1,
+                            "type": "integer"
                         },
                         "first_ideal_message": {
-                            "type": "string",
-                            "description": "First nudge spoken when the caller goes silent past the\nidle threshold. Set `is_first_ideal_message_dynamic` to\n`true` to have the LLM regenerate this each time.\n"
+                            "description": "First nudge spoken when the caller goes silent past the\nidle threshold. Set `is_first_ideal_message_dynamic` to\n`true` to have the LLM regenerate this each time.\n",
+                            "type": "string"
                         },
                         "is_first_ideal_message_dynamic": {
-                            "type": "boolean",
-                            "description": "When true, `first_ideal_message` is treated as a prompt and the LLM generates a fresh nudge each call."
+                            "description": "When true, `first_ideal_message` is treated as a prompt and the LLM generates a fresh nudge each call.",
+                            "type": "boolean"
                         },
                         "second_ideal_message": {
-                            "type": "string",
-                            "description": "Second nudge spoken if silence continues after the first."
+                            "description": "Second nudge spoken if silence continues after the first.",
+                            "type": "string"
                         },
                         "is_second_ideal_message_dynamic": {
-                            "type": "boolean",
-                            "description": "When true, `second_ideal_message` is treated as a prompt and the LLM generates a fresh nudge each call."
+                            "description": "When true, `second_ideal_message` is treated as a prompt and the LLM generates a fresh nudge each call.",
+                            "type": "boolean"
                         },
                         "numerals": {
-                            "type": "boolean",
-                            "description": "Convert numbers from words to digits."
+                            "description": "Convert numbers from words to digits.",
+                            "type": "boolean"
                         },
                         "punctuate": {
-                            "type": "boolean",
-                            "description": "Add punctuation to the transcript."
+                            "description": "Add punctuation to the transcript.",
+                            "type": "boolean"
                         },
                         "smart_format": {
-                            "type": "boolean",
-                            "description": "Apply smart formatting to the transcript."
+                            "description": "Apply smart formatting to the transcript.",
+                            "type": "boolean"
                         },
                         "diarize": {
-                            "type": "boolean",
-                            "description": "Identify different speakers in the transcript."
+                            "description": "Identify different speakers in the transcript.",
+                            "type": "boolean"
                         }
-                    }
+                    },
+                    "type": "object",
+                    "description": "Configuration for the speech-to-text transcriber."
                 },
                 "model": {
-                    "type": "object",
-                    "description": "Configuration for the language model.",
                     "properties": {
                         "model": {
-                            "type": "string",
                             "description": "The language model to use: a `name` from the LLM providers list, which returns exactly the models your organization can use. Leave it out to use your organization's default model.",
-                            "example": "gpt-4.1-mini"
+                            "example": "gpt-4.1-mini",
+                            "type": "string"
                         },
                         "temperature": {
-                            "type": "number",
-                            "minimum": 0,
-                            "maximum": 1,
                             "description": "Controls randomness in the model's output (0.0 to 1.0).",
-                            "example": 0.7
+                            "example": 0.7,
+                            "maximum": 1,
+                            "minimum": 0,
+                            "type": "number"
                         }
-                    }
+                    },
+                    "type": "object",
+                    "description": "Configuration for the language model."
                 },
                 "voice": {
-                    "type": "object",
-                    "description": "Configuration for the text-to-speech voice. `provider` and `voice_id` identify the voice together, so send both to change it. `provider` on its own is not accepted, and a `voice_id` on its own leaves the voice as it was. The other fields here apply independently. Leave out `provider` and `voice_id` to use your organization's default voice.",
                     "dependentRequired": {
                         "provider": [
                             "voice_id"
@@ -7017,42 +7027,44 @@ _TOOLS_JSON = r"""[
                     },
                     "properties": {
                         "provider": {
-                            "type": "string",
                             "description": "The voice provider to use: the `service` of a voice from the voices list, which returns only voices your organization can use. Send `voice_id` alongside it. `provider=featured` lists OmniDimension voices. An agent created without `voice` gets the platform default, a Cartesia voice, which every account can use.",
-                            "example": "cartesia"
+                            "example": "cartesia",
+                            "type": "string"
                         },
                         "voice_id": {
-                            "type": "string",
                             "description": "The provider's voice identifier, returned in the `name` field of the voices list (not the numeric `id`). Takes effect when `provider` is sent alongside it.",
-                            "example": "faf0731e-dfb9-4cfc-8119-259a79b27e12"
+                            "example": "faf0731e-dfb9-4cfc-8119-259a79b27e12",
+                            "type": "string"
                         },
                         "speech_speed": {
-                            "type": "number",
-                            "minimum": 0.5,
-                            "maximum": 2,
                             "default": 1,
-                            "description": "Playback speed multiplier for the agent's voice. 1.0 is normal speed."
+                            "description": "Playback speed multiplier for the agent's voice. 1.0 is normal speed.",
+                            "maximum": 2,
+                            "minimum": 0.5,
+                            "type": "number"
                         }
-                    }
+                    },
+                    "type": "object",
+                    "description": "Configuration for the text-to-speech voice. `provider` and `voice_id` identify the voice together, so send both to change it. `provider` on its own is not accepted, and a `voice_id` on its own leaves the voice as it was. The other fields here apply independently. Leave out `provider` and `voice_id` to use your organization's default voice."
                 },
                 "web_search": {
-                    "type": "object",
-                    "description": "Configuration for web search capabilities.",
                     "properties": {
                         "enabled": {
-                            "type": "boolean",
-                            "description": "Enable or disable web search functionality."
+                            "description": "Enable or disable web search functionality.",
+                            "type": "boolean"
                         },
                         "provider": {
-                            "type": "string",
+                            "description": "The search provider to use.",
                             "enum": [
                                 "DuckDuckGo",
                                 "openAI"
                             ],
-                            "description": "The search provider to use.",
-                            "example": "DuckDuckGo"
+                            "example": "DuckDuckGo",
+                            "type": "string"
                         }
-                    }
+                    },
+                    "type": "object",
+                    "description": "Configuration for web search capabilities."
                 },
                 "post_call_actions": {
                     "type": "object",
@@ -7060,106 +7072,104 @@ _TOOLS_JSON = r"""[
                     "description": "Post-call actions: email, webhook, Omni CRM, WhatsApp, workflow, Google Sheets, Slack, Salesforce, HubSpot or Zoho Bigin. On an agent, add them one at a time with addPostCallAction instead. Full shape: https://docs.omnidim.io/docs/per-call-post-call-actions"
                 },
                 "transfer": {
-                    "type": "object",
-                    "description": "Conditional call transfer to a human agent or another number.",
                     "properties": {
                         "enabled": {
                             "type": "boolean"
                         },
                         "custom_api_enabled": {
-                            "type": "boolean",
-                            "description": "Transfer through your Custom API integration."
+                            "description": "Transfer through your Custom API integration.",
+                            "type": "boolean"
                         },
                         "transfer_options": {
-                            "type": "array",
                             "description": "Where to transfer the call and under what condition. The first matching condition wins. In an agent update, sending this list replaces all saved options. Omit it to keep them unchanged, or send an empty array to clear them.",
                             "items": {
-                                "type": "object",
+                                "properties": {
+                                    "number": {
+                                        "description": "Primary phone number to transfer to. Include country code with leading `+`.",
+                                        "example": "+15551234567",
+                                        "type": "string"
+                                    },
+                                    "type": {
+                                        "default": "static",
+                                        "description": "`static` transfers to `number`. `dynamic` lets the agent\npick a number at runtime based on the conversation.\n",
+                                        "enum": [
+                                            "static",
+                                            "dynamic"
+                                        ],
+                                        "type": "string"
+                                    },
+                                    "backup_numbers": {
+                                        "description": "Backup numbers for when the primary does not answer.\nWhether they are tried depends on the carrier: some\nnumbers bought through OmniDimension in India take one\ntransfer number only, so only `number` is dialed. Check\n`transfer.dialed` on the call log to see what was dialed.\n",
+                                        "items": {
+                                            "type": "string"
+                                        },
+                                        "type": "array"
+                                    },
+                                    "transfer_condition": {
+                                        "description": "Natural-language condition that triggers this transfer option.",
+                                        "example": "Transfer if the customer asks to speak with a human.",
+                                        "type": "string"
+                                    },
+                                    "transfer_message": {
+                                        "description": "Message the agent says to the caller before executing the transfer.",
+                                        "example": "Please hold while I connect you to one of our agents.",
+                                        "type": "string"
+                                    }
+                                },
                                 "required": [
                                     "number",
                                     "transfer_condition",
                                     "transfer_message"
                                 ],
-                                "properties": {
-                                    "number": {
-                                        "type": "string",
-                                        "description": "Primary phone number to transfer to. Include country code with leading `+`.",
-                                        "example": "+15551234567"
-                                    },
-                                    "type": {
-                                        "type": "string",
-                                        "enum": [
-                                            "static",
-                                            "dynamic"
-                                        ],
-                                        "default": "static",
-                                        "description": "`static` transfers to `number`. `dynamic` lets the agent\npick a number at runtime based on the conversation.\n"
-                                    },
-                                    "backup_numbers": {
-                                        "type": "array",
-                                        "description": "Backup numbers for when the primary does not answer.\nWhether they are tried depends on the carrier: some\nnumbers bought through OmniDimension in India take one\ntransfer number only, so only `number` is dialed. Check\n`transfer.dialed` on the call log to see what was dialed.\n",
-                                        "items": {
-                                            "type": "string"
-                                        }
-                                    },
-                                    "transfer_condition": {
-                                        "type": "string",
-                                        "description": "Natural-language condition that triggers this transfer option.",
-                                        "example": "Transfer if the customer asks to speak with a human."
-                                    },
-                                    "transfer_message": {
-                                        "type": "string",
-                                        "description": "Message the agent says to the caller before executing the transfer.",
-                                        "example": "Please hold while I connect you to one of our agents."
-                                    }
-                                }
-                            }
+                                "type": "object"
+                            },
+                            "type": "array"
                         }
-                    }
+                    },
+                    "type": "object",
+                    "description": "Conditional call transfer to a human agent or another number."
                 },
                 "end_call": {
-                    "type": "object",
-                    "description": "Hang up automatically when a condition is met.",
                     "properties": {
                         "enabled": {
-                            "type": "boolean",
-                            "description": "Turn ending the call on or off. Leave it out to keep the current setting. `false` also clears `condition` and `message`."
+                            "description": "Turn ending the call on or off. Leave it out to keep the current setting. `false` also clears `condition` and `message`.",
+                            "type": "boolean"
                         },
                         "condition": {
-                            "type": "string",
                             "description": "Natural-language condition that triggers ending the call. Only evaluated when `enabled` is true.",
-                            "example": "End the call once the customer's issue is resolved."
+                            "example": "End the call once the customer's issue is resolved.",
+                            "type": "string"
                         },
                         "message": {
-                            "type": "string",
                             "description": "What the agent says before hanging up.",
-                            "example": "Thank you for contacting us. Have a great day!"
+                            "example": "Thank you for contacting us. Have a great day!",
+                            "type": "string"
                         },
                         "message_type": {
-                            "type": "string",
+                            "description": "`static` speaks `message` verbatim. `prompt` treats\n`message_prompt` as an LLM instruction and generates a\nfresh closing line each call (useful for matching the\ncaller's language and tone).\n",
                             "enum": [
                                 "static",
                                 "prompt"
                             ],
-                            "description": "`static` speaks `message` verbatim. `prompt` treats\n`message_prompt` as an LLM instruction and generates a\nfresh closing line each call (useful for matching the\ncaller's language and tone).\n"
+                            "type": "string"
                         },
                         "message_prompt": {
-                            "type": "string",
                             "description": "LLM prompt used to generate the closing line when `message_type` is `prompt`.",
-                            "example": "End the call politely in the same language the user is speaking."
+                            "example": "End the call politely in the same language the user is speaking.",
+                            "type": "string"
                         }
-                    }
+                    },
+                    "type": "object",
+                    "description": "Hang up automatically when a condition is met."
                 },
                 "background_track": {
-                    "type": "object",
-                    "description": "Ambient background noise that plays under the agent's voice.",
                     "properties": {
                         "enabled": {
-                            "type": "boolean",
-                            "description": "Whether to mix the ambient track under the agent's audio."
+                            "description": "Whether to mix the ambient track under the agent's audio.",
+                            "type": "boolean"
                         },
                         "name": {
-                            "type": "string",
+                            "description": "Ambient track to mix under the agent.",
                             "enum": [
                                 "call_center",
                                 "filler",
@@ -7167,115 +7177,118 @@ _TOOLS_JSON = r"""[
                                 "office_1",
                                 "restaurant"
                             ],
-                            "description": "Ambient track to mix under the agent."
+                            "type": "string"
                         },
                         "volume": {
-                            "type": "number",
-                            "minimum": 0,
-                            "maximum": 1,
                             "default": 0.2,
-                            "description": "Volume level on a 0–1 scale. Default 0.2."
+                            "description": "Volume level on a 0–1 scale. Default 0.2.",
+                            "maximum": 1,
+                            "minimum": 0,
+                            "type": "number"
                         },
                         "tts_volume_reduction": {
-                            "type": "number",
-                            "minimum": 0,
+                            "description": "Amount to drop the agent's TTS volume while the ambient track plays, on a 0–1 scale. Helps the voice cut through without raising the overall mix.",
                             "maximum": 1,
-                            "description": "Amount to drop the agent's TTS volume while the ambient track plays, on a 0–1 scale. Helps the voice cut through without raising the overall mix."
+                            "minimum": 0,
+                            "type": "number"
                         }
-                    }
+                    },
+                    "type": "object",
+                    "description": "Ambient background noise that plays under the agent's voice."
                 },
                 "initial_ringing_sound_enabled": {
-                    "type": "boolean",
-                    "description": "Plays a ringing tone after the call is picked up, until the agent starts speaking."
+                    "description": "Plays a ringing tone after the call is picked up, until the agent starts speaking.",
+                    "type": "boolean"
                 },
                 "voicemail": {
-                    "type": "object",
-                    "description": "Voicemail / answering-machine handling for outbound calls. Set this with the nested object shown here; the agent object returns these values as the flat fields `voicemail_enabled` and `voicemail_message`. Voicemail detection is turned on per account. If it is off for yours, ask OmniDimension support to turn it on.",
                     "properties": {
                         "enabled": {
-                            "type": "boolean",
-                            "description": "Detect voicemail and leave your message instead of speaking to a machine."
+                            "description": "Detect voicemail and leave your message instead of speaking to a machine.",
+                            "type": "boolean"
                         },
                         "message": {
-                            "type": "string",
-                            "description": "Message to leave when voicemail is detected."
+                            "description": "Message to leave when voicemail is detected.",
+                            "type": "string"
                         }
-                    }
+                    },
+                    "type": "object",
+                    "description": "Voicemail / answering-machine handling for outbound calls. Set this with the nested object shown here; the agent object returns these values as the flat fields `voicemail_enabled` and `voicemail_message`. Voicemail detection is turned on per account. If it is off for yours, ask OmniDimension support to turn it on."
                 },
                 "languages": {
-                    "type": "array",
                     "description": "Languages the agent should support. Pass each language as a display-name string exactly as it appears in the dashboard's language picker. Unrecognized names are skipped, and the request is refused when none is recognized. The order is not kept.",
-                    "items": {
-                        "type": "string"
-                    },
                     "example": [
                         "English (India)",
                         "Hindi"
-                    ]
+                    ],
+                    "items": {
+                        "type": "string"
+                    },
+                    "type": "array"
                 },
                 "language_switch_strategy": {
-                    "type": "string",
+                    "description": "With 2+ languages: `follow_user` (default) follows the caller, `ask_once_allow_request` asks once and switches on request, `ask_once` never switches.",
                     "enum": [
                         "follow_user",
                         "ask_once_allow_request",
                         "ask_once"
                     ],
-                    "description": "With 2+ languages: `follow_user` (default) follows the caller, `ask_once_allow_request` asks once and switches on request, `ask_once` never switches."
+                    "type": "string"
                 },
                 "language_tone_selections": {
-                    "type": "object",
                     "additionalProperties": {
                         "type": [
                             "integer",
                             "null"
                         ]
                     },
-                    "description": "Accent per language, `{\"<language id>\": <tone id or null>}`. Get Agent lists the tones."
+                    "description": "Accent per language, `{\"<language id>\": <tone id or null>}`. Get Agent lists the tones.",
+                    "type": "object"
                 },
                 "screening_detection_enabled": {
-                    "type": "boolean",
-                    "description": "Wait out a phone's call screener on outbound calls."
+                    "description": "Wait out a phone's call screener on outbound calls.",
+                    "type": "boolean"
                 },
                 "memory_pool_id": {
+                    "description": "Caller-memory pool id; `null` turns memory off.",
                     "type": [
                         "integer",
                         "null"
-                    ],
-                    "description": "Caller-memory pool id; `null` turns memory off."
+                    ]
                 },
                 "pre_call": {
+                    "properties": {
+                        "integration_id": {
+                            "description": "A Custom API that finds a customer by phone number. Required to turn it on. Runs on every incoming call, so it must only read data.",
+                            "type": "integer"
+                        },
+                        "inputs": {
+                            "additionalProperties": {
+                                "additionalProperties": true,
+                                "type": "object"
+                            },
+                            "description": "What each API input gets: `{\"from\": \"caller\"}` (their number), `{\"from\": \"called\"}` or `{\"value\": \"text\"}`. Inputs named like a phone number get the caller's number anyway.",
+                            "type": "object"
+                        },
+                        "variables": {
+                            "additionalProperties": {
+                                "type": "string"
+                            },
+                            "description": "Variable to reply path: `{\"name\": \"customer.name\"}` fills `{{name}}`. Skip it when the names match.",
+                            "type": "object"
+                        },
+                        "unknown_caller_welcome": {
+                            "description": "Said instead of `welcome_message` when one of its variables has no value. Use no variables here.",
+                            "type": [
+                                "string",
+                                "null"
+                            ]
+                        }
+                    },
                     "type": [
                         "object",
                         "null"
                     ],
-                    "description": "Looks up an incoming caller in your API before the agent speaks, to fill `{{variables}}` in its welcome and instructions. An update keeps keys you leave out; `null` removes it all. On Jump Starter, Growth and Reseller plans. See [Set up with code](/docs/agent/call-behavior/pre-call-api/set-up-with-code).",
-                    "properties": {
-                        "integration_id": {
-                            "type": "integer",
-                            "description": "A Custom API that finds a customer by phone number. Required to turn it on. Runs on every incoming call, so it must only read data."
-                        },
-                        "inputs": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "object"
-                            },
-                            "description": "What each API input gets: `{\"from\": \"caller\"}` (their number), `{\"from\": \"called\"}` or `{\"value\": \"text\"}`. Inputs named like a phone number get the caller's number anyway."
-                        },
-                        "variables": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            },
-                            "description": "Variable to reply path: `{\"name\": \"customer.name\"}` fills `{{name}}`. Skip it when the names match."
-                        },
-                        "unknown_caller_welcome": {
-                            "type": [
-                                "string",
-                                "null"
-                            ],
-                            "description": "Said instead of `welcome_message` when one of its variables has no value. Use no variables here."
-                        }
-                    }
+                    "description": "Looks up an incoming caller in your API before the agent speaks, to fill `{{variables}}` in its welcome and instructions. An update keeps keys you leave out; `null` removes it all. On Jump Starter, Growth and Reseller plans. See [Set up with code](/docs/agent/call-behavior/pre-call-api/set-up-with-code)."
                 }
             },
             "required": [
@@ -7309,8 +7322,8 @@ _TOOLS_JSON = r"""[
                     "description": "The Calendly integration's id, from List integrations."
                 },
                 "event_type_uri": {
-                    "type": "string",
-                    "description": "One of the account's active event types, from List Calendly event types."
+                    "description": "One of the account's active event types, from List Calendly event types.",
+                    "type": "string"
                 }
             },
             "required": [
@@ -7345,18 +7358,18 @@ _TOOLS_JSON = r"""[
                     "description": "Id of the cloned voice."
                 },
                 "name": {
-                    "type": "string",
-                    "description": "1 to 100 characters."
+                    "description": "1 to 100 characters.",
+                    "type": "string"
                 },
                 "description": {
                     "type": "string"
                 },
                 "gender": {
-                    "type": "string",
                     "enum": [
                         "male",
                         "female"
-                    ]
+                    ],
+                    "type": "string"
                 }
             },
             "required": [
@@ -7394,7 +7407,7 @@ _TOOLS_JSON = r"""[
                     "description": "The ID of the post-call action."
                 },
                 "type": {
-                    "type": "string",
+                    "description": "The channel. It cannot change after the action is created:\ndelete it and add a new one. `google_sheets`, `slack`,\n`salesforce`, `hubspot` and `zoho_bigin` deliver through an\naccount connected in the dashboard: pass its id as\n`integration_id` (see List integrations).\n",
                     "enum": [
                         "email",
                         "webhook",
@@ -7407,219 +7420,217 @@ _TOOLS_JSON = r"""[
                         "hubspot",
                         "zoho_bigin"
                     ],
-                    "description": "The channel. It cannot change after the action is created:\ndelete it and add a new one. `google_sheets`, `slack`,\n`salesforce`, `hubspot` and `zoho_bigin` deliver through an\naccount connected in the dashboard: pass its id as\n`integration_id` (see List integrations).\n"
+                    "type": "string"
                 },
                 "integration_id": {
-                    "type": "integer",
-                    "description": "`google_sheets`, `slack`, `salesforce`, `hubspot`, `zoho_bigin`\nonly, required: the id of your integration of that type.\n"
+                    "description": "`google_sheets`, `slack`, `salesforce`, `hubspot`, `zoho_bigin`\nonly, required: the id of your integration of that type.\n",
+                    "type": "integer"
                 },
                 "spreadsheet_id": {
-                    "type": "string",
                     "description": "`google_sheets` only, required: the id in the sheet's URL, the\npart after `/d/`.\n",
-                    "example": "1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms"
+                    "example": "1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms",
+                    "type": "string"
                 },
                 "spreadsheet_name": {
-                    "type": "string",
-                    "description": "`google_sheets` only: the sheet's name, for display."
+                    "description": "`google_sheets` only: the sheet's name, for display.",
+                    "type": "string"
                 },
                 "worksheet_name": {
-                    "type": "string",
                     "description": "`google_sheets` only: the tab to append to. Defaults to `Sheet1`.",
-                    "example": "Calls"
+                    "example": "Calls",
+                    "type": "string"
                 },
                 "channel_id": {
-                    "type": "string",
                     "description": "`slack` only: the channel id. Send this or `channel_name`.",
-                    "example": "C08RTQ1NY81"
+                    "example": "C08RTQ1NY81",
+                    "type": "string"
                 },
                 "channel_name": {
-                    "type": "string",
                     "description": "`slack` only: the channel name. Send this or `channel_id`.",
-                    "example": "sales"
+                    "example": "sales",
+                    "type": "string"
                 },
                 "object_name": {
-                    "type": "string",
-                    "description": "`salesforce`: `Lead` (default), `Contact`, `Account`,\n`Opportunity`, `Case`, `Task` or `Product`. `hubspot`, required:\n`contact`, `company`, `deal` or `ticket`. Both send a fixed set of\nfields for the chosen object, so they take no `extracted_variables`.\n"
+                    "description": "`salesforce`: `Lead` (default), `Contact`, `Account`,\n`Opportunity`, `Case`, `Task` or `Product`. `hubspot`, required:\n`contact`, `company`, `deal` or `ticket`. Both send a fixed set of\nfields for the chosen object, so they take no `extracted_variables`.\n",
+                    "type": "string"
                 },
                 "create_call_log": {
-                    "type": "boolean",
-                    "description": "`zoho_bigin` only: log the call in Zoho Bigin. Defaults to true."
+                    "description": "`zoho_bigin` only: log the call in Zoho Bigin. Defaults to true.",
+                    "type": "boolean"
                 },
                 "update_contact": {
-                    "type": "boolean",
-                    "description": "`zoho_bigin` only: update a matching contact with what the call captured. Defaults to true."
+                    "description": "`zoho_bigin` only: update a matching contact with what the call captured. Defaults to true.",
+                    "type": "boolean"
                 },
                 "create_contact": {
-                    "type": "boolean",
-                    "description": "`zoho_bigin` only: create a contact when no contact matches. Defaults to true."
+                    "description": "`zoho_bigin` only: create a contact when no contact matches. Defaults to true.",
+                    "type": "boolean"
                 },
                 "action": {
-                    "type": "string",
+                    "description": "`salesforce` only: `upsert` finds the record by the caller's number\nand updates it or creates it. `create` creates a new record every\ncall. Defaults to `create`.\n",
                     "enum": [
                         "create",
                         "upsert"
                     ],
-                    "description": "`salesforce` only: `upsert` finds the record by the caller's number\nand updates it or creates it. `create` creates a new record every\ncall. Defaults to `create`.\n"
+                    "type": "string"
                 },
                 "match_field": {
-                    "type": "string",
                     "description": "`salesforce` only, with `upsert`: the phone field the caller's number is looked up in. Defaults to `Phone`.",
-                    "example": "Phone"
+                    "example": "Phone",
+                    "type": "string"
                 },
                 "log_call": {
-                    "type": "boolean",
-                    "description": "`salesforce` only: log the call on the record, with the summary and recording link. Defaults to false."
+                    "description": "`salesforce` only: log the call on the record, with the summary and recording link. Defaults to false.",
+                    "type": "boolean"
                 },
                 "add_note": {
-                    "type": "boolean",
-                    "description": "`salesforce` only: add the call summary as a note on the record. Defaults to false."
+                    "description": "`salesforce` only: add the call summary as a note on the record. Defaults to false.",
+                    "type": "boolean"
                 },
                 "recipients": {
-                    "type": "array",
                     "description": "`email` only, required: the addresses to notify.",
-                    "items": {
-                        "type": "string",
-                        "format": "email"
-                    },
                     "example": [
                         "support@acme-corp.io"
-                    ]
+                    ],
+                    "items": {
+                        "format": "email",
+                        "type": "string"
+                    },
+                    "type": "array"
                 },
                 "url": {
-                    "type": "string",
-                    "format": "uri",
                     "description": "`webhook` only, required: the endpoint that receives a POST with the call payload.",
-                    "example": "https://crm.acme-corp.io/omnidim-callback"
+                    "example": "https://crm.acme-corp.io/omnidim-callback",
+                    "format": "uri",
+                    "type": "string"
                 },
                 "phone_number_id": {
-                    "type": "integer",
-                    "description": "`cloud_whatsapp` only, required: your Cloud WhatsApp number the message is sent from. Also send `template_id` or `templates`, or nothing is sent."
+                    "description": "`cloud_whatsapp` only, required: your Cloud WhatsApp number the message is sent from. Also send `template_id` or `templates`, or nothing is sent.",
+                    "type": "integer"
                 },
                 "template_id": {
-                    "type": "integer",
-                    "description": "`cloud_whatsapp` only: an approved template on that number."
+                    "description": "`cloud_whatsapp` only: an approved template on that number.",
+                    "type": "integer"
                 },
                 "template_variables": {
-                    "type": "array",
                     "description": "`cloud_whatsapp` only: which extracted variable fills each template placeholder.",
                     "items": {
-                        "type": "object",
                         "properties": {
                             "index": {
-                                "type": "string",
                                 "description": "The placeholder number, as a string.",
-                                "example": "1"
+                                "example": "1",
+                                "type": "string"
                             },
                             "extracted_var": {
-                                "type": "string",
                                 "description": "The key of the extracted variable whose value fills this placeholder.",
-                                "example": "customer_name"
+                                "example": "customer_name",
+                                "type": "string"
                             }
-                        }
-                    }
+                        },
+                        "type": "object"
+                    },
+                    "type": "array"
                 },
                 "templates": {
-                    "type": "array",
                     "description": "`cloud_whatsapp` only: one or more templates to send.",
                     "items": {
-                        "type": "object",
                         "description": "One Cloud WhatsApp template to send after the call.",
                         "properties": {
                             "template_id": {
-                                "type": "integer",
-                                "description": "An approved template on the chosen number."
+                                "description": "An approved template on the chosen number.",
+                                "type": "integer"
                             },
                             "usage_description": {
-                                "type": "string",
                                 "description": "When this template should be sent. After the call, the model reads\nthese descriptions to choose which templates fit the conversation.\n",
-                                "example": "Send when the caller books an appointment."
+                                "example": "Send when the caller books an appointment.",
+                                "type": "string"
                             },
                             "always_send": {
-                                "type": "boolean",
-                                "description": "Send this template after every call, whichever templates the model chooses."
+                                "description": "Send this template after every call, whichever templates the model chooses.",
+                                "type": "boolean"
                             },
                             "variable_mappings": {
-                                "type": "array",
                                 "description": "How to fill each template placeholder.",
                                 "items": {
-                                    "type": "object",
                                     "properties": {
                                         "index": {
-                                            "type": "string",
                                             "description": "The placeholder number, as a string.",
-                                            "example": "1"
+                                            "example": "1",
+                                            "type": "string"
                                         },
                                         "extracted_var": {
-                                            "type": "string",
-                                            "description": "The extracted variable whose value fills this placeholder."
+                                            "description": "The extracted variable whose value fills this placeholder.",
+                                            "type": "string"
                                         },
                                         "static_value": {
-                                            "type": "string",
-                                            "description": "A fixed value for this placeholder. When set, it is used\ninstead of the extracted variable.\n"
+                                            "description": "A fixed value for this placeholder. When set, it is used\ninstead of the extracted variable.\n",
+                                            "type": "string"
                                         },
                                         "mode": {
-                                            "type": "string",
+                                            "description": "Which input the dashboard shows for this placeholder. It\ndoes not change the value sent: a `static_value` is used\nfirst, then the extracted variable, then `fallback_value`.\n",
                                             "enum": [
                                                 "variable",
                                                 "static"
                                             ],
-                                            "description": "Which input the dashboard shows for this placeholder. It\ndoes not change the value sent: a `static_value` is used\nfirst, then the extracted variable, then `fallback_value`.\n"
+                                            "type": "string"
                                         },
                                         "fallback_value": {
-                                            "type": "string",
-                                            "description": "The value to use when the variable is not extracted."
+                                            "description": "The value to use when the variable is not extracted.",
+                                            "type": "string"
                                         }
-                                    }
-                                }
+                                    },
+                                    "type": "object"
+                                },
+                                "type": "array"
                             }
-                        }
-                    }
+                        },
+                        "type": "object"
+                    },
+                    "type": "array"
                 },
                 "workflow_id": {
-                    "type": "integer",
-                    "description": "`workflow` only, required: the workflow to run. It must have a published version, or the action is skipped."
+                    "description": "`workflow` only, required: the workflow to run. It must have a published version, or the action is skipped.",
+                    "type": "integer"
                 },
                 "include": {
-                    "type": "array",
                     "description": "Which sections to include.",
                     "items": {
-                        "type": "string",
                         "enum": [
                             "summary",
                             "extracted_variables",
                             "fullConversation",
                             "sentiment"
-                        ]
-                    }
+                        ],
+                        "type": "string"
+                    },
+                    "type": "array"
                 },
                 "extracted_variables": {
-                    "type": "array",
                     "description": "Variables the model should pull out of the conversation. A key\nalready used by another action on this agent must have the same\nprompt, or the request is refused with `400`. Other actions are\nnever changed to match.\n",
                     "items": {
-                        "type": "object",
+                        "properties": {
+                            "key": {
+                                "description": "Unique identifier for the variable in the post-call payload.",
+                                "example": "customer_issue",
+                                "type": "string"
+                            },
+                            "prompt": {
+                                "description": "Instruction for the model on what to pull out of the conversation.",
+                                "example": "Identify the main issue the customer is experiencing.",
+                                "type": "string"
+                            }
+                        },
                         "required": [
                             "key",
                             "prompt"
                         ],
-                        "properties": {
-                            "key": {
-                                "type": "string",
-                                "description": "Unique identifier for the variable in the post-call payload.",
-                                "example": "customer_issue"
-                            },
-                            "prompt": {
-                                "type": "string",
-                                "description": "Instruction for the model on what to pull out of the conversation.",
-                                "example": "Identify the main issue the customer is experiencing."
-                            }
-                        }
-                    }
+                        "type": "object"
+                    },
+                    "type": "array"
                 },
                 "trigger_call_statuses": {
-                    "type": "array",
                     "description": "Call outcomes that fire this action. Omit to use the default\n(`completed`, `voicemail_detected`).\n",
                     "items": {
-                        "type": "string",
                         "enum": [
                             "completed",
                             "voicemail_detected",
@@ -7627,8 +7638,10 @@ _TOOLS_JSON = r"""[
                             "no-answer",
                             "busy",
                             "canceled"
-                        ]
-                    }
+                        ],
+                        "type": "string"
+                    },
+                    "type": "array"
                 }
             },
             "required": [
@@ -7660,13 +7673,13 @@ _TOOLS_JSON = r"""[
             "type": "object",
             "properties": {
                 "file": {
-                    "type": "string",
-                    "description": "Base64-encoded file content."
+                    "description": "Base64-encoded file content.",
+                    "type": "string"
                 },
                 "filename": {
-                    "type": "string",
                     "description": "Filename including the `.pdf` extension.",
-                    "example": "sample.pdf"
+                    "example": "sample.pdf",
+                    "type": "string"
                 }
             },
             "required": [
@@ -7924,92 +7937,92 @@ _TOOLS_JSON = r"""[
                     "description": "Id of a WhatsApp number in your workspace, from\n[listWhatsappNumbers](/docs/api-reference/whatsapp/listWhatsappNumbers).\nA number in another workspace answers `404`.\n"
                 },
                 "name": {
-                    "type": "string",
-                    "minLength": 1,
+                    "description": "Only for `update_settings`. The number's name in your workspace. WhatsApp's display name does not change.",
                     "maxLength": 64,
-                    "description": "Only for `update_settings`. The number's name in your workspace. WhatsApp's display name does not change."
+                    "minLength": 1,
+                    "type": "string"
                 },
                 "agent_replies": {
-                    "type": "boolean",
-                    "description": "Only for `update_settings`. Whether the agent answers customers' messages on this number."
+                    "description": "Only for `update_settings`. Whether the agent answers customers' messages on this number.",
+                    "type": "boolean"
                 },
                 "touches": {
-                    "type": "object",
-                    "minProperties": 1,
                     "description": "Only for `update_settings`. Reply touches to turn on or off; send only the ones to change. Meta\nCloud numbers only.",
+                    "minProperties": 1,
                     "properties": {
                         "typing": {
-                            "type": "boolean",
-                            "description": "Mark the customer's message read and show typing while the agent writes."
+                            "description": "Mark the customer's message read and show typing while the agent writes.",
+                            "type": "boolean"
                         },
                         "quote": {
-                            "type": "boolean",
-                            "description": "Send each reply as a reply to the message it answers."
+                            "description": "Send each reply as a reply to the message it answers.",
+                            "type": "boolean"
                         },
                         "react": {
-                            "type": "boolean",
-                            "description": "Let the agent react to a message with an emoji."
+                            "description": "Let the agent react to a message with an emoji.",
+                            "type": "boolean"
                         },
                         "buttons": {
-                            "type": "boolean",
-                            "description": "Let the agent send a tap-to-call button, or ask for a location or a phone number."
+                            "description": "Let the agent send a tap-to-call button, or ask for a location or a phone number.",
+                            "type": "boolean"
                         },
                         "voice": {
-                            "type": "boolean",
-                            "description": "Let the agent reply with voice notes. Billed per second of audio; needs `acknowledge_voice_charges`."
+                            "description": "Let the agent reply with voice notes. Billed per second of audio; needs `acknowledge_voice_charges`.",
+                            "type": "boolean"
                         }
-                    }
+                    },
+                    "type": "object"
                 },
                 "acknowledge_voice_charges": {
-                    "type": "boolean",
-                    "description": "Only for `update_settings`. `true` to accept the voice note rate when turning `voice` on."
+                    "description": "Only for `update_settings`. `true` to accept the voice note rate when turning `voice` on.",
+                    "type": "boolean"
                 },
                 "automation": {
-                    "type": "object",
                     "description": "Only for `update_settings`. Welcome prompts and commands customers see when they open a chat (Meta Cloud numbers only).",
                     "properties": {
                         "prompts": {
-                            "type": "array",
-                            "maxItems": 4,
+                            "description": "Up to 4 welcome prompts a customer can tap to start.",
                             "items": {
-                                "type": "string",
-                                "maxLength": 80
+                                "maxLength": 80,
+                                "type": "string"
                             },
-                            "description": "Up to 4 welcome prompts a customer can tap to start."
+                            "maxItems": 4,
+                            "type": "array"
                         },
                         "commands": {
-                            "type": "array",
-                            "maxItems": 30,
+                            "description": "Up to 30 commands a customer can type after `/`.",
                             "items": {
-                                "type": "object",
+                                "properties": {
+                                    "name": {
+                                        "description": "The command without `/`, no spaces.",
+                                        "maxLength": 32,
+                                        "type": "string"
+                                    },
+                                    "description": {
+                                        "maxLength": 256,
+                                        "type": "string"
+                                    }
+                                },
                                 "required": [
                                     "name",
                                     "description"
                                 ],
-                                "properties": {
-                                    "name": {
-                                        "type": "string",
-                                        "maxLength": 32,
-                                        "description": "The command without `/`, no spaces."
-                                    },
-                                    "description": {
-                                        "type": "string",
-                                        "maxLength": 256
-                                    }
-                                }
+                                "type": "object"
                             },
-                            "description": "Up to 30 commands a customer can type after `/`."
+                            "maxItems": 30,
+                            "type": "array"
                         }
-                    }
+                    },
+                    "type": "object"
                 },
                 "customers": {
-                    "type": "array",
-                    "minItems": 1,
-                    "maxItems": 100,
+                    "description": "Only for `block`, `unblock`. Customers' numbers in international format, such as `+15551234567`.",
                     "items": {
                         "type": "string"
                     },
-                    "description": "Only for `block`, `unblock`. Customers' numbers in international format, such as `+15551234567`."
+                    "maxItems": 100,
+                    "minItems": 1,
+                    "type": "array"
                 }
             },
             "required": [
