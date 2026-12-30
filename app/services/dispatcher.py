@@ -5,7 +5,7 @@ import json
 import re
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Final, Literal
 from urllib.parse import quote
 
@@ -20,6 +20,7 @@ from app.config import get_settings
 from app.procedures import EXTRA_TOOLS
 from app.read_grant import is_read_grant, read_view
 from app.services.bearer import ResolvedToken
+from app.services.input_notes import NOTE_KEY, Delivery, Sent, input_note, rename_inputs
 
 log = structlog.get_logger()
 
@@ -95,6 +96,7 @@ class ToolResult:
     is_error: bool = False
     trimmed: Trimmed | None = None
     full_chars: int | None = None
+    note: str | None = None
 
 
 _SENSITIVE_KEY_RE = re.compile(
@@ -605,6 +607,8 @@ class _UpstreamCall:
     query: dict[str, Any]
     body: dict[str, Any]
     body_list_arg: str | None
+    template: str
+    header_params: frozenset[str]
 
     @property
     def request_kwargs(self) -> dict[str, Any]:
@@ -653,6 +657,8 @@ def _build_call(
         query=query,
         body=body,
         body_list_arg=route.get("body_list_arg"),
+        template=route["path"],
+        header_params=frozenset(route["header_params"]),
     )
 
 
@@ -822,6 +828,56 @@ def _refuse_before_sending(
     return None
 
 
+def _log_note_failure(name: str, exc: Exception) -> None:
+    log.warning("input_note_failed", tool=name, error=type(exc).__name__)
+
+
+def _renamed_inputs(
+    tool: dict[str, Any], arguments: dict[str, Any]
+) -> tuple[dict[str, Any], dict[str, str]]:
+    try:
+        return rename_inputs(tool, arguments)
+    except Exception as exc:
+        _log_note_failure(tool["name"], exc)
+        return arguments, {}
+
+
+def _sent_inputs(call: _UpstreamCall, arguments: dict[str, Any]) -> Sent:
+    route_params = re.findall(r"{(\w+)}", call.template)
+    body = call.request_kwargs.get("json")
+    if call.body_list_arg:
+        body = {call.body_list_arg: body} if body else {}
+    return Sent(
+        in_url=frozenset({*route_params, *call.query}),
+        headers=frozenset(h.lower() for h in call.headers if h in call.header_params),
+        body=frozenset(body or ()),
+        writes=call.method != "GET",
+    )
+
+
+def _with_input_note(
+    result: ToolResult,
+    tool: dict[str, Any],
+    arguments: dict[str, Any],
+    renamed: dict[str, str],
+    call: _UpstreamCall,
+    delivery: Delivery,
+) -> ToolResult:
+    try:
+        sent = _sent_inputs(call, arguments)
+        note = input_note(tool, arguments, renamed, sent, delivery)
+        if note is None:
+            return result
+        body = _decoded(result.text)
+        if not isinstance(body, dict):
+            return replace(result, note=note)
+        text = json.dumps({NOTE_KEY: note, **body}, indent=2, ensure_ascii=False)
+        return replace(result, text=text)
+    except Exception as exc:
+        _log_note_failure(tool["name"], exc)
+        return result
+
+
 async def dispatch_tool(
     *,
     name: str,
@@ -836,9 +892,10 @@ async def dispatch_tool(
     if not token.odoo_api_key_value:
         raise DispatchError(-32000, "missing upstream credential")
 
-    call = _build_call(tool, arguments, token)
+    used, renamed = _renamed_inputs(tool, arguments)
+    call = _build_call(tool, used, token)
     if (refused := _refuse_before_sending(name, call, token, part)) is not None:
-        return refused
+        return _with_input_note(refused, tool, arguments, renamed, call, "unsent")
 
     log.info(
         "tool_call",
@@ -861,7 +918,8 @@ async def dispatch_tool(
         result = _shape(tool, name, res, part, offset, read_grant)
         attempt.outcome = _status_outcome(res.status_code)
         attempt.trimmed, attempt.full_chars = result.trimmed, result.full_chars
-        return result
+        delivery: Delivery = "failed" if result.is_error else "succeeded"
+        return _with_input_note(result, tool, arguments, renamed, call, delivery)
     finally:
         span = trace.get_current_span()
         span.set_attributes(

@@ -451,6 +451,12 @@ async def _run_tool(tool_name: str, arguments: dict[str, Any], token: ResolvedTo
     return await dispatch_tool(name=tool_name, arguments=arguments, token=token)
 
 
+def _tool_reply(result: ToolResult) -> dict[str, Any]:
+    texts = [result.text, result.note]
+    content = [{"type": "text", "text": text} for text in texts if text is not None]
+    return {"content": content, "isError": result.is_error}
+
+
 async def _call_tool(call: Call) -> dict[str, Any]:
     tool_name = call.params.get("name")
     arguments = call.params.get("arguments") or {}
@@ -470,7 +476,7 @@ async def _run_allowed(call: Call, tool_name: str, arguments: dict[str, Any]) ->
         result = await _run_tool(tool_name, arguments, call.token)
     except DispatchError as exc:
         raise RpcError(exc.code, exc.message, exc.data) from exc
-    return {"content": [{"type": "text", "text": result.text}], "isError": result.is_error}
+    return _tool_reply(result)
 
 
 def _json_reply(reply: dict[str, Any], *, is_error: bool = False) -> dict[str, Any]:
@@ -542,7 +548,7 @@ async def _read_part(call: Call, arguments: dict[str, Any]) -> dict[str, Any]:
         )
     except DispatchError as exc:
         raise RpcError(exc.code, exc.message, exc.data) from exc
-    return {"content": [{"type": "text", "text": result.text}], "isError": result.is_error}
+    return _tool_reply(result)
 
 
 async def _list_prompts(call: Call) -> dict[str, Any]:
